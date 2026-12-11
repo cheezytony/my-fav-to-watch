@@ -1,0 +1,195 @@
+diff --git a/node_modules/react-native-screen-transitions/lib/commonjs/components/activity/activity-view.web.js b/node_modules/react-native-screen-transitions/lib/commonjs/components/activity/activity-view.web.js
+index b23d736..824eed1 100644
+--- a/node_modules/react-native-screen-transitions/lib/commonjs/components/activity/activity-view.web.js
++++ b/node_modules/react-native-screen-transitions/lib/commonjs/components/activity/activity-view.web.js
+@@ -20,7 +20,12 @@ function ActivityView({
+ }) {
+   const display = visible ? "flex" : "none";
+   const activityMode = mode === "paused" ? "hidden" : "visible";
++  const stopObserving = (0, _react.useRef)(null);
+   const onRef = (0, _react.useCallback)(node => {
++    // react-native-web drops a ref callback's cleanup, so stop the previous observers here: one left
++    // over from an earlier `display` would fight the new one and re-run both observers forever.
++    stopObserving.current?.();
++    stopObserving.current = null;
+     if (!(node instanceof HTMLElement)) {
+       return;
+     }
+@@ -36,7 +41,9 @@ function ActivityView({
+         }
+         child.style.display = display;
+         const observer = new MutationObserver(() => {
+-          child.style.display = display;
++          if (child.style.display !== display) {
++            child.style.display = display;
++          }
+         });
+         observer.observe(child, {
+           attributes: true,
+@@ -50,7 +57,7 @@ function ActivityView({
+     observer.observe(node, {
+       childList: true
+     });
+-    return () => {
++    stopObserving.current = () => {
+       observer.disconnect();
+       for (const childObserver of childObservers) {
+         childObserver.disconnect();
+diff --git a/node_modules/react-native-screen-transitions/lib/commonjs/navigators/blank-stack/components/activity/activity-screen.js b/node_modules/react-native-screen-transitions/lib/commonjs/navigators/blank-stack/components/activity/activity-screen.js
+index 3005e61..10bee2b 100644
+--- a/node_modules/react-native-screen-transitions/lib/commonjs/navigators/blank-stack/components/activity/activity-screen.js
++++ b/node_modules/react-native-screen-transitions/lib/commonjs/navigators/blank-stack/components/activity/activity-screen.js
+@@ -26,7 +26,11 @@ const ActivityScreen = exports.ActivityScreen = /*#__PURE__*/(0, _react.memo)(fu
+   children,
+   routeKey
+ }) {
+-  const scene = (0, _blankStack.useBlankStackStore)(store => store.scenesByKey[routeKey]);
++  // The store can drop this route a render before the row above unmounts this screen: keep the last scene for that render.
++  const liveScene = (0, _blankStack.useBlankStackStore)(store => store.scenesByKey[routeKey]);
++  const lastScene = (0, _react.useRef)(liveScene);
++  if (liveScene) lastScene.current = liveScene;
++  const scene = lastScene.current;
+   const paintDriverRouteKey = (0, _blankStack.useBlankStackStore)(store => store.paintDriverRouteKeyByRouteKey.get(routeKey));
+   const inactiveBehavior = scene.descriptor.options.inactiveBehavior ?? DEFAULT_INACTIVE_BEHAVIOR;
+   const hasNestedState = "state" in scene.route;
+diff --git a/node_modules/react-native-screen-transitions/lib/module/components/activity/activity-view.web.js b/node_modules/react-native-screen-transitions/lib/module/components/activity/activity-view.web.js
+index c07a27c..5a5a925 100644
+--- a/node_modules/react-native-screen-transitions/lib/module/components/activity/activity-view.web.js
++++ b/node_modules/react-native-screen-transitions/lib/module/components/activity/activity-view.web.js
+@@ -2,7 +2,7 @@
+ 
+ /// <reference lib="dom" />
+ 
+-import { Activity, useCallback } from "react";
++import { Activity, useCallback, useRef } from "react";
+ import { StyleSheet, View } from "react-native";
+ import { jsx as _jsx } from "react/jsx-runtime";
+ /**
+@@ -16,7 +16,12 @@ export function ActivityView({
+ }) {
+   const display = visible ? "flex" : "none";
+   const activityMode = mode === "paused" ? "hidden" : "visible";
++  const stopObserving = useRef(null);
+   const onRef = useCallback(node => {
++    // react-native-web drops a ref callback's cleanup, so stop the previous observers here: one left
++    // over from an earlier `display` would fight the new one and re-run both observers forever.
++    stopObserving.current?.();
++    stopObserving.current = null;
+     if (!(node instanceof HTMLElement)) {
+       return;
+     }
+@@ -32,7 +37,9 @@ export function ActivityView({
+         }
+         child.style.display = display;
+         const observer = new MutationObserver(() => {
+-          child.style.display = display;
++          if (child.style.display !== display) {
++            child.style.display = display;
++          }
+         });
+         observer.observe(child, {
+           attributes: true,
+@@ -46,7 +53,7 @@ export function ActivityView({
+     observer.observe(node, {
+       childList: true
+     });
+-    return () => {
++    stopObserving.current = () => {
+       observer.disconnect();
+       for (const childObserver of childObservers) {
+         childObserver.disconnect();
+diff --git a/node_modules/react-native-screen-transitions/lib/module/navigators/blank-stack/components/activity/activity-screen.js b/node_modules/react-native-screen-transitions/lib/module/navigators/blank-stack/components/activity/activity-screen.js
+index a18712a..8cccd01 100644
+--- a/node_modules/react-native-screen-transitions/lib/module/navigators/blank-stack/components/activity/activity-screen.js
++++ b/node_modules/react-native-screen-transitions/lib/module/navigators/blank-stack/components/activity/activity-screen.js
+@@ -1,6 +1,6 @@
+ "use strict";
+ 
+-import { memo } from "react";
++import { memo, useRef } from "react";
+ import { StyleSheet, View } from "react-native";
+ import { useDerivedValue } from "react-native-reanimated";
+ import { ActivityView } from "../../../../components/activity/activity-view";
+@@ -22,7 +22,11 @@ export const ActivityScreen = /*#__PURE__*/memo(function ActivityScreen({
+   children,
+   routeKey
+ }) {
+-  const scene = useBlankStackStore(store => store.scenesByKey[routeKey]);
++  // The store can drop this route a render before the row above unmounts this screen: keep the last scene for that render.
++  const liveScene = useBlankStackStore(store => store.scenesByKey[routeKey]);
++  const lastScene = useRef(liveScene);
++  if (liveScene) lastScene.current = liveScene;
++  const scene = lastScene.current;
+   const paintDriverRouteKey = useBlankStackStore(store => store.paintDriverRouteKeyByRouteKey.get(routeKey));
+   const inactiveBehavior = scene.descriptor.options.inactiveBehavior ?? DEFAULT_INACTIVE_BEHAVIOR;
+   const hasNestedState = "state" in scene.route;
+diff --git a/node_modules/react-native-screen-transitions/src/components/activity/activity-view.web.tsx b/node_modules/react-native-screen-transitions/src/components/activity/activity-view.web.tsx
+index dcaa6fb..9c95947 100644
+--- a/node_modules/react-native-screen-transitions/src/components/activity/activity-view.web.tsx
++++ b/node_modules/react-native-screen-transitions/src/components/activity/activity-view.web.tsx
+@@ -1,6 +1,6 @@
+ /// <reference lib="dom" />
+ 
+-import { Activity, type ReactNode, useCallback } from "react";
++import { Activity, type ReactNode, useCallback, useRef } from "react";
+ import { StyleSheet, View } from "react-native";
+ 
+ export type ActivityViewMode = "normal" | "inert" | "paused";
+@@ -18,8 +18,13 @@ interface ActivityViewProps {
+ export function ActivityView({ children, mode, visible }: ActivityViewProps) {
+ 	const display = visible ? "flex" : "none";
+ 	const activityMode = mode === "paused" ? "hidden" : "visible";
++	const stopObserving = useRef<(() => void) | null>(null);
+ 	const onRef = useCallback(
+ 		(node: React.ComponentRef<typeof View> | null) => {
++			// react-native-web drops a ref callback's cleanup, so stop the previous observers here: one left
++			// over from an earlier `display` would fight the new one and re-run both observers forever.
++			stopObserving.current?.();
++			stopObserving.current = null;
+ 			if (!(node instanceof HTMLElement)) {
+ 				return;
+ 			}
+@@ -38,7 +43,9 @@ export function ActivityView({ children, mode, visible }: ActivityViewProps) {
+ 
+ 					child.style.display = display;
+ 					const observer = new MutationObserver(() => {
+-						child.style.display = display;
++						if (child.style.display !== display) {
++							child.style.display = display;
++						}
+ 					});
+ 					observer.observe(child, {
+ 						attributes: true,
+@@ -52,7 +59,7 @@ export function ActivityView({ children, mode, visible }: ActivityViewProps) {
+ 			const observer = new MutationObserver(observeChildren);
+ 			observer.observe(node, { childList: true });
+ 
+-			return () => {
++			stopObserving.current = () => {
+ 				observer.disconnect();
+ 				for (const childObserver of childObservers) {
+ 					childObserver.disconnect();
+diff --git a/node_modules/react-native-screen-transitions/src/navigators/blank-stack/components/activity/activity-screen.tsx b/node_modules/react-native-screen-transitions/src/navigators/blank-stack/components/activity/activity-screen.tsx
+index 788b448..a3a6f25 100644
+--- a/node_modules/react-native-screen-transitions/src/navigators/blank-stack/components/activity/activity-screen.tsx
++++ b/node_modules/react-native-screen-transitions/src/navigators/blank-stack/components/activity/activity-screen.tsx
+@@ -1,5 +1,5 @@
+ import type * as React from "react";
+-import { memo } from "react";
++import { memo, useRef } from "react";
+ import { StyleSheet, View, type ViewProps } from "react-native";
+ import { useDerivedValue } from "react-native-reanimated";
+ import {
+@@ -32,7 +32,11 @@ export const ActivityScreen = memo(function ActivityScreen({
+ 	children,
+ 	routeKey,
+ }: ActivityScreenProps) {
+-	const scene = useBlankStackStore((store) => store.scenesByKey[routeKey]);
++	// The store can drop this route a render before the row above unmounts this screen: keep the last scene for that render.
++	const liveScene = useBlankStackStore((store) => store.scenesByKey[routeKey]);
++	const lastScene = useRef(liveScene);
++	if (liveScene) lastScene.current = liveScene;
++	const scene = lastScene.current!;
+ 	const paintDriverRouteKey = useBlankStackStore((store) =>
+ 		store.paintDriverRouteKeyByRouteKey.get(routeKey),
+ 	);
