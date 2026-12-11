@@ -1,0 +1,30 @@
+import type { MediaKind } from '@/types';
+
+type KindFilter = MediaKind | 'all';
+
+/** Every query key in the app lives here, so invalidation always targets the same shapes. */
+export const QUERY_KEYS = {
+  me: ['me'] as const,
+  catalog: (params: { q: string; kind: KindFilter }) => ['catalog', params] as const,
+  library: {
+    all: ['library'] as const,
+    list: (params: { kind: KindFilter }) => ['library', 'list', params] as const,
+    entry: (id: string) => ['library', 'entry', id] as const,
+  },
+  playlists: {
+    all: ['playlists'] as const,
+    list: ['playlists', 'list'] as const,
+    detail: (id: string) => ['playlists', 'detail', id] as const,
+  },
+  groups: {
+    all: ['groups'] as const,
+    list: ['groups', 'list'] as const,
+    detail: (id: string) => ['groups', 'detail', id] as const,
+  },
+  profile: {
+    all: ['profile'] as const,
+    detail: (handle: string) => ['profile', handle] as const,
+  },
+  people: ['people'] as const,
+  notifications: ['notifications'] as const,
+} as const;

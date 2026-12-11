@@ -1,0 +1,70 @@
+import type { ReactElement } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AppText } from '@/components/ui/app-text';
+import { COLORS, SIZES, SPACING } from '@/theme';
+import type { LibraryEntry } from '@/types';
+import { KIND_META, statusLabel } from './kind-meta';
+import { Poster } from './poster';
+import { RatingStars } from './rating-stars';
+
+type EntryRowProps = {
+  entry: LibraryEntry;
+  onPress?: () => void;
+};
+
+export const EntryRow = ({ entry, onPress }: EntryRowProps): ReactElement => {
+  const meta = KIND_META[entry.item.kind];
+  const Icon = meta.icon;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${entry.item.title}, ${meta.label}, ${statusLabel(entry.status, entry.item.kind)}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <Poster item={entry.item} width={56} showTitle={false} />
+      <View style={styles.body}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {entry.item.title}
+        </AppText>
+        <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
+          {`${entry.item.creator} · ${entry.item.year}`}
+        </AppText>
+        <View style={styles.meta}>
+          <View style={[styles.kind, { backgroundColor: meta.color }]}>
+            <Icon size={12} color={COLORS.text.inverse} />
+            <AppText variant="overline" color={COLORS.text.inverse}>
+              {statusLabel(entry.status, entry.item.kind)}
+            </AppText>
+          </View>
+          {entry.rating > 0 ? <RatingStars value={entry.rating} size={12} /> : null}
+        </View>
+      </View>
+    </Pressable>
+  );
+};
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: SPACING.md,
+    borderRadius: SIZES.radius.lg,
+    backgroundColor: COLORS.bg.surfaceSoft,
+    borderWidth: 1,
+    borderColor: COLORS.border.glass,
+  },
+  pressed: { opacity: 0.85 },
+  body: { flex: 1, gap: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.xs },
+  kind: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 3,
+    borderRadius: SIZES.radius.pill,
+  },
+});

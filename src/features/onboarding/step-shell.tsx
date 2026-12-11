@@ -1,0 +1,75 @@
+import { router } from 'expo-router';
+import type { ReactElement, ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MeshBackground } from '@/components/layout/mesh-background';
+import { AppText } from '@/components/ui/app-text';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
+
+type StepShellProps = {
+  step: number;
+  total: number;
+  title: string;
+  body: string;
+  mesh: MeshName;
+  base: GradientName;
+  children: ReactNode;
+  footer: ReactNode;
+};
+
+/** Shared frame for the sign-up steps: bold mesh, progress pips, a glass card for the form. */
+export const StepShell = ({ step, total, title, body, mesh, base, children, footer }: StepShellProps): ReactElement => {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={CONTAINERS.screen}>
+      <MeshBackground mesh={mesh} base={base} flowers />
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={[CONTAINERS.content, styles.scroll, { paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.xl }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.pips} accessibilityLabel={`Step ${step} of ${total}`}>
+            {Array.from({ length: total }, (_, index) => (
+              <View key={index} style={[styles.pip, index < step && styles.pipDone]} />
+            ))}
+          </View>
+          <View style={styles.titles}>
+            <AppText variant="title" accessibilityRole="header">
+              {title}
+            </AppText>
+            <AppText variant="body" color={COLORS.text.secondary}>
+              {body}
+            </AppText>
+          </View>
+          <GlassSurface strong style={styles.card}>
+            {children}
+          </GlassSurface>
+          <View style={styles.footer}>{footer}</View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+};
+
+export const backOr = (fallback: '/welcome' | '/about-you' | '/taste'): void => {
+  if (router.canGoBack()) {
+    router.back();
+
+    return;
+  }
+
+  router.replace(fallback);
+};
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  scroll: { gap: SPACING.xl, flexGrow: 1 },
+  pips: { flexDirection: 'row', gap: SPACING.xs },
+  pip: { flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.6)' },
+  pipDone: { backgroundColor: COLORS.action.negative },
+  titles: { gap: SPACING.sm },
+  card: { borderRadius: SIZES.radius.xl, padding: SPACING.xl, gap: SPACING.lg },
+  footer: { gap: SPACING.md, marginTop: 'auto' },
+});

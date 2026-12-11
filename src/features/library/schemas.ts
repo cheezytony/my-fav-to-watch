@@ -1,0 +1,16 @@
+import * as Yup from 'yup';
+import type { EntryStatus } from '@/types';
+
+export const STATUS_OPTIONS: { value: EntryStatus; label: string }[] = [
+  { value: 'finished', label: 'Finished' },
+  { value: 'in-progress', label: 'In progress' },
+  { value: 'on-repeat', label: 'On repeat' },
+];
+
+export const ENTRY_SCHEMA = Yup.object({
+  itemIds: Yup.array(Yup.string().required()).length(1, 'Pick the title you watched or listened to.'),
+  status: Yup.mixed<EntryStatus>().oneOf(['finished', 'in-progress', 'on-repeat']).required(),
+  rating: Yup.number().min(0).max(5),
+  note: Yup.string().max(280, 'Keep notes under 280 characters.'),
+  isPublic: Yup.boolean(),
+});

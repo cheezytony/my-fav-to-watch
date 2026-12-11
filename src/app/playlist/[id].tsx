@@ -1,0 +1,196 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { X } from 'lucide-react-native';
+import type { ReactElement } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { CassetteIllustration } from '@/components/illustrations/illustrations';
+import { Screen } from '@/components/layout/screen';
+import { ScreenHeader } from '@/components/layout/screen-header';
+import { AvatarStack } from '@/components/media/avatar';
+import { KIND_META } from '@/components/media/kind-meta';
+import { Poster } from '@/components/media/poster';
+import { DetailHero } from '@/components/shared/detail-hero';
+import { MemberList } from '@/components/shared/member-list';
+import { SectionTitle } from '@/components/shared/section-title';
+import { AppText } from '@/components/ui/app-text';
+import { Button } from '@/components/ui/button';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { Segmented } from '@/components/ui/segmented';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { useCurrentUser } from '@/context/auth-context';
+import { useSheets } from '@/context/sheet-context';
+import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
+import { COLORS, SIZES, SPACING } from '@/theme';
+import type { Visibility } from '@/types';
+
+const PlaylistScreen = (): ReactElement => {
+  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const user = useCurrentUser();
+  const { confirm, notify } = useSheets();
+  const playlist = usePlaylist(id);
+  const update = useUpdatePlaylist();
+  const removeItem = useRemoveFromPlaylist();
+  const leave = useLeavePlaylist();
+
+  if (playlist.isLoading) {
+    return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading playlist" />}</Screen>;
+  }
+
+  if (playlist.isError || !playlist.data) {
+    return (
+      <Screen header={<ScreenHeader back />}>
+        <ErrorState message={playlist.error?.message ?? 'We couldn’t open this playlist.'} onRetry={() => void playlist.refetch()} />
+      </Screen>
+    );
+  }
+
+  const data = playlist.data.data;
+  const isOwner = data.owner.id === user.id;
+  const isMember = data.members.some((member) => member.id === user.id);
+
+  const onLeave = async (): Promise<void> => {
+    const yes = await confirm({
+      title: isOwner ? `Delete “${data.title}”?` : `Leave “${data.title}”?`,
+      message: isOwner
+        ? 'Everyone in it loses the playlist too. This can’t be undone.'
+        : 'You can join again later with the invite code.',
+      confirmLabel: isOwner ? 'Delete playlist' : 'Leave playlist',
+      cancelLabel: 'Keep it',
+      tone: 'danger',
+    });
+
+    if (!yes) {
+      return;
+    }
+
+    try {
+      await leave.mutateAsync(data.id);
+      router.replace('/playlists');
+      notify({ title: isOwner ? 'Playlist deleted' : 'You left the playlist', tone: 'info' });
+    } catch (error) {
+      notify({ title: 'That didn’t work', body: (error as Error).message, tone: 'error' });
+    }
+  };
+
+  const onVisibility = async (visibility: Visibility): Promise<void> => {
+    try {
+      await update.mutateAsync({ id: data.id, visibility });
+      notify({ title: visibility === 'public' ? 'Playlist is public' : 'Playlist is private', body: visibility === 'public' ? 'It shows on your profile.' : 'Only members can see it.', tone: 'success' });
+    } catch (error) {
+      notify({ title: 'Couldn’t change that', body: (error as Error).message, tone: 'error' });
+    }
+  };
+
+  return (
+    <Screen mesh="sunrise" header={<ScreenHeader back />}>
+      <View style={styles.stack}>
+        <DetailHero
+          eyebrow={`Playlist by ${data.owner.name}`}
+          title={data.title}
+          description={data.description}
+          visibility={data.visibility}
+          palette={data.palette}
+          footer={
+            <View style={styles.heroFooter}>
+              <AvatarStack users={data.members} size={30} />
+              <AppText variant="caption" color={COLORS.text.inverse}>
+                {`${data.members.length} ${data.members.length === 1 ? 'member' : 'members'} · ${data.items.length} titles`}
+              </AppText>
+            </View>
+          }
+        />
+
+        {isMember ? (
+          <View style={styles.actions}>
+            <View style={styles.flex}>
+              <Button label="Invite friends" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'playlist', id: data.id } })} />
+            </View>
+            <View style={styles.flex}>
+              <Button label="Add titles" tone="light" size="md" onPress={() => router.push({ pathname: '/sheets/add-to-playlist/[id]', params: { id: data.id } })} />
+            </View>
+          </View>
+        ) : (
+          <GlassSurface style={styles.note}>
+            <AppText variant="body" color={COLORS.text.secondary}>
+              This is a public playlist. Ask a member for the invite code to join and add titles.
+            </AppText>
+          </GlassSurface>
+        )}
+
+        {isOwner ? (
+          <Segmented<Visibility>
+            accessibilityLabel="Who can see this playlist"
+            value={data.visibility}
+            onChange={(next) => void onVisibility(next)}
+            options={[
+              { value: 'private', label: 'Private' },
+              { value: 'public', label: 'Public' },
+            ]}
+          />
+        ) : null}
+
+        <SectionTitle title="Titles" />
+        {data.items.length === 0 ? (
+          <EmptyState illustration={<CassetteIllustration size={160} />} title="Nothing here yet" body="Add movies, shows or music for everyone in the playlist." />
+        ) : (
+          <GlassSurface style={styles.list}>
+            {data.items.map((item, index) => {
+              const meta = KIND_META[item.kind];
+
+              return (
+                <View key={item.id} style={[styles.itemRow, index > 0 && styles.divider]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.title}. Add to my library`}
+                    style={styles.itemMain}
+                    onPress={() => router.push({ pathname: '/sheets/add-entry', params: { itemId: item.id } })}
+                  >
+                    <Poster item={item} width={44} />
+                    <View style={styles.flex}>
+                      <AppText variant="bodyStrong" numberOfLines={1}>
+                        {item.title}
+                      </AppText>
+                      <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
+                        {`${meta.label} · ${item.creator} · ${item.year}`}
+                      </AppText>
+                    </View>
+                  </Pressable>
+                  {isMember ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${item.title} from the playlist`}
+                      hitSlop={10}
+                      onPress={() => removeItem.mutate({ id: data.id, itemId: item.id })}
+                      style={styles.remove}
+                    >
+                      <X size={16} color={COLORS.text.muted} />
+                    </Pressable>
+                  ) : null}
+                </View>
+              );
+            })}
+          </GlassSurface>
+        )}
+
+        <SectionTitle title="Members" />
+        <MemberList members={data.members} ownerId={data.owner.id} />
+
+        {isMember ? <Button label={isOwner ? 'Delete playlist' : 'Leave playlist'} tone="negative" loading={leave.isPending} onPress={() => void onLeave()} /> : null}
+      </View>
+    </Screen>
+  );
+};
+
+const styles = StyleSheet.create({
+  stack: { gap: SPACING.md },
+  heroFooter: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
+  actions: { flexDirection: 'row', gap: SPACING.sm },
+  flex: { flex: 1 },
+  note: { borderRadius: SIZES.radius.lg, padding: SPACING.lg },
+  list: { borderRadius: SIZES.radius.lg, paddingHorizontal: SPACING.md },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm },
+  itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border.subtle },
+  remove: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
+});
+
+export default PlaylistScreen;

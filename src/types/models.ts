@@ -1,0 +1,100 @@
+export type MediaKind = 'movie' | 'show' | 'album' | 'track';
+
+export type EntryStatus = 'finished' | 'in-progress' | 'on-repeat';
+
+export type Visibility = 'public' | 'private';
+
+export type MediaItem = {
+  id: string;
+  kind: MediaKind;
+  title: string;
+  creator: string;
+  year: number;
+  genres: string[];
+  /** Two colours used to draw the poster or cover art. */
+  palette: [string, string];
+  /** Picks one of the generated cover patterns. */
+  motif: number;
+  detail: string;
+};
+
+export type User = {
+  id: string;
+  handle: string;
+  name: string;
+  bio: string;
+  email?: string;
+  favoriteGenres: string[];
+  avatarPalette: [string, string];
+  isProfilePublic: boolean;
+  createdAt: string;
+};
+
+export type PublicUser = Pick<User, 'id' | 'handle' | 'name' | 'bio' | 'avatarPalette' | 'favoriteGenres'>;
+
+export type LibraryEntry = {
+  id: string;
+  userId: string;
+  item: MediaItem;
+  status: EntryStatus;
+  rating: number;
+  note: string;
+  isPublic: boolean;
+  addedAt: string;
+};
+
+export type Playlist = {
+  id: string;
+  title: string;
+  description: string;
+  visibility: Visibility;
+  owner: PublicUser;
+  members: PublicUser[];
+  items: MediaItem[];
+  inviteCode: string;
+  palette: [string, string];
+  groupId: string | null;
+  updatedAt: string;
+};
+
+export type Group = {
+  id: string;
+  name: string;
+  description: string;
+  visibility: Visibility;
+  owner: PublicUser;
+  members: PublicUser[];
+  playlists: Pick<Playlist, 'id' | 'title' | 'palette' | 'visibility'>[];
+  inviteCode: string;
+  palette: [string, string];
+  createdAt: string;
+};
+
+export type JoinTarget = {
+  type: 'playlist' | 'group';
+  id: string;
+  name: string;
+  alreadyMember: boolean;
+};
+
+export type AppNotification = {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  read: boolean;
+  link: string | null;
+};
+
+export type PublicProfile = {
+  user: PublicUser;
+  stats: Record<MediaKind, number>;
+  library: LibraryEntry[];
+  playlists: Playlist[];
+  isPrivate: boolean;
+};
+
+export type Session = {
+  token: string;
+  user: User;
+};

@@ -1,0 +1,80 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
+import { StatusBar } from 'expo-status-bar';
+import { type ReactElement, useEffect } from 'react';
+import { Platform, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { BlankStack } from 'react-native-screen-transitions/expo-router';
+import { queryClient } from '@/api/query-client';
+import { AuthProvider } from '@/context/auth-context';
+import { SheetProvider } from '@/context/sheet-context';
+import { pushTransition, sheetTransition } from '@/navigation/transitions';
+import { COLORS } from '@/theme';
+import { FONT_ASSETS } from '@/theme/font-assets';
+
+const loadWebFonts = (): void => {
+  if (Platform.OS !== 'web' || typeof document === 'undefined' || document.getElementById('bloomlist-fonts')) {
+    return;
+  }
+
+  const link = document.createElement('link');
+
+  link.id = 'bloomlist-fonts';
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap';
+  document.head.appendChild(link);
+};
+
+const RootStack = (): ReactElement => (
+  <BlankStack screenOptions={pushTransition()}>
+    <BlankStack.Screen name="index" />
+    <BlankStack.Screen name="(onboarding)" />
+    <BlankStack.Screen name="(tabs)" />
+    <BlankStack.Screen name="playlist/[id]" />
+    <BlankStack.Screen name="group/[id]" />
+    <BlankStack.Screen name="u/[handle]" />
+    <BlankStack.Screen name="join/[code]" />
+    <BlankStack.Screen name="sheets/add-entry" options={sheetTransition({ snapPoints: [0.88] })} />
+    <BlankStack.Screen name="sheets/entry/[id]" options={sheetTransition()} />
+    <BlankStack.Screen name="sheets/create-playlist" options={sheetTransition()} />
+    <BlankStack.Screen name="sheets/create-group" options={sheetTransition()} />
+    <BlankStack.Screen name="sheets/add-to-playlist/[id]" options={sheetTransition({ snapPoints: [0.8] })} />
+    <BlankStack.Screen name="sheets/join" options={sheetTransition()} />
+    <BlankStack.Screen name="sheets/scan" options={sheetTransition({ snapPoints: [0.9] })} />
+    <BlankStack.Screen name="sheets/invite" options={sheetTransition()} />
+    <BlankStack.Screen name="sheets/notifications" options={sheetTransition({ snapPoints: [0.6, 0.92] })} />
+    <BlankStack.Screen name="sheets/edit-profile" options={sheetTransition()} />
+    <BlankStack.Screen name="sheets/confirm" options={sheetTransition({ blocking: true })} />
+    <BlankStack.Screen name="sheets/notice" options={sheetTransition({ passthrough: true })} />
+    <BlankStack.Screen name="+not-found" />
+  </BlankStack>
+);
+
+const RootLayout = (): ReactElement | null => {
+  const [fontsLoaded] = useFonts(FONT_ASSETS);
+
+  useEffect(loadWebFonts, []);
+
+  if (!fontsLoaded && Platform.OS !== 'web') {
+    return <View style={{ flex: 1, backgroundColor: COLORS.bg.base }} />;
+  }
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: COLORS.bg.base }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <SheetProvider>
+              <StatusBar style="dark" />
+              <RootStack />
+            </SheetProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+};
+
+// Expo Router needs a default export for every route file; everything else in the app uses named exports.
+export default RootLayout;

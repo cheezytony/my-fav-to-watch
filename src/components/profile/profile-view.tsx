@@ -1,0 +1,126 @@
+import { router } from 'expo-router';
+import { Lock } from 'lucide-react-native';
+import { type ReactElement, type ReactNode, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
+import { Avatar } from '@/components/media/avatar';
+import { KindStats } from '@/components/media/kind-stats';
+import { PlaylistCard } from '@/components/media/playlist-card';
+import { Poster } from '@/components/media/poster';
+import { RatingStars } from '@/components/media/rating-stars';
+import { AppText } from '@/components/ui/app-text';
+import { GlassSurface } from '@/components/ui/glass-surface';
+import { Segmented } from '@/components/ui/segmented';
+import { EmptyState } from '@/components/ui/state-views';
+import { COLORS, SIZES, SPACING } from '@/theme';
+import type { PublicProfile } from '@/types';
+
+type ProfileViewProps = {
+  profile: PublicProfile;
+  actions?: ReactNode;
+};
+
+type Shelf = 'library' | 'playlists';
+
+/** What anyone sees at /u/handle. The person's own profile tab uses it too, so they see what others see. */
+export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElement => {
+  const { width } = useWindowDimensions();
+  const [shelf, setShelf] = useState<Shelf>('library');
+  const { user, stats, library, playlists, isPrivate } = profile;
+  const contentWidth = Math.min(width, SIZES.maxContentWidth) - SPACING.lg * 2;
+  const columns = contentWidth > 520 ? 4 : 3;
+  const posterWidth = Math.floor((contentWidth - SPACING.md * (columns - 1)) / columns);
+
+  return (
+    <View style={styles.stack}>
+      <GlassSurface strong style={styles.hero}>
+        <Avatar user={user} size={84} ring />
+        <View style={styles.names}>
+          <AppText variant="title" align="center">
+            {user.name}
+          </AppText>
+          <AppText variant="bodyStrong" color={COLORS.text.accent} align="center">
+            {`@${user.handle}`}
+          </AppText>
+          {user.bio ? (
+            <AppText variant="body" color={COLORS.text.secondary} align="center">
+              {user.bio}
+            </AppText>
+          ) : null}
+        </View>
+        {user.favoriteGenres.length > 0 ? (
+          <View style={styles.genres}>
+            {user.favoriteGenres.map((genre) => (
+              <View key={genre} style={styles.genre}>
+                <AppText variant="caption">{genre}</AppText>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {actions ? <View style={styles.actions}>{actions}</View> : null}
+      </GlassSurface>
+
+      {isPrivate ? (
+        <EmptyState
+          illustration={<Lock size={56} color={COLORS.text.muted} />}
+          title="This profile is private"
+          body={`${user.name.split(' ')[0]} keeps their library to themselves for now.`}
+        />
+      ) : (
+        <>
+          <KindStats stats={stats} />
+          <Segmented<Shelf>
+            accessibilityLabel="Profile section"
+            value={shelf}
+            onChange={setShelf}
+            options={[
+              { value: 'library', label: `Library (${library.length})` },
+              { value: 'playlists', label: `Playlists (${playlists.length})` },
+            ]}
+          />
+          {shelf === 'library' && library.length === 0 ? (
+            <EmptyState illustration={<EmptyShelfIllustration size={180} />} title="Nothing public yet" body="Public titles from the library show up here." />
+          ) : null}
+          {shelf === 'library' ? (
+            <View style={styles.grid}>
+              {library.map((entry) => (
+                <Pressable
+                  key={entry.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${entry.item.title}, ${entry.rating} stars`}
+                  style={{ width: posterWidth }}
+                  onPress={() => router.push({ pathname: '/sheets/add-entry', params: { itemId: entry.item.id } })}
+                >
+                  <Poster item={entry.item} width={posterWidth} />
+                  <AppText variant="caption" numberOfLines={1} style={styles.caption}>
+                    {entry.item.title}
+                  </AppText>
+                  <RatingStars value={entry.rating} size={11} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {shelf === 'playlists' && playlists.length === 0 ? (
+            <EmptyState illustration={<EmptyShelfIllustration size={180} />} title="No public playlists" body="Public playlists this person owns show up here." />
+          ) : null}
+          {shelf === 'playlists'
+            ? playlists.map((playlist) => (
+                <PlaylistCard key={playlist.id} playlist={playlist} onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: playlist.id } })} />
+              ))
+            : null}
+        </>
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  stack: { gap: SPACING.lg },
+  hero: { alignItems: 'center', gap: SPACING.md, padding: SPACING.xl, borderRadius: SIZES.radius.xl },
+  names: { gap: SPACING.xxs, alignItems: 'center' },
+  genres: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACING.xs },
+  genre: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: SIZES.radius.pill, backgroundColor: COLORS.bg.chip },
+  actions: { flexDirection: 'row', gap: SPACING.sm, alignSelf: 'stretch' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  caption: { marginTop: SPACING.xs },
+});

@@ -1,0 +1,148 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useQueryClient } from '@tanstack/react-query';
+import { createContext, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { USES_MOCK_API } from '@/api/client';
+import { resetDb } from '@/api/mock/db';
+import { setSessionExpiredHandler, setTokens } from '@/api/token-store';
+import type { User } from '@/types';
+
+export type AuthStatus = 'loading' | 'guest' | 'signed-in';
+
+export type SessionPayload = {
+  token: string;
+  refreshToken: string;
+  user: User;
+};
+
+type AuthContextValue = {
+  status: AuthStatus;
+  user: User | null;
+  startSession: (payload: SessionPayload) => Promise<void>;
+  setUser: (user: User) => void;
+  signOut: (options?: { resetDemoData?: boolean }) => Promise<void>;
+};
+
+const SESSION_KEY = 'bloomlist:session';
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+const readSession = async (): Promise<SessionPayload | null> => {
+  try {
+    const raw = await AsyncStorage.getItem(SESSION_KEY);
+
+    return raw ? (JSON.parse(raw) as SessionPayload) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeSession = async (payload: SessionPayload | null): Promise<void> => {
+  try {
+    if (payload) {
+      await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(payload));
+    } else {
+      await AsyncStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    // Storage can be blocked (a sandboxed web preview). The session still lives for this visit.
+  }
+};
+
+export const AuthProvider = ({ children }: { children: ReactNode }): ReactElement => {
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState<AuthStatus>('loading');
+  const [session, setSession] = useState<SessionPayload | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    void readSession().then((stored) => {
+      if (!active) {
+        return;
+      }
+
+      if (stored) {
+        setTokens({ token: stored.token, refreshToken: stored.refreshToken });
+        setSession(stored);
+      }
+
+      setStatus(stored ? 'signed-in' : 'guest');
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const signOut = useCallback(
+    async (options?: { resetDemoData?: boolean }): Promise<void> => {
+      setTokens({ token: null, refreshToken: null });
+      setSession(null);
+      setStatus('guest');
+      queryClient.clear();
+
+      await writeSession(null);
+
+      if (options?.resetDemoData && USES_MOCK_API) {
+        await resetDb();
+      }
+    },
+    [queryClient],
+  );
+
+  useEffect(() => {
+    setSessionExpiredHandler(() => void signOut());
+
+    return () => setSessionExpiredHandler(null);
+  }, [signOut]);
+
+  const startSession = useCallback(async (payload: SessionPayload): Promise<void> => {
+    setTokens({ token: payload.token, refreshToken: payload.refreshToken });
+    setSession(payload);
+    setStatus('signed-in');
+
+    await writeSession(payload);
+  }, []);
+
+  const setUser = useCallback((user: User): void => {
+    setSession((current) => {
+      if (!current) {
+        return current;
+      }
+
+      const next = { ...current, user };
+
+      void writeSession(next);
+
+      return next;
+    });
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({ status, user: session?.user ?? null, startSession, setUser, signOut }),
+    [status, session, startSession, setUser, signOut],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
+export const useAuth = (): AuthContextValue => {
+  const context = useContext(AuthContext);
+
+  if (!context) {
+    throw new Error('useAuth must be used inside <AuthProvider>.');
+  }
+
+  return context;
+};
+
+/** For screens behind the onboarding gate, where a user always exists. */
+export const useCurrentUser = (): User => {
+  const { user } = useAuth();
+
+  if (!user) {
+    throw new Error('useCurrentUser needs a signed-in user.');
+  }
+
+  return user;
+};
