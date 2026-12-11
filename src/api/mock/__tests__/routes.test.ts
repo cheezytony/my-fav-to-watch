@@ -1,0 +1,97 @@
+import type { AxiosError } from 'axios';
+import { api } from '@/api/client';
+import { setTokens } from '@/api/token-store';
+import type { ApiEnvelope, JoinTarget, Playlist, PublicProfile } from '@/types';
+import { createSeedState, setDbForTests } from '../db';
+
+type Session = { token: string; refreshToken: string; user: { id: string; handle: string } };
+
+const register = async (handle: string): Promise<Session> => {
+  const response = await api.post<ApiEnvelope<Session>>('/auth/register', {
+    name: 'Ada Obi',
+    handle,
+    email: `${handle}@example.com`,
+    favoriteGenres: ['Drama'],
+    starterItemIds: [],
+  });
+  const session = response.data.data as Session;
+
+  setTokens({ token: session.token, refreshToken: session.refreshToken });
+
+  return session;
+};
+
+const errorOf = async (request: Promise<unknown>): Promise<AxiosError<ApiEnvelope<null>>> => {
+  try {
+    await request;
+  } catch (error) {
+    return error as AxiosError<ApiEnvelope<null>>;
+  }
+
+  throw new Error('Expected the request to fail');
+};
+
+beforeEach(() => {
+  setDbForTests(createSeedState());
+  setTokens({ token: null, refreshToken: null });
+});
+
+describe('mock API', () => {
+  it('wraps responses in the data, meta, error envelope', async () => {
+    await register('ada.watches');
+
+    const response = await api.get<ApiEnvelope<unknown>>('/me');
+
+    expect(response.data).toEqual(expect.objectContaining({ meta: null, error: null }));
+    expect(response.data.data).toEqual(expect.objectContaining({ handle: 'ada.watches' }));
+  });
+
+  it('refuses a handle that is already taken, naming the field', async () => {
+    await register('ada.watches');
+
+    const error = await errorOf(register('ada.watches'));
+
+    expect(error.response?.status).toBe(409);
+    expect(error.response?.data.error).toEqual(expect.objectContaining({ code: 'HANDLE_TAKEN', details: { handle: 'That handle is taken.' } }));
+  });
+
+  it('resolves an invite code, then joins the playlist with it', async () => {
+    const { user } = await register('ada.watches');
+
+    const resolved = await api.post<ApiEnvelope<JoinTarget>>('/invites/resolve', { code: 'frdymvie' });
+
+    expect(resolved.data.data).toEqual(expect.objectContaining({ type: 'playlist', alreadyMember: false }));
+
+    await api.post('/invites/accept', { code: 'FRDY-MVIE' });
+
+    const playlist = await api.get<ApiEnvelope<Playlist>>(`/playlists/${resolved.data.data?.id ?? ''}`);
+
+    expect(playlist.data.data?.members.map((member) => member.id)).toContain(user.id);
+  });
+
+  it('tells the user when a code matches nothing', async () => {
+    await register('ada.watches');
+
+    const error = await errorOf(api.post('/invites/resolve', { code: 'NOPE-NOPE' }));
+
+    expect(error.response?.status).toBe(404);
+    expect(error.response?.data.error?.code).toBe('INVALID_CODE');
+  });
+
+  it('only shows public playlists on a profile', async () => {
+    await register('ada.watches');
+    await api.post('/playlists', { title: 'Out loud', visibility: 'public' });
+    await api.post('/playlists', { title: 'Just me', visibility: 'private' });
+    setTokens({ token: null, refreshToken: null });
+
+    const profile = await api.get<ApiEnvelope<PublicProfile>>('/users/ada.watches');
+
+    expect(profile.data.data?.playlists.map((playlist) => playlist.title)).toEqual(['Out loud']);
+  });
+
+  it('needs a session for private data', async () => {
+    const error = await errorOf(api.get('/library'));
+
+    expect(error.response?.status).toBe(401);
+  });
+});
