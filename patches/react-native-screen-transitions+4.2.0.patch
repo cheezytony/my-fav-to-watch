@@ -52,6 +52,41 @@ index 3005e61..10bee2b 100644
    const paintDriverRouteKey = (0, _blankStack.useBlankStackStore)(store => store.paintDriverRouteKeyByRouteKey.get(routeKey));
    const inactiveBehavior = scene.descriptor.options.inactiveBehavior ?? DEFAULT_INACTIVE_BEHAVIOR;
    const hasNestedState = "state" in scene.route;
+diff --git a/node_modules/react-native-screen-transitions/lib/commonjs/providers/motion/motion.provider.js b/node_modules/react-native-screen-transitions/lib/commonjs/providers/motion/motion.provider.js
+index eea46e8..7c03e80 100644
+--- a/node_modules/react-native-screen-transitions/lib/commonjs/providers/motion/motion.provider.js
++++ b/node_modules/react-native-screen-transitions/lib/commonjs/providers/motion/motion.provider.js
+@@ -7,6 +7,8 @@ exports.useOptionalMotionStore = exports.useMotionStore = exports.getMotionStore
+ var _react = require("react");
+ var _reactNative = require("react-native");
+ var _reactNativeReanimated = _interopRequireDefault(require("react-native-reanimated"));
++var _constants = require("../../constants");
++var _useSharedValueState = require("../../hooks/reanimated/use-shared-value-state");
+ var _createProvider = _interopRequireDefault(require("../../utils/create-provider"));
+ var _builder = require("../builder");
+ var _pipeline = require("./animation/pipeline");
+@@ -41,6 +43,8 @@ const {
+     motion: values,
+     ancestorIsScreenReady
+   });
++  // Reanimated on web never writes an animated pointerEvents change to the DOM, so a screen stayed untouchable: pass it as a plain prop there.
++  const isScreenReadyOnJS = (0, _useSharedValueState.useSharedValueState)(isScreenReady);
+   const value = (0, _react.useMemo)(() => ({
+     options,
+     gestures,
+@@ -52,7 +56,11 @@ const {
+     value,
+     children: /*#__PURE__*/(0, _jsxRuntime.jsx)(_reactNativeReanimated.default.View, {
+       style: [styles.container, animatedStyle],
+-      animatedProps: animatedProps,
++      ...(_constants.IS_WEB ? {
++        pointerEvents: isScreenReadyOnJS ? "box-none" : "none"
++      } : {
++        animatedProps
++      }),
+       children: children
+     })
+   };
 diff --git a/node_modules/react-native-screen-transitions/lib/module/components/activity/activity-view.web.js b/node_modules/react-native-screen-transitions/lib/module/components/activity/activity-view.web.js
 index c07a27c..5a5a925 100644
 --- a/node_modules/react-native-screen-transitions/lib/module/components/activity/activity-view.web.js
@@ -123,6 +158,41 @@ index a18712a..8cccd01 100644
    const paintDriverRouteKey = useBlankStackStore(store => store.paintDriverRouteKeyByRouteKey.get(routeKey));
    const inactiveBehavior = scene.descriptor.options.inactiveBehavior ?? DEFAULT_INACTIVE_BEHAVIOR;
    const hasNestedState = "state" in scene.route;
+diff --git a/node_modules/react-native-screen-transitions/lib/module/providers/motion/motion.provider.js b/node_modules/react-native-screen-transitions/lib/module/providers/motion/motion.provider.js
+index 45bd34f..4ef4e7f 100644
+--- a/node_modules/react-native-screen-transitions/lib/module/providers/motion/motion.provider.js
++++ b/node_modules/react-native-screen-transitions/lib/module/providers/motion/motion.provider.js
+@@ -3,6 +3,8 @@
+ import { useMemo } from "react";
+ import { StyleSheet } from "react-native";
+ import Animated from "react-native-reanimated";
++import { IS_WEB } from "../../constants";
++import { useSharedValueState } from "../../hooks/reanimated/use-shared-value-state";
+ import createProvider from "../../utils/create-provider";
+ import { useBuilderStore } from "../builder";
+ import { useMotionAnimationPipeline } from "./animation/pipeline";
+@@ -36,6 +38,8 @@ export const {
+     motion: values,
+     ancestorIsScreenReady
+   });
++  // Reanimated on web never writes an animated pointerEvents change to the DOM, so a screen stayed untouchable: pass it as a plain prop there.
++  const isScreenReadyOnJS = useSharedValueState(isScreenReady);
+   const value = useMemo(() => ({
+     options,
+     gestures,
+@@ -47,7 +51,11 @@ export const {
+     value,
+     children: /*#__PURE__*/_jsx(Animated.View, {
+       style: [styles.container, animatedStyle],
+-      animatedProps: animatedProps,
++      ...(IS_WEB ? {
++        pointerEvents: isScreenReadyOnJS ? "box-none" : "none"
++      } : {
++        animatedProps
++      }),
+       children: children
+     })
+   };
 diff --git a/node_modules/react-native-screen-transitions/src/components/activity/activity-view.web.tsx b/node_modules/react-native-screen-transitions/src/components/activity/activity-view.web.tsx
 index dcaa6fb..9c95947 100644
 --- a/node_modules/react-native-screen-transitions/src/components/activity/activity-view.web.tsx
@@ -193,3 +263,36 @@ index 788b448..a3a6f25 100644
  	const paintDriverRouteKey = useBlankStackStore((store) =>
  		store.paintDriverRouteKeyByRouteKey.get(routeKey),
  	);
+diff --git a/node_modules/react-native-screen-transitions/src/providers/motion/motion.provider.tsx b/node_modules/react-native-screen-transitions/src/providers/motion/motion.provider.tsx
+index 4b4dac9..908dcd7 100644
+--- a/node_modules/react-native-screen-transitions/src/providers/motion/motion.provider.tsx
++++ b/node_modules/react-native-screen-transitions/src/providers/motion/motion.provider.tsx
+@@ -1,6 +1,8 @@
+ import { type ReactNode, useMemo } from "react";
+ import { StyleSheet } from "react-native";
+ import Animated, { type SharedValue } from "react-native-reanimated";
++import { IS_WEB } from "../../constants";
++import { useSharedValueState } from "../../hooks/reanimated/use-shared-value-state";
+ import createProvider from "../../utils/create-provider";
+ import { useBuilderStore } from "../builder";
+ import { useMotionAnimationPipeline } from "./animation/pipeline";
+@@ -46,6 +48,8 @@ export const {
+ 
+ 	const { animatedStyle, animatedProps, isScreenReady } =
+ 		useMaybeBlockVisibility({ motion: values, ancestorIsScreenReady });
++	// Reanimated on web never writes an animated pointerEvents change to the DOM, so a screen stayed untouchable: pass it as a plain prop there.
++	const isScreenReadyOnJS = useSharedValueState(isScreenReady);
+ 
+ 	const value = useMemo(
+ 		() => ({ options, gestures, state, isScreenReady }),
+@@ -58,7 +62,9 @@ export const {
+ 		children: (
+ 			<Animated.View
+ 				style={[styles.container, animatedStyle]}
+-				animatedProps={animatedProps}
++				{...(IS_WEB
++					? { pointerEvents: isScreenReadyOnJS ? "box-none" : "none" }
++					: { animatedProps })}
+ 			>
+ 				{children}
+ 			</Animated.View>

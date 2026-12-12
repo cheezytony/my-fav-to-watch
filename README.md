@@ -49,7 +49,7 @@ Navigation uses `react-native-screen-transitions` (`BlankStack` from its Expo Ro
 
 ## Workarounds to know about
 
-- `patches/react-native-screen-transitions+4.2.0.patch`: the stack could crash when a sheet closed, because a screen re-rendered after its route was removed. The patch keeps the last scene for that render. It also stops old style observers on web when a screen's visibility changes, because react-native-web drops ref cleanups and the old and new observers would fight forever, freezing the page. It is applied by `postinstall`.
+- `patches/react-native-screen-transitions+4.2.0.patch`: the stack could crash when a sheet closed, because a screen re-rendered after its route was removed. The patch keeps the last scene for that render. It also stops old style observers on web when a screen's visibility changes, because react-native-web drops ref cleanups and the old and new observers would fight forever, freezing the page. On web it also sets a screen's `pointerEvents` as a plain prop, because Reanimated web never wrote the animated value to the DOM and every screen stayed untouchable. It is applied by `postinstall`.
 - `metro.config.js` and `src/shims/worklets-web.ts`: on web, `react-native-screen-transitions` calls `runOnUISync`, which `react-native-worklets` doesn't support there. The shim runs the function in place, which is what web does anyway.
 - `babel.config.js`: on web, the worklets Babel plugin turns two mutually recursive functions in that library's `bounds/internals/links.js` into code that throws at startup. The config skips the plugin for that one file on web. It only touches shared-element bounds, which this app doesn't use.
 
