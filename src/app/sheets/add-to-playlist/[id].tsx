@@ -53,7 +53,7 @@ const AddToPlaylistSheet = (): ReactElement => {
     >
       <SheetContainer title={playlist.data ? `Add to “${playlist.data.data.title}”` : 'Add titles'} subtitle="Pick as many as you like.">
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <CatalogSearch query={query} onQuery={setQuery} kind={kind} onKind={setKind} />
+          <CatalogSearch query={query} onQuery={setQuery} kind={kind} onKind={setKind} source={catalog.data?.meta?.source} />
           {catalog.isLoading ? <LoadingState label="Searching" /> : null}
           {catalog.isError ? <ErrorState message={catalog.error.message} onRetry={() => void catalog.refetch()} /> : null}
           {catalog.isSuccess && items.length === 0 ? (

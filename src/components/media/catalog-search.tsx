@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { COLORS, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
 import type { MediaKind } from '@/types';
@@ -13,20 +14,22 @@ type CatalogSearchProps = {
   onQuery: (query: string) => void;
   kind: KindFilter;
   onKind: (kind: KindFilter) => void;
+  /** Where the shown results came from, when known. */
+  source?: 'live' | 'local';
 };
 
 const KINDS: KindFilter[] = ['all', 'movie', 'show', 'album', 'track'];
 
 /** Search box and kind filter shown above a poster grid. It filters a list, so it is not a form field. */
-export const CatalogSearch = ({ query, onQuery, kind, onKind }: CatalogSearchProps): ReactElement => (
+export const CatalogSearch = ({ query, onQuery, kind, onKind, source }: CatalogSearchProps): ReactElement => (
   <View style={styles.wrap}>
     <View style={styles.box}>
       <Search size={18} color={COLORS.text.muted} />
       <TextInput
-        accessibilityLabel="Search titles, artists or directors"
+        accessibilityLabel="Search titles, artists, actors or directors"
         value={query}
         onChangeText={onQuery}
-        placeholder="Search titles, artists, directors"
+        placeholder="Search titles, artists, actors"
         placeholderTextColor={COLORS.text.muted}
         autoCorrect={false}
         returnKeyType="search"
@@ -38,6 +41,14 @@ export const CatalogSearch = ({ query, onQuery, kind, onKind }: CatalogSearchPro
         <Chip key={option} label={option === 'all' ? 'All' : KIND_META[option].plural} selected={kind === option} onPress={() => onKind(option)} />
       ))}
     </View>
+    {source === 'live' && query.trim() ? (
+      <View style={styles.live} accessibilityLiveRegion="polite">
+        <View style={styles.dot} />
+        <AppText variant="caption" color={COLORS.text.secondary}>
+          Results from the live catalog
+        </AppText>
+      </View>
+    ) : null}
   </View>
 );
 
@@ -54,4 +65,6 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, ...TYPOGRAPHY.body, color: COLORS.text.primary, height: '100%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  live: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.action.positive },
 });

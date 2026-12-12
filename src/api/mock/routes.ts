@@ -1,3 +1,4 @@
+import { type CatalogKindFilter, connectLiveCatalog, normalize, searchLiveCatalog } from '@/api/live-catalog';
 import type { EntryStatus, JoinTarget, MediaItem, PublicProfile, Visibility } from '@/types';
 import { type DbState, type EntryRecord, type PlaylistRecord, getDb, persistDb } from './db';
 import {
@@ -199,21 +200,71 @@ define('PATCH', '/me', async (request, db) => {
 
 /* Catalog */
 
-/** Matches a lower-cased query against the title, creator, credits and genres. */
-const matchesQuery = (item: MediaItem, q: string): boolean =>
-  [item.title, item.creator, item.album ?? '', ...(item.cast ?? []), ...item.genres].some((text) => text.toLowerCase().includes(q));
+/** Every typed word must appear in the title, creator, credits or genres, ignoring case and accents. */
+const matchesQuery = (item: MediaItem, words: string[]): boolean => {
+  const text = normalize([item.title, item.creator, item.album ?? '', ...(item.cast ?? []), ...item.genres].join(' '));
 
-define('GET', '/catalog', (request, db) => {
-  const q = (request.query.q ?? '').trim().toLowerCase();
-  const kind = request.query.kind;
-  const rows = db.catalog.filter(
-    (item) =>
-      (!kind || kind === 'all' || item.kind === kind) &&
-      (!q || matchesQuery(item, q)),
-  );
+  return words.every((word) => text.includes(word));
+};
+
+const sameTitle = (a: MediaItem, b: MediaItem): boolean => a.kind === b.kind && a.year === b.year && normalize(a.title) === normalize(b.title);
+
+/**
+ * Keeps live results in the local catalog so library entries and playlists can point at them.
+ * A title the built-in catalog already has keeps its local id, so it is never listed twice.
+ */
+const rememberLiveItems = async (db: DbState, found: MediaItem[]): Promise<MediaItem[]> => {
+  const kept = found.map((item) => {
+    const local = db.catalog.find((candidate) => candidate.id === item.id || sameTitle(candidate, item));
+
+    if (!local) {
+      db.catalog.push(item);
+
+      return item;
+    }
+
+    const merged = local.id === item.id ? item : { ...local, cast: local.cast ?? item.cast, album: local.album ?? item.album };
+
+    db.catalog[db.catalog.indexOf(local)] = merged;
+
+    return merged;
+  });
+
+  await persistDb();
+
+  return kept;
+};
+
+/** Searches the live catalog when the page host provides one; null means use the built-in catalog. */
+const searchLive = async (db: DbState, query: string, kind: CatalogKindFilter): Promise<MediaItem[] | null> => {
+  const live = await connectLiveCatalog();
+
+  if (!live) {
+    return null;
+  }
+
+  try {
+    return await rememberLiveItems(db, await searchLiveCatalog(live, query, kind));
+  } catch {
+    return null;
+  }
+};
+
+define('GET', '/catalog', async (request, db) => {
+  const query = (request.query.q ?? '').trim();
+  const kind = (request.query.kind ?? 'all') as CatalogKindFilter;
+  const live = query ? await searchLive(db, query, kind) : null;
+
+  if (!query) {
+    // Ask for the live catalog early, so it is ready by the time someone types.
+    void connectLiveCatalog();
+  }
+
+  const words = normalize(query).split(' ').filter(Boolean);
+  const rows = live ?? db.catalog.filter((item) => (kind === 'all' || item.kind === kind) && matchesQuery(item, words));
   const { items, meta } = paginate(rows, request.query, 40);
 
-  return ok(items, meta);
+  return ok(items, { ...meta, source: live ? 'live' : 'local' });
 });
 
 /* Library */

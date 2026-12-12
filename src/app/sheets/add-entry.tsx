@@ -48,7 +48,7 @@ const AddEntrySheet = (): ReactElement => {
     >
       <SheetContainer title="Add to your library" subtitle="Pick a title, then say how it went.">
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <CatalogSearch query={query} onQuery={setQuery} kind={kind} onKind={setKind} />
+          <CatalogSearch query={query} onQuery={setQuery} kind={kind} onKind={setKind} source={catalog.data?.meta?.source} />
           {catalog.isLoading ? <LoadingState label="Searching" /> : null}
           {catalog.isError ? <ErrorState message={catalog.error.message} onRetry={() => void catalog.refetch()} /> : null}
           {catalog.isSuccess ? <FormField name="itemIds" label="Title" input={<PosterPickerInput single items={items} width={width} columns={width > 480 ? 5 : 4} />} /> : null}

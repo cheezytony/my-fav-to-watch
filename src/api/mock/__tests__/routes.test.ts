@@ -1,7 +1,9 @@
 import type { AxiosError } from 'axios';
 import { api } from '@/api/client';
+import { resetLiveCatalogForTests, searchKeys } from '@/api/live-catalog';
 import { setTokens } from '@/api/token-store';
 import type { ApiEnvelope, JoinTarget, MediaItem, Playlist, PublicProfile } from '@/types';
+import { createFakeLiveDb } from '@/test-utils/fake-live-db';
 import { createSeedState, setDbForTests } from '../db';
 
 type Session = { token: string; refreshToken: string; user: { id: string; handle: string } };
@@ -30,6 +32,16 @@ const errorOf = async (request: Promise<unknown>): Promise<AxiosError<ApiEnvelop
 
   throw new Error('Expected the request to fail');
 };
+
+const liveDoc = (id: string, data: Record<string, unknown>) => ({
+  id,
+  data: { ...data, keys: searchKeys([String(data.title), String(data.creator), ...((data.cast as string[]) ?? [])]) },
+});
+
+afterEach(() => {
+  resetLiveCatalogForTests();
+  delete (globalThis as { claude?: unknown }).claude;
+});
 
 beforeEach(() => {
   setDbForTests(createSeedState());
@@ -102,5 +114,41 @@ describe('mock API', () => {
 
     expect(byActor.data.data?.map((item) => item.title)).toEqual(['Arrival']);
     expect(byAlbum.data.data?.map((item) => item.title)).toEqual(['Dreams']);
+  });
+  it('searches the live catalog when the page has one, and lets you add what it finds', async () => {
+    const live = createFakeLiveDb([
+      liveDoc('movie-arrival-2016', { kind: 'movie', title: 'Arrival', creator: 'Denis Villeneuve', year: 2016, cast: ['Amy Adams', 'Jeremy Renner'] }),
+      liveDoc('movie-aftersun-2022', { kind: 'movie', title: 'Aftersun', creator: 'Charlotte Wells', year: 2022, cast: ['Paul Mescal', 'Frankie Corio'] }),
+    ]);
+
+    (globalThis as { claude?: unknown }).claude = { use: async () => live };
+    await register('ada.live');
+
+    const found = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'paul mescal' } });
+    const aftersun = found.data.data?.[0];
+
+    expect(found.data.meta).toEqual(expect.objectContaining({ source: 'live' }));
+    expect(aftersun).toEqual(expect.objectContaining({ id: 'live_movie-aftersun-2022', title: 'Aftersun', cast: ['Paul Mescal', 'Frankie Corio'] }));
+
+    const added = await api.post<ApiEnvelope<{ item: MediaItem }>>('/library', { itemId: aftersun?.id });
+
+    expect(added.status).toBe(201);
+    expect(added.data.data?.item.title).toBe('Aftersun');
+
+    const arrival = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'arrival' } });
+    const local = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: '' } });
+
+    expect(arrival.data.data?.map((item) => item.id)).toEqual([expect.not.stringMatching(/^live_/)]);
+    expect(local.data.data?.filter((item) => item.title === 'Arrival')).toHaveLength(1);
+  });
+
+  it('falls back to the built-in catalog when the live one fails', async () => {
+    (globalThis as { claude?: unknown }).claude = { use: async () => ({ collection: () => { throw new Error('offline'); } }) };
+    await register('ada.offline');
+
+    const response = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'arrival' } });
+
+    expect(response.data.meta).toEqual(expect.objectContaining({ source: 'local' }));
+    expect(response.data.data?.map((item) => item.title)).toEqual(['Arrival']);
   });
 });

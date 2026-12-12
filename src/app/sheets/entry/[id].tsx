@@ -85,7 +85,7 @@ const EntrySheet = (): ReactElement => {
               {itemByline(data.item)}
             </AppText>
             <AppText variant="caption" color={COLORS.text.muted}>
-              {`${meta.label} · ${data.item.year} · ${data.item.detail}`}
+              {[meta.label, String(data.item.year), data.item.detail].filter(Boolean).join(' · ')}
             </AppText>
           </View>
         </View>

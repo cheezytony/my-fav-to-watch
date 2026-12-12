@@ -1,0 +1,93 @@
+import { connectLiveCatalog, normalize, resetLiveCatalogForTests, searchKeys, searchLiveCatalog, toMediaItem } from '@/api/live-catalog';
+import { createFakeLiveDb } from '@/test-utils/fake-live-db';
+
+const doc = (id: string, data: Record<string, unknown>) => ({
+  id,
+  data: {
+    ...data,
+    keys: searchKeys([String(data.title), String(data.creator), String(data.album ?? ''), ...((data.cast as string[]) ?? [])]),
+  },
+});
+
+const DOCS = [
+  doc('movie-arrival-2016', { kind: 'movie', title: 'Arrival', creator: 'Denis Villeneuve', year: 2016, genres: ['Sci-fi'], cast: ['Amy Adams', 'Jeremy Renner'] }),
+  doc('movie-amelie-2001', { kind: 'movie', title: 'Amélie', creator: 'Jean-Pierre Jeunet', year: 2001, genres: ['Romance'] }),
+  doc('track-essence-2020', { kind: 'track', title: 'Essence', creator: 'Wizkid ft. Tems', year: 2020, album: 'Made in Lagos' }),
+  doc('album-made-in-lagos-2020', { kind: 'album', title: 'Made in Lagos', creator: 'Wizkid', year: 2020 }),
+  doc('movie-lagos-story-2010', { kind: 'movie', title: 'A Lagos Story', creator: 'Someone', year: 2010 }),
+];
+
+afterEach(() => {
+  resetLiveCatalogForTests();
+  delete (globalThis as { claude?: unknown }).claude;
+});
+
+describe('normalize and searchKeys', () => {
+  it('drops accents, case and punctuation', () => {
+    expect(normalize('  Amélie: Le Fabuleux!  ')).toBe('amelie le fabuleux');
+  });
+
+  it('indexes the first three letters of each word, once each', () => {
+    expect(searchKeys(['Made in Lagos', 'Wizkid'])).toEqual(['mad', 'in', 'lag', 'wiz']);
+  });
+});
+
+describe('toMediaItem', () => {
+  it('turns a stored document into a catalog item with a stable cover', () => {
+    const item = toMediaItem('movie-arrival-2016', DOCS[0].data);
+
+    expect(item).toEqual(expect.objectContaining({ id: 'live_movie-arrival-2016', kind: 'movie', title: 'Arrival', cast: ['Amy Adams', 'Jeremy Renner'], genres: ['Sci-fi'], detail: '' }));
+    expect(toMediaItem('movie-arrival-2016', DOCS[0].data)?.palette).toEqual(item?.palette);
+  });
+
+  it('rejects malformed documents', () => {
+    expect(toMediaItem('x', undefined)).toBeNull();
+    expect(toMediaItem('x', { kind: 'podcast', title: 'A', creator: 'B', year: 2020 })).toBeNull();
+    expect(toMediaItem('x', { kind: 'movie', title: '', creator: 'B', year: 2020 })).toBeNull();
+    expect(toMediaItem('x', { kind: 'movie', title: 'A', creator: 'B', year: '2020' })).toBeNull();
+  });
+});
+
+describe('searchLiveCatalog', () => {
+  it('matches every typed word across title and credits, ignoring accents', async () => {
+    const db = createFakeLiveDb(DOCS);
+
+    expect((await searchLiveCatalog(db, 'amy adams', 'all')).map((item) => item.title)).toEqual(['Arrival']);
+    expect((await searchLiveCatalog(db, 'amelie', 'movie')).map((item) => item.title)).toEqual(['Amélie']);
+  });
+
+  it('filters by kind and narrows the read with an index key', async () => {
+    const db = createFakeLiveDb(DOCS);
+    const tracks = await searchLiveCatalog(db, 'lagos', 'track');
+
+    expect(tracks.map((item) => item.title)).toEqual(['Essence']);
+    expect(db.queries.at(-1)).toEqual([
+      { field: 'kind', op: '==', value: 'track' },
+      { field: 'keys', op: 'array-contains', value: 'lag' },
+    ]);
+  });
+
+  it('puts titles that start with the phrase first, then newer ones', async () => {
+    const db = createFakeLiveDb(DOCS);
+    const results = await searchLiveCatalog(db, 'lagos', 'all');
+
+    expect(results.map((item) => item.title)).toEqual(['Essence', 'Made in Lagos', 'A Lagos Story']);
+    expect((await searchLiveCatalog(db, 'made in', 'all')).map((item) => item.title)[0]).toBe('Made in Lagos');
+  });
+});
+
+describe('connectLiveCatalog', () => {
+  it('resolves null when the page has no host database', async () => {
+    await expect(connectLiveCatalog(undefined)).resolves.toBeNull();
+  });
+
+  it('hands back the host database and only asks once', async () => {
+    const db = createFakeLiveDb(DOCS);
+    const use = jest.fn().mockResolvedValue(db);
+
+    await expect(connectLiveCatalog({ use })).resolves.toBe(db);
+    await connectLiveCatalog({ use });
+    expect(use).toHaveBeenCalledTimes(1);
+    expect(use).toHaveBeenCalledWith('db');
+  });
+});
