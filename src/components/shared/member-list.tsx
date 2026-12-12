@@ -5,9 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/media/avatar';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
-import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
-import type { PublicUser } from '@/types';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
+import type { PublicUser } from '@/types';
 
 type MemberListProps = {
   members: PublicUser[];
@@ -17,7 +17,8 @@ type MemberListProps = {
 export const MemberList = ({ members, ownerId }: MemberListProps): ReactElement => (
   <GlassSurface style={styles.card}>
     {members.map((member, index) => (
-      <PressableScale pressScale={MOTION.press.scale.card}
+      <PressableScale
+        pressScale={MOTION.press.scale.card}
         key={member.id}
         accessibilityRole="button"
         accessibilityLabel={`Open ${member.name}’s profile`}

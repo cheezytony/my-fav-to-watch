@@ -4,11 +4,11 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { BouquetIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { AppText } from '@/components/ui/app-text';
+import { PressableScale } from '@/components/ui/pressable-scale';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useMarkNotificationsRead, useNotifications } from '@/hooks/api/use-people';
-import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
+import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { AppNotification } from '@/types';
-import { PressableScale } from '@/components/ui/pressable-scale';
 
 const timeAgo = (iso: string): string => {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -55,7 +55,8 @@ const NotificationsSheet = (): ReactElement => {
       ) : null}
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {rows.map((row) => (
-          <PressableScale pressScale={MOTION.press.scale.card}
+          <PressableScale
+            pressScale={MOTION.press.scale.card}
             key={row.id}
             accessibilityRole={row.link ? 'button' : 'text'}
             disabled={!row.link}

@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { COLORS, SIZES, MOTION } from '@/theme';
+import { COLORS, MOTION, SIZES } from '@/theme';
 import { AppText } from './app-text';
 import { PressableScale } from './pressable-scale';
 
@@ -13,7 +13,8 @@ type IconButtonProps = {
 };
 
 export const IconButton = ({ icon, label, onPress, tone = 'glass', badge = 0 }: IconButtonProps): ReactElement => (
-  <PressableScale pressScale={MOTION.press.scale.icon}
+  <PressableScale
+    pressScale={MOTION.press.scale.icon}
     accessibilityRole="button"
     accessibilityLabel={label}
     onPress={onPress}

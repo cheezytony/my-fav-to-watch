@@ -5,15 +5,16 @@ import { StyleSheet, View } from 'react-native';
 import { AvatarStack } from '@/components/media/avatar';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
-import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
-import type { Group } from '@/types';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
+import type { Group } from '@/types';
 
 export const GroupCard = ({ group, onPress }: { group: Group; onPress: () => void }): ReactElement => {
   const VisibilityIcon = group.visibility === 'public' ? Globe : Lock;
 
   return (
-    <PressableScale pressScale={MOTION.press.scale.card}
+    <PressableScale
+      pressScale={MOTION.press.scale.card}
       accessibilityRole="button"
       accessibilityLabel={`${group.name}, ${group.visibility} group with ${group.members.length} members`}
       onPress={onPress}

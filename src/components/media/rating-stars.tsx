@@ -1,8 +1,8 @@
 import { Star } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { COLORS, PALETTE, MOTION } from '@/theme';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { COLORS, MOTION, PALETTE } from '@/theme';
 
 type RatingStarsProps = {
   value: number;

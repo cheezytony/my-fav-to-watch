@@ -3,11 +3,11 @@ import { Globe, Lock } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
-import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { Playlist } from '@/types';
 import { AvatarStack } from './avatar';
 import { Poster } from './poster';
-import { PressableScale } from '@/components/ui/pressable-scale';
 
 type PlaylistCardProps = {
   playlist: Playlist;
@@ -18,7 +18,8 @@ export const PlaylistCard = ({ playlist, onPress }: PlaylistCardProps): ReactEle
   const VisibilityIcon = playlist.visibility === 'public' ? Globe : Lock;
 
   return (
-    <PressableScale pressScale={MOTION.press.scale.card}
+    <PressableScale
+      pressScale={MOTION.press.scale.card}
       accessibilityRole="button"
       accessibilityLabel={`${playlist.title}, ${playlist.visibility} playlist with ${playlist.items.length} titles`}
       onPress={onPress}

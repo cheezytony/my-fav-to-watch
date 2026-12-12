@@ -7,8 +7,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
-import { COLORS, GRADIENTS, PALETTE, SIZES, SPACING, MOTION } from '@/theme';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { COLORS, GRADIENTS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
 
 export type TabName = 'library' | 'playlists' | 'groups' | 'profile';
 

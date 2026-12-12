@@ -13,12 +13,12 @@ import { SectionTitle } from '@/components/shared/section-title';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
+import { PressableScale } from '@/components/ui/pressable-scale';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useGroup, useLeaveGroup } from '@/hooks/api/use-groups';
-import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
-import { PressableScale } from '@/components/ui/pressable-scale';
+import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 
 const GroupScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -112,7 +112,8 @@ const GroupScreen = (): ReactElement => {
               const VisibilityIcon = playlist.visibility === 'public' ? Globe : Lock;
 
               return (
-                <PressableScale pressScale={MOTION.press.scale.card}
+                <PressableScale
+                  pressScale={MOTION.press.scale.card}
                   key={playlist.id}
                   accessibilityRole="button"
                   accessibilityLabel={`Open ${playlist.title}`}
