@@ -1,0 +1,119 @@
+import { Injectable } from '@nestjs/common';
+import { CACHE_KEYS, CACHE_TTL } from '../cache/cache-keys.js';
+import { CacheService } from '../cache/cache.service.js';
+import { UpstreamUnavailableException } from '../common/errors/app-exceptions.js';
+import { UpstreamError } from '../common/http/http-client.js';
+import { AppLogger } from '../common/logging/app-logger.js';
+import {
+  CATALOG_KINDS,
+  type CatalogItem,
+  type CatalogKind,
+  type CatalogSource,
+  SOURCE_BY_KIND,
+} from './catalog-item.js';
+import type { SearchKind } from './dto/search-catalog.query.js';
+import { MusicBrainzClient } from './providers/musicbrainz.client.js';
+import { TmdbClient } from './providers/tmdb.client.js';
+import { normalize } from './text.js';
+
+export type SourceStatus = 'ok' | 'unavailable';
+
+export type CatalogSearchResult = { items: CatalogItem[]; sources: Partial<Record<CatalogSource, SourceStatus>> };
+
+/** How well a title matches the query: the same title, then titles that start with it, then the rest. */
+const titleScore = (item: CatalogItem, query: string): number => {
+  const title = normalize(item.title);
+
+  return title === query ? 3 : title.startsWith(query) ? 2 : title.includes(query) ? 1 : 0;
+};
+
+/**
+ * Searches each source the kind needs, in parallel. A source that fails is reported in the
+ * result rather than failing the search; only when every source fails is it an error.
+ */
+@Injectable()
+export class CatalogService {
+  constructor(
+    private readonly tmdb: TmdbClient,
+    private readonly musicBrainz: MusicBrainzClient,
+    private readonly cache: CacheService,
+    private readonly logger: AppLogger,
+  ) {}
+
+  async search(query: string, kind: SearchKind, limit: number): Promise<CatalogSearchResult> {
+    const kinds: CatalogKind[] = kind === 'all' ? [...CATALOG_KINDS] : [kind];
+    // Searching everything asks each kind for half the page, then keeps the best matches.
+    const perKind = kind === 'all' ? Math.ceil(limit / 2) : limit;
+    const normalized = normalize(query);
+    const settled = await Promise.allSettled(kinds.map((each) => this.searchKind(each, normalized, perKind)));
+    const sources: Partial<Record<CatalogSource, SourceStatus>> = {};
+    const lists: CatalogItem[][] = [];
+
+    settled.forEach((outcome, index) => {
+      const source = SOURCE_BY_KIND[kinds[index]];
+
+      if (outcome.status === 'fulfilled') {
+        sources[source] = sources[source] ?? 'ok';
+        lists.push(outcome.value);
+
+        return;
+      }
+
+      sources[source] = 'unavailable';
+      this.logFailure(source, kinds[index], outcome.reason);
+    });
+
+    if (!lists.length) {
+      throw new UpstreamUnavailableException(Object.keys(sources));
+    }
+
+    return { items: this.rank(lists, normalized).slice(0, limit), sources };
+  }
+
+  private searchKind(kind: CatalogKind, query: string, limit: number): Promise<CatalogItem[]> {
+    const key = CACHE_KEYS.search(SOURCE_BY_KIND[kind], kind, query, limit);
+    const ttl = (items: CatalogItem[]): number => (items.length ? CACHE_TTL.search : CACHE_TTL.emptySearch);
+
+    return this.cache.getOrSet(key, ttl, () => {
+      switch (kind) {
+        case 'movie':
+          return this.tmdb.searchMovies(query, limit);
+        case 'show':
+          return this.tmdb.searchShows(query, limit);
+        case 'album':
+          return this.musicBrainz.searchAlbums(query, limit);
+        case 'track':
+          return this.musicBrainz.searchTracks(query, limit);
+      }
+    });
+  }
+
+  /** Keeps each source's own order, lifting close title matches to the top across sources. */
+  private rank(lists: CatalogItem[][], query: string): CatalogItem[] {
+    return lists
+      .flatMap((items) => items.map((item, position) => ({ item, position, score: titleScore(item, query) })))
+      .sort((a, b) => b.score - a.score || a.position - b.position)
+      .map(({ item }) => item);
+  }
+
+  private logFailure(source: CatalogSource, kind: CatalogKind, reason: unknown): void {
+    if (reason instanceof UpstreamError) {
+      // A refused token is a setup problem, not a passing outage.
+      const level = reason.status === 401 || reason.status === 403 ? 'error' : 'warn';
+
+      this.logger[level](
+        { msg: 'Catalog source failed', source, kind, status: reason.status, err: reason.message },
+        CatalogService.name,
+      );
+
+      return;
+    }
+
+    const error = reason instanceof Error ? reason : new Error(String(reason));
+
+    this.logger.error(
+      { msg: 'Catalog search crashed', source, kind, err: { message: error.message, stack: error.stack } },
+      CatalogService.name,
+    );
+  }
+}

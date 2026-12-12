@@ -1,0 +1,31 @@
+/** The parts of TMDB's v3 responses that the catalog reads. Everything is optional: upstream data is untrusted. */
+export type TmdbSearchResponse = {
+  results?: { id?: number; title?: string; name?: string; release_date?: string; first_air_date?: string }[];
+};
+
+type TmdbCredits = {
+  cast?: { name?: string; order?: number }[];
+  crew?: { name?: string; job?: string }[];
+};
+
+export type TmdbMovieDetails = {
+  id?: number;
+  title?: string;
+  release_date?: string;
+  runtime?: number | null;
+  genres?: { name?: string }[];
+  poster_path?: string | null;
+  credits?: TmdbCredits;
+};
+
+export type TmdbShowDetails = {
+  id?: number;
+  name?: string;
+  first_air_date?: string;
+  number_of_seasons?: number;
+  networks?: { name?: string }[];
+  created_by?: { name?: string }[];
+  genres?: { name?: string }[];
+  poster_path?: string | null;
+  credits?: TmdbCredits;
+};

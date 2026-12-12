@@ -1,0 +1,176 @@
+import type { JsonRequest } from '../src/common/http/http-client.js';
+import { UpstreamError } from '../src/common/http/http-client.js';
+
+export const RG_FALLOUT_OST = '0a1b2c3d-1111-4222-8333-444455556666';
+export const RG_MADE_IN_LAGOS = '5f2e7d4c-aaaa-4bbb-8ccc-ddddeeeeffff';
+export const REC_ESSENCE = '9c8b7a6d-1234-4567-89ab-cdef01234567';
+export const REC_ESSENCE_LIVE = '9c8b7a6d-1234-4567-89ab-cdef0123456a';
+
+export const TMDB_MOVIE_SEARCH = {
+  results: [
+    { id: 353081, title: 'Mission: Impossible - Fallout', release_date: '2018-07-13' },
+    { id: 954, title: 'Mission: Impossible', release_date: '1996-05-22' },
+    { id: 999999, title: 'Mission: Impossible 9', release_date: '' },
+  ],
+};
+
+export const TMDB_MOVIE_DETAILS: Record<number, object> = {
+  353081: {
+    id: 353081,
+    title: 'Mission: Impossible - Fallout',
+    release_date: '2018-07-13',
+    runtime: 147,
+    genres: [{ name: 'Action' }, { name: 'Thriller' }],
+    poster_path: '/AkJQpZp9WoNdj7pLYSj1L0RcMMN.jpg',
+    credits: {
+      cast: [
+        { name: 'Henry Cavill', order: 1 },
+        { name: 'Tom Cruise', order: 0 },
+        { name: 'Ving Rhames', order: 2 },
+        { name: 'Simon Pegg', order: 3 },
+      ],
+      crew: [
+        { name: 'Christopher McQuarrie', job: 'Director' },
+        { name: 'Lorne Balfe', job: 'Original Music Composer' },
+      ],
+    },
+  },
+  954: {
+    id: 954,
+    title: 'Mission: Impossible',
+    release_date: '1996-05-22',
+    runtime: 110,
+    genres: [{ name: 'Action' }],
+    poster_path: null,
+    credits: { cast: [{ name: 'Tom Cruise', order: 0 }], crew: [{ name: 'Brian De Palma', job: 'Director' }] },
+  },
+};
+
+export const TMDB_TV_SEARCH = { results: [{ id: 95396, name: 'Severance', first_air_date: '2022-02-17' }] };
+
+export const TMDB_TV_DETAILS: Record<number, object> = {
+  95396: {
+    id: 95396,
+    name: 'Severance',
+    first_air_date: '2022-02-17',
+    number_of_seasons: 2,
+    networks: [{ name: 'Apple TV+' }],
+    created_by: [{ name: 'Dan Erickson' }],
+    genres: [{ name: 'Drama' }, { name: 'Mystery' }],
+    poster_path: '/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg',
+    credits: {
+      cast: [
+        { name: 'Adam Scott', order: 0 },
+        { name: 'Britt Lower', order: 1 },
+      ],
+    },
+  },
+};
+
+export const MB_RELEASE_SEARCH = {
+  releases: [
+    {
+      id: 'r1',
+      title: 'Made in Lagos',
+      status: 'Official',
+      date: '2020-10-30',
+      'track-count': 14,
+      'artist-credit': [{ name: 'Wizkid' }],
+      'release-group': { id: RG_MADE_IN_LAGOS, 'primary-type': 'Album' },
+      tags: [
+        { name: 'afrobeats', count: 4 },
+        { name: 'afropop', count: 2 },
+        { name: 'nigeria', count: 1 },
+      ],
+    },
+    {
+      id: 'r2',
+      title: 'Made in Lagos (Deluxe Edition)',
+      status: 'Official',
+      date: '2021-08-27',
+      'track-count': 18,
+      'artist-credit': [{ name: 'Wizkid' }],
+      'release-group': { id: RG_MADE_IN_LAGOS, 'primary-type': 'Album' },
+    },
+    {
+      id: 'r3',
+      title: 'No date',
+      status: 'Official',
+      'artist-credit': [{ name: 'X' }],
+      'release-group': { id: RG_FALLOUT_OST },
+    },
+  ],
+};
+
+export const MB_RECORDING_SEARCH = {
+  recordings: [
+    {
+      id: REC_ESSENCE,
+      title: 'Essence',
+      length: 248_000,
+      'first-release-date': '2020-10-30',
+      'artist-credit': [{ name: 'Wizkid', joinphrase: ' feat. ' }, { name: 'Tems' }],
+      releases: [
+        {
+          title: 'Essence (Remix)',
+          status: 'Official',
+          date: '2021-08-13',
+          'release-group': { id: RG_FALLOUT_OST, 'primary-type': 'Single' },
+        },
+        {
+          title: 'Made in Lagos',
+          status: 'Official',
+          date: '2020-10-30',
+          'release-group': { id: RG_MADE_IN_LAGOS, 'primary-type': 'Album' },
+        },
+      ],
+    },
+    {
+      id: REC_ESSENCE_LIVE,
+      title: 'Essence',
+      length: 250_000,
+      'first-release-date': '2021-01-01',
+      'artist-credit': [{ name: 'Wizkid', joinphrase: ' feat. ' }, { name: 'Tems' }],
+      releases: [],
+    },
+  ],
+};
+
+export type FakeRoute = (request: JsonRequest) => unknown;
+
+/** Answers outbound calls from fixtures; set tmdbDown or musicBrainzDown to make a source fail. */
+export class FakeHttpClient {
+  readonly calls: JsonRequest[] = [];
+  tmdbDown = false;
+  musicBrainzDown = false;
+
+  async getJson<T>(request: JsonRequest): Promise<T> {
+    this.calls.push(request);
+
+    const url = new URL(request.url);
+
+    if (request.source === 'tmdb') {
+      if (this.tmdbDown) {
+        throw new UpstreamError('tmdb', 503, 'tmdb answered 503');
+      }
+
+      return this.tmdb(url.pathname) as T;
+    }
+
+    if (this.musicBrainzDown) {
+      throw new UpstreamError('musicbrainz', 503, 'musicbrainz answered 503');
+    }
+
+    return (url.pathname.endsWith('/release') ? MB_RELEASE_SEARCH : MB_RECORDING_SEARCH) as T;
+  }
+
+  private tmdb(path: string): unknown {
+    const details = /\/(movie|tv)\/(\d+)$/.exec(path);
+
+    if (details) {
+      return (details[1] === 'movie' ? TMDB_MOVIE_DETAILS : TMDB_TV_DETAILS)[Number(details[2])];
+    }
+
+    return path.endsWith('/search/movie') ? TMDB_MOVIE_SEARCH : TMDB_TV_SEARCH;
+  }
+}

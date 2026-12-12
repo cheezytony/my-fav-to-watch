@@ -1,0 +1,75 @@
+import type { CatalogItem } from '../catalog-item.js';
+import { formatRuntime, plural, yearOf } from '../text.js';
+import type { TmdbMovieDetails, TmdbShowDetails } from './tmdb.types.js';
+
+const MAX_CAST = 3;
+const MAX_GENRES = 3;
+
+const names = (list: { name?: string }[] | undefined, max: number): string[] =>
+  (list ?? [])
+    .map((entry) => entry.name?.trim() ?? '')
+    .filter(Boolean)
+    .slice(0, max);
+
+const leadCast = (cast: { name?: string; order?: number }[] | undefined): string[] =>
+  names(
+    [...(cast ?? [])].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)),
+    MAX_CAST,
+  );
+
+const poster = (imageBase: string, path: string | null | undefined): { imageUrl?: string } =>
+  path && /^\/[\w.-]+$/.test(path) ? { imageUrl: `${imageBase}${path}` } : {};
+
+/** A film with its director, lead cast and runtime, or null when TMDB has no title or year for it. */
+export const mapTmdbMovie = (movie: TmdbMovieDetails, imageBase: string): CatalogItem | null => {
+  const year = yearOf(movie.release_date);
+  const title = movie.title?.trim();
+
+  if (!movie.id || !title || !year) {
+    return null;
+  }
+
+  const directors = names(
+    movie.credits?.crew?.filter((member) => member.job === 'Director'),
+    2,
+  );
+  const cast = leadCast(movie.credits?.cast);
+
+  return {
+    id: `tmm_${movie.id}`,
+    kind: 'movie',
+    title,
+    creator: directors.join(' & '),
+    ...(cast.length ? { cast } : {}),
+    year,
+    genres: names(movie.genres, MAX_GENRES),
+    detail: formatRuntime(movie.runtime),
+    ...poster(imageBase, movie.poster_path),
+    source: 'tmdb',
+  };
+};
+
+/** A show with its network (or creator), lead cast and season count. */
+export const mapTmdbShow = (show: TmdbShowDetails, imageBase: string): CatalogItem | null => {
+  const year = yearOf(show.first_air_date);
+  const title = show.name?.trim();
+
+  if (!show.id || !title || !year) {
+    return null;
+  }
+
+  const cast = leadCast(show.credits?.cast);
+
+  return {
+    id: `tmt_${show.id}`,
+    kind: 'show',
+    title,
+    creator: names(show.networks, 1)[0] ?? names(show.created_by, 1)[0] ?? '',
+    ...(cast.length ? { cast } : {}),
+    year,
+    genres: names(show.genres, MAX_GENRES),
+    detail: show.number_of_seasons ? plural(show.number_of_seasons, 'season') : '',
+    ...poster(imageBase, show.poster_path),
+    source: 'tmdb',
+  };
+};

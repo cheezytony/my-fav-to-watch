@@ -1,0 +1,30 @@
+import { validateEnv } from './env.validation.js';
+
+const VALID = {
+  TMDB_READ_ACCESS_TOKEN: 'x'.repeat(40),
+  MUSICBRAINZ_USER_AGENT: 'Bloomlist/0.1 ( you@example.com )',
+  REDIS_URL: 'redis://localhost:6379',
+};
+
+describe('validateEnv', () => {
+  it('fills in defaults', () => {
+    expect(validateEnv(VALID)).toEqual(
+      expect.objectContaining({
+        NODE_ENV: 'development',
+        PORT: 3001,
+        TMDB_BASE_URL: 'https://api.themoviedb.org/3',
+        UPSTREAM_TIMEOUT_MS: 8000,
+      }),
+    );
+  });
+
+  it('stops on a missing token and names every problem', () => {
+    expect(() => validateEnv({ ...VALID, TMDB_READ_ACCESS_TOKEN: '', REDIS_URL: 'http://nope' })).toThrow(
+      /Invalid environment: .*TMDB_READ_ACCESS_TOKEN.*REDIS_URL/,
+    );
+  });
+
+  it('wants a MusicBrainz user agent with a contact', () => {
+    expect(() => validateEnv({ ...VALID, MUSICBRAINZ_USER_AGENT: 'curl' })).toThrow(/AppName\/1.0/);
+  });
+});

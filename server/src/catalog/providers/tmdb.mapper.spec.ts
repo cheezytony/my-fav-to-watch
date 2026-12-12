@@ -1,0 +1,54 @@
+import { TMDB_MOVIE_DETAILS, TMDB_TV_DETAILS } from '../../../test/fixtures.js';
+import { mapTmdbMovie, mapTmdbShow } from './tmdb.mapper.js';
+import type { TmdbMovieDetails, TmdbShowDetails } from './tmdb.types.js';
+
+const IMAGES = 'https://image.tmdb.org/t/p/w342';
+
+describe('mapTmdbMovie', () => {
+  it('keeps the director, cast in billing order, runtime and poster', () => {
+    expect(mapTmdbMovie(TMDB_MOVIE_DETAILS[353081] as TmdbMovieDetails, IMAGES)).toEqual({
+      id: 'tmm_353081',
+      kind: 'movie',
+      title: 'Mission: Impossible - Fallout',
+      creator: 'Christopher McQuarrie',
+      cast: ['Tom Cruise', 'Henry Cavill', 'Ving Rhames'],
+      year: 2018,
+      genres: ['Action', 'Thriller'],
+      detail: '2h 27m',
+      imageUrl: `${IMAGES}/AkJQpZp9WoNdj7pLYSj1L0RcMMN.jpg`,
+      source: 'tmdb',
+    });
+  });
+
+  it('leaves out a missing poster and rejects a film with no year', () => {
+    expect(mapTmdbMovie(TMDB_MOVIE_DETAILS[954] as TmdbMovieDetails, IMAGES)).not.toHaveProperty('imageUrl');
+    expect(mapTmdbMovie({ id: 1, title: 'Untitled', release_date: '' }, IMAGES)).toBeNull();
+  });
+
+  it('ignores a poster path that is not a plain file name', () => {
+    expect(
+      mapTmdbMovie({ id: 2, title: 'X', release_date: '2020-01-01', poster_path: '//evil.example/x.jpg' }, IMAGES),
+    ).not.toHaveProperty('imageUrl');
+  });
+});
+
+describe('mapTmdbShow', () => {
+  it('uses the network as creator and counts seasons', () => {
+    expect(mapTmdbShow(TMDB_TV_DETAILS[95396] as TmdbShowDetails, IMAGES)).toEqual(
+      expect.objectContaining({
+        id: 'tmt_95396',
+        creator: 'Apple TV+',
+        detail: '2 seasons',
+        cast: ['Adam Scott', 'Britt Lower'],
+        year: 2022,
+      }),
+    );
+  });
+
+  it('falls back to the show creator when no network is listed', () => {
+    expect(
+      mapTmdbShow({ id: 3, name: 'Indie', first_air_date: '2019-01-01', created_by: [{ name: 'Someone' }] }, IMAGES)
+        ?.creator,
+    ).toBe('Someone');
+  });
+});

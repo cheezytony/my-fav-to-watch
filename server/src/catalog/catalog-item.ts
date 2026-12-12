@@ -1,0 +1,29 @@
+export const CATALOG_KINDS = ['movie', 'show', 'album', 'track'] as const;
+
+export type CatalogKind = (typeof CATALOG_KINDS)[number];
+
+export type CatalogSource = 'tmdb' | 'musicbrainz';
+
+/** One searchable title, shaped like the app's MediaItem minus its generated cover colours. */
+export type CatalogItem = {
+  /** Source-prefixed and at most 40 characters: tmm_ / tmt_ for TMDB, mba_ / mbt_ for MusicBrainz. */
+  id: string;
+  kind: CatalogKind;
+  title: string;
+  creator: string;
+  cast?: string[];
+  album?: string;
+  year: number;
+  genres: string[];
+  /** Runtime, seasons, track count or track length, ready to show. */
+  detail: string;
+  imageUrl?: string;
+  source: CatalogSource;
+};
+
+export const SOURCE_BY_KIND: Record<CatalogKind, CatalogSource> = {
+  movie: 'tmdb',
+  show: 'tmdb',
+  album: 'musicbrainz',
+  track: 'musicbrainz',
+};
