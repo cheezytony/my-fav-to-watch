@@ -1,5 +1,5 @@
-import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ReactElement, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Flower } from '@/components/illustrations/flower';
 import { AppText } from '@/components/ui/app-text';
@@ -7,7 +7,7 @@ import { COLORS, SIZES, SPACING } from '@/theme';
 import type { MediaItem } from '@/types';
 
 type PosterProps = {
-  item: Pick<MediaItem, 'id' | 'kind' | 'title' | 'palette' | 'motif'>;
+  item: Pick<MediaItem, 'id' | 'kind' | 'title' | 'palette' | 'motif' | 'imageUrl'>;
   width: number;
   showTitle?: boolean;
 };
@@ -58,12 +58,14 @@ const Motif = ({ motif, a, b }: { motif: number; a: string; b: string }): ReactE
   }
 };
 
-/** Generated cover art, so every title has a poster without loading remote images. */
+/** Real poster or cover art when the catalog has one, over generated art that shows while it loads or if it fails. */
 export const Poster = ({ item, width, showTitle = true }: PosterProps): ReactElement => {
   const isSquare = item.kind === 'album' || item.kind === 'track';
   const height = isSquare ? width : width * SIZES.poster.ratio;
   const [a, b] = item.palette;
   const gid = `pg${item.id.replace(/[^a-zA-Z0-9]/g, '')}${Math.round(width)}`;
+  const [imageState, setImageState] = useState<'loading' | 'shown' | 'failed'>('loading');
+  const showImage = Boolean(item.imageUrl) && imageState !== 'failed';
 
   return (
     <View style={[styles.frame, { width, height, borderRadius: width > 90 ? SIZES.radius.md : SIZES.radius.sm }]}>
@@ -77,7 +79,17 @@ export const Poster = ({ item, width, showTitle = true }: PosterProps): ReactEle
         <Rect x={0} y={0} width={100} height={150} fill={`url(#${gid})`} />
         <Motif motif={item.motif} a={a} b={b} />
       </Svg>
-      {showTitle && width >= 80 ? (
+      {showImage ? (
+        <Image
+          source={{ uri: item.imageUrl }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+          onLoad={() => setImageState('shown')}
+          onError={() => setImageState('failed')}
+        />
+      ) : null}
+      {showTitle && width >= 80 && imageState !== 'shown' ? (
         <View style={styles.caption}>
           <AppText variant="overline" color={COLORS.text.inverse} numberOfLines={2} style={styles.captionText}>
             {item.title}

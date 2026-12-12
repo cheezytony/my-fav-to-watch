@@ -1,4 +1,4 @@
-export type { ApiEnvelope, ApiError, Paginated, PaginationMeta } from './api';
+export type { ApiEnvelope, ApiError, CatalogSource, Paginated, PaginationMeta } from './api';
 export type {
   AppNotification,
   EntryStatus,

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactElement, useDeferredValue, useMemo, useState } from 'react';
+import { type ReactElement, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { applyApiError, Form, FormField, FormStatus, PosterPickerInput, RatingInput, SegmentedInput, SubmitButton, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
@@ -7,6 +7,7 @@ import { CatalogSearch, type KindFilter } from '@/components/media/catalog-searc
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useSheets } from '@/context/sheet-context';
 import { useAddEntry, useCatalog } from '@/hooks/api/use-library';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { SPACING } from '@/theme';
 import type { ApiError, EntryStatus } from '@/types';
@@ -20,7 +21,7 @@ const AddEntrySheet = (): ReactElement => {
   const width = useSheetWidth();
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
-  const deferredQuery = useDeferredValue(query);
+  const deferredQuery = useDebouncedValue(query);
   const catalog = useCatalog(deferredQuery, kind);
   const add = useAddEntry();
   const items = useMemo(() => catalog.data?.data ?? [], [catalog.data]);
@@ -48,7 +49,14 @@ const AddEntrySheet = (): ReactElement => {
     >
       <SheetContainer title="Add to your library" subtitle="Pick a title, then say how it went.">
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <CatalogSearch query={query} onQuery={setQuery} kind={kind} onKind={setKind} source={catalog.data?.meta?.source} />
+          <CatalogSearch
+            query={query}
+            onQuery={setQuery}
+            kind={kind}
+            onKind={setKind}
+            source={catalog.data?.meta?.source}
+            attribution={catalog.data?.meta?.attribution}
+          />
           {catalog.isLoading ? <LoadingState label="Searching" /> : null}
           {catalog.isError ? <ErrorState message={catalog.error.message} onRetry={() => void catalog.refetch()} /> : null}
           {catalog.isSuccess ? <FormField name="itemIds" label="Title" input={<PosterPickerInput single items={items} width={width} columns={width > 480 ? 5 : 4} />} /> : null}

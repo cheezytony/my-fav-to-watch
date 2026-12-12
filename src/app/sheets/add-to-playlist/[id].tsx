@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactElement, useDeferredValue, useMemo, useState } from 'react';
+import { type ReactElement, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import * as Yup from 'yup';
 import { applyApiError, Form, FormField, FormStatus, PosterPickerInput, SubmitButton } from '@/components/form';
@@ -10,6 +10,7 @@ import { EmptyShelfIllustration } from '@/components/illustrations/illustrations
 import { useSheets } from '@/context/sheet-context';
 import { useCatalog } from '@/hooks/api/use-library';
 import { useAddToPlaylist, usePlaylist } from '@/hooks/api/use-playlists';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { SPACING } from '@/theme';
 import type { ApiError } from '@/types';
@@ -26,7 +27,7 @@ const AddToPlaylistSheet = (): ReactElement => {
   const width = useSheetWidth();
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
-  const deferredQuery = useDeferredValue(query);
+  const deferredQuery = useDebouncedValue(query);
   const playlist = usePlaylist(id);
   const catalog = useCatalog(deferredQuery, kind);
   const add = useAddToPlaylist();
@@ -53,7 +54,14 @@ const AddToPlaylistSheet = (): ReactElement => {
     >
       <SheetContainer title={playlist.data ? `Add to “${playlist.data.data.title}”` : 'Add titles'} subtitle="Pick as many as you like.">
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <CatalogSearch query={query} onQuery={setQuery} kind={kind} onKind={setKind} source={catalog.data?.meta?.source} />
+          <CatalogSearch
+            query={query}
+            onQuery={setQuery}
+            kind={kind}
+            onKind={setKind}
+            source={catalog.data?.meta?.source}
+            attribution={catalog.data?.meta?.attribution}
+          />
           {catalog.isLoading ? <LoadingState label="Searching" /> : null}
           {catalog.isError ? <ErrorState message={catalog.error.message} onRetry={() => void catalog.refetch()} /> : null}
           {catalog.isSuccess && items.length === 0 ? (

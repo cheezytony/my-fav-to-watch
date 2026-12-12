@@ -20,6 +20,8 @@ export type MediaItem = {
   /** Picks one of the generated cover patterns. */
   motif: number;
   detail: string;
+  /** Real poster or cover art, when the catalog source has one. The generated cover shows until it loads. */
+  imageUrl?: string;
 };
 
 export type User = {

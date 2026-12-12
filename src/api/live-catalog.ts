@@ -63,7 +63,14 @@ export const searchKeys = (parts: string[]): string[] =>
 
 const hash = (text: string): number => Array.from(text).reduce((total, char) => (total * 31 + char.charCodeAt(0)) >>> 0, 7);
 
-const stringList = (value: unknown): string[] | undefined =>
+/** The generated cover's colours and pattern, picked from the id so a title always looks the same. */
+export const coverStyle = (id: string): Pick<MediaItem, 'palette' | 'motif'> => {
+  const seed = hash(id);
+
+  return { palette: COVER_PALETTES[seed % COVER_PALETTES.length], motif: seed % 6 };
+};
+
+export const stringList = (value: unknown): string[] | undefined =>
   Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0) : undefined;
 
 /** Turns a stored document into a catalog item, or null when it is malformed. Stored data is untrusted. */
@@ -79,7 +86,6 @@ export const toMediaItem = (docId: string, data: Record<string, unknown> | undef
   }
 
   const id = `${LIVE_CATALOG.idPrefix}${docId}`;
-  const seed = hash(id);
   const cast = stringList(data.cast);
 
   return {
@@ -91,8 +97,7 @@ export const toMediaItem = (docId: string, data: Record<string, unknown> | undef
     ...(typeof album === 'string' && album ? { album } : {}),
     year,
     genres: stringList(data.genres) ?? [],
-    palette: COVER_PALETTES[seed % COVER_PALETTES.length],
-    motif: seed % 6,
+    ...coverStyle(id),
     detail: typeof detail === 'string' ? detail : '',
   };
 };

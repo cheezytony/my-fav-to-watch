@@ -26,6 +26,12 @@ The app talks to a REST API at `/api/v1` with the `{ data, meta, error }` envelo
 
 There is no backend yet. With `EXPO_PUBLIC_API_URL` empty, an axios adapter in `src/api/mock/` answers every request from an in-memory database that is saved to AsyncStorage. It validates input, returns field errors, enforces membership and ownership, and seeds demo friends, playlists and groups. Set `EXPO_PUBLIC_API_URL` (see `.env.example`) and the same hooks hit a real NestJS server instead. The mock routes in `src/api/mock/routes.ts` are the contract that server needs to meet.
 
+Catalog search tries three places in order:
+
+1. The catalog API in `server/` (TMDB and MusicBrainz), when `EXPO_PUBLIC_CATALOG_API_URL` is set, for example `http://localhost:3001/api/v1`. See `server/README.md` to run it. Results show real posters and covers, with the generated art as a fallback while they load.
+2. The live catalog in the preview page's own database, when the page provides one.
+3. The catalog built into the app.
+
 Demo invite codes: `FRDY-MVIE` (Maya's Friday movie night playlist) and `AFRO-CRCL` (a group). The join sheet offers them as chips while the mock API is on.
 
 Signing out in the demo also resets the demo data, so you can go through onboarding again.
@@ -34,7 +40,8 @@ Signing out in the demo also resets the demo data, so you can go through onboard
 
 ```
 src/app/            routes (Expo Router): (onboarding), (tabs), playlist, group, u/[handle], sheets/*
-src/api/            axios client, interceptors (auth header, 401 refresh-retry), query client, keys, mock API
+src/api/            axios client, interceptors (auth header, 401 refresh-retry), query client, keys, mock API, catalog API client
+server/             NestJS catalog API over TMDB and MusicBrainz, with Redis caching (its own package)
 src/hooks/          useApiRequest, useApiMutation, and the per-resource hooks in hooks/api
 src/context/        auth, onboarding draft, sheets (confirm and notify as bottom sheets)
 src/components/     ui, form (Formik + Yup, FormField), layout, media, illustrations, navigation
@@ -57,6 +64,6 @@ Worth upstreaming all three to the library when there's time.
 
 ## Not done yet
 
-- A real NestJS + Postgres + Redis backend (the mock API marks the contract).
+- A real NestJS + Postgres + Redis backend for accounts, libraries, playlists and groups (the mock API marks the contract). Catalog search has its own service in `server/`.
 - Push notifications. In-app notifications are there, as sheets and a notifications list.
 - QR scanning needs a camera, so it works on a phone and in a normal browser tab, not inside sandboxed previews.

@@ -1,5 +1,6 @@
+import { searchCatalogApi } from '@/api/catalog-api';
 import { type CatalogKindFilter, connectLiveCatalog, matchScore, normalize, searchLiveCatalog, searchableText } from '@/api/live-catalog';
-import type { EntryStatus, JoinTarget, MediaItem, PublicProfile, Visibility } from '@/types';
+import type { CatalogSource, EntryStatus, JoinTarget, MediaItem, PublicProfile, Visibility } from '@/types';
 import { type DbState, type EntryRecord, type PlaylistRecord, getDb, persistDb } from './db';
 import {
   MockHttpError,
@@ -206,7 +207,7 @@ const matchesQuery = (item: MediaItem, words: string[]): boolean => matchScore(w
 const sameTitle = (a: MediaItem, b: MediaItem): boolean => a.kind === b.kind && a.year === b.year && normalize(a.title) === normalize(b.title);
 
 /**
- * Keeps live results in the local catalog so library entries and playlists can point at them.
+ * Keeps catalog service and live results in the local catalog so library entries and playlists can point at them.
  * A title the built-in catalog already has keeps its local id, so it is never listed twice.
  */
 const rememberLiveItems = async (db: DbState, found: MediaItem[]): Promise<MediaItem[]> => {
@@ -219,7 +220,10 @@ const rememberLiveItems = async (db: DbState, found: MediaItem[]): Promise<Media
       return item;
     }
 
-    const merged = local.id === item.id ? item : { ...local, cast: local.cast ?? item.cast, album: local.album ?? item.album };
+    const merged =
+      local.id === item.id
+        ? item
+        : { ...local, cast: local.cast ?? item.cast, album: local.album ?? item.album, imageUrl: local.imageUrl ?? item.imageUrl };
 
     db.catalog[db.catalog.indexOf(local)] = merged;
 
@@ -246,10 +250,23 @@ const searchLive = async (db: DbState, query: string, kind: CatalogKindFilter): 
   }
 };
 
+/** Searches the catalog service when one is set up; null means try the next catalog. */
+const searchApi = async (db: DbState, query: string, kind: CatalogKindFilter): Promise<{ rows: MediaItem[]; attribution?: string } | null> => {
+  const found = await searchCatalogApi(query, kind);
+
+  if (!found) {
+    return null;
+  }
+
+  return { rows: await rememberLiveItems(db, found.items), ...(found.attribution ? { attribution: found.attribution } : {}) };
+};
+
 define('GET', '/catalog', async (request, db) => {
   const query = (request.query.q ?? '').trim();
   const kind = (request.query.kind ?? 'all') as CatalogKindFilter;
-  const live = query ? await searchLive(db, query, kind) : null;
+  // Catalog service first, then the page's live catalog, then the catalog built into the app.
+  const fromApi = query ? await searchApi(db, query, kind) : null;
+  const live = query && !fromApi ? await searchLive(db, query, kind) : null;
 
   if (!query) {
     // Ask for the live catalog early, so it is ready by the time someone types.
@@ -257,10 +274,11 @@ define('GET', '/catalog', async (request, db) => {
   }
 
   const words = normalize(query).split(' ').filter(Boolean);
-  const rows = live ?? db.catalog.filter((item) => (kind === 'all' || item.kind === kind) && matchesQuery(item, words));
+  const rows = fromApi?.rows ?? live ?? db.catalog.filter((item) => (kind === 'all' || item.kind === kind) && matchesQuery(item, words));
   const { items, meta } = paginate(rows, request.query, 40);
+  const source: CatalogSource = fromApi ? 'api' : live ? 'live' : 'local';
 
-  return ok(items, { ...meta, source: live ? 'live' : 'local' });
+  return ok(items, { ...meta, source, ...(fromApi?.attribution ? { attribution: fromApi.attribution } : {}) });
 });
 
 /* Library */

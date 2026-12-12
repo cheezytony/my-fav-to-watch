@@ -1,5 +1,6 @@
 import type { AxiosError } from 'axios';
 import { api } from '@/api/client';
+import * as catalogApi from '@/api/catalog-api';
 import { resetLiveCatalogForTests, searchKeys } from '@/api/live-catalog';
 import { setTokens } from '@/api/token-store';
 import type { ApiEnvelope, JoinTarget, MediaItem, Playlist, PublicProfile } from '@/types';
@@ -140,6 +141,37 @@ describe('mock API', () => {
 
     expect(arrival.data.data?.map((item) => item.id)).toEqual([expect.not.stringMatching(/^live_/)]);
     expect(local.data.data?.filter((item) => item.title === 'Arrival')).toHaveLength(1);
+  });
+
+  it('uses the catalog service first, and lets you add what it finds', async () => {
+    const fallout = catalogApi.toCatalogItem({
+      id: 'tmm_353081',
+      kind: 'movie',
+      title: 'Mission: Impossible - Fallout',
+      creator: 'Christopher McQuarrie',
+      cast: ['Tom Cruise', 'Henry Cavill'],
+      year: 2018,
+      genres: ['Action'],
+      detail: '2h 27m',
+      imageUrl: 'https://image.tmdb.org/t/p/w342/AkJQpZp9WoNdj7pLYSj1L0RcMMN.jpg',
+    });
+    const search = jest
+      .spyOn(catalogApi, 'searchCatalogApi')
+      .mockResolvedValue({ items: fallout ? [fallout] : [], attribution: 'Film and show data from TMDB.' });
+
+    await register('ada.api');
+
+    const found = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'fallout', kind: 'movie' } });
+
+    expect(search).toHaveBeenCalledWith('fallout', 'movie');
+    expect(found.data.meta).toEqual(expect.objectContaining({ source: 'api', attribution: 'Film and show data from TMDB.' }));
+    expect(found.data.data?.map((item) => item.id)).toEqual(['tmm_353081']);
+
+    const added = await api.post<ApiEnvelope<{ item: MediaItem }>>('/library', { itemId: 'tmm_353081' });
+
+    expect(added.status).toBe(201);
+    expect(added.data.data?.item).toEqual(expect.objectContaining({ title: 'Mission: Impossible - Fallout', imageUrl: expect.stringContaining('image.tmdb.org') }));
+    search.mockRestore();
   });
 
   it('falls back to the built-in catalog when the live one fails', async () => {
