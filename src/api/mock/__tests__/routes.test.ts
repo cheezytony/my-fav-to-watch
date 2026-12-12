@@ -151,4 +151,12 @@ describe('mock API', () => {
     expect(response.data.meta).toEqual(expect.objectContaining({ source: 'local' }));
     expect(response.data.data?.map((item) => item.title)).toEqual(['Arrival']);
   });
+
+  it('forgives a typo in the built-in catalog too', async () => {
+    await register('ada.typo');
+
+    const response = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'arival' } });
+
+    expect(response.data.data?.map((item) => item.title)).toContain('Arrival');
+  });
 });

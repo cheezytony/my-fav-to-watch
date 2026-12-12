@@ -55,8 +55,11 @@ export const PosterPickerInput = ({ value = [], onChange, items, columns = 3, wi
                 </View>
               ) : null}
             </View>
-            <AppText variant="caption" numberOfLines={1} style={styles.caption}>
+            <AppText variant="caption" numberOfLines={2} style={styles.caption}>
               {item.title}
+            </AppText>
+            <AppText variant="caption" color={COLORS.text.muted} numberOfLines={1}>
+              {item.year}
             </AppText>
           </PressableScale>
         );

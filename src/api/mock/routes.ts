@@ -1,4 +1,4 @@
-import { type CatalogKindFilter, connectLiveCatalog, normalize, searchLiveCatalog } from '@/api/live-catalog';
+import { type CatalogKindFilter, connectLiveCatalog, matchScore, normalize, searchLiveCatalog, searchableText } from '@/api/live-catalog';
 import type { EntryStatus, JoinTarget, MediaItem, PublicProfile, Visibility } from '@/types';
 import { type DbState, type EntryRecord, type PlaylistRecord, getDb, persistDb } from './db';
 import {
@@ -201,11 +201,7 @@ define('PATCH', '/me', async (request, db) => {
 /* Catalog */
 
 /** Every typed word must appear in the title, creator, credits or genres, ignoring case and accents. */
-const matchesQuery = (item: MediaItem, words: string[]): boolean => {
-  const text = normalize([item.title, item.creator, item.album ?? '', ...(item.cast ?? []), ...item.genres].join(' '));
-
-  return words.every((word) => text.includes(word));
-};
+const matchesQuery = (item: MediaItem, words: string[]): boolean => matchScore(words, searchableText(item)) !== null;
 
 const sameTitle = (a: MediaItem, b: MediaItem): boolean => a.kind === b.kind && a.year === b.year && normalize(a.title) === normalize(b.title);
 

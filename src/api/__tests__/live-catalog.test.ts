@@ -1,4 +1,4 @@
-import { connectLiveCatalog, normalize, resetLiveCatalogForTests, searchKeys, searchLiveCatalog, toMediaItem } from '@/api/live-catalog';
+import { connectLiveCatalog, matchScore, normalize, resetLiveCatalogForTests, searchKeys, searchLiveCatalog, toMediaItem } from '@/api/live-catalog';
 import { createFakeLiveDb } from '@/test-utils/fake-live-db';
 
 const doc = (id: string, data: Record<string, unknown>) => ({
@@ -15,6 +15,8 @@ const DOCS = [
   doc('track-essence-2020', { kind: 'track', title: 'Essence', creator: 'Wizkid ft. Tems', year: 2020, album: 'Made in Lagos' }),
   doc('album-made-in-lagos-2020', { kind: 'album', title: 'Made in Lagos', creator: 'Wizkid', year: 2020 }),
   doc('movie-lagos-story-2010', { kind: 'movie', title: 'A Lagos Story', creator: 'Someone', year: 2010 }),
+  doc('movie-mission-impossible-1996', { kind: 'movie', title: 'Mission: Impossible', creator: 'Brian De Palma', year: 1996, cast: ['Tom Cruise'] }),
+  doc('movie-mission-impossible-fall-2018', { kind: 'movie', title: 'Mission: Impossible – Fallout', creator: 'Christopher McQuarrie', year: 2018, cast: ['Tom Cruise'] }),
 ];
 
 afterEach(() => {
@@ -48,7 +50,51 @@ describe('toMediaItem', () => {
   });
 });
 
+describe('matchScore', () => {
+  it('counts exact words and forgives small typos', () => {
+    const text = normalize('Mission: Impossible Tom Cruise');
+
+    expect(matchScore(['mission', 'impossible'], text)).toBe(2);
+    expect(matchScore(['mission', 'imposible'], text)).toBe(1);
+    expect(matchScore(['misison', 'impossbile'], text)).toBe(0);
+    expect(matchScore(['imposs'], text)).toBe(1);
+  });
+
+  it('keeps short words strict and rejects words that are too far off', () => {
+    const text = normalize('Mission: Impossible Tom Cruise');
+
+    expect(matchScore(['tim'], text)).toBeNull();
+    expect(matchScore(['mission', 'improbable'], text)).toBeNull();
+  });
+});
+
 describe('searchLiveCatalog', () => {
+  it('finds titles despite a typo, newest first', async () => {
+    const db = createFakeLiveDb(DOCS);
+
+    expect((await searchLiveCatalog(db, 'mission imposible', 'all')).map((item) => item.title)).toEqual([
+      'Mission: Impossible – Fallout',
+      'Mission: Impossible',
+    ]);
+  });
+
+  it('puts an exact title first', async () => {
+    const db = createFakeLiveDb(DOCS);
+
+    expect((await searchLiveCatalog(db, 'mission impossible', 'all')).map((item) => item.title)).toEqual([
+      'Mission: Impossible',
+      'Mission: Impossible – Fallout',
+    ]);
+  });
+
+  it('tries the next word when the longest one is misspelled at its start', async () => {
+    const db = createFakeLiveDb(DOCS);
+
+    expect((await searchLiveCatalog(db, 'imossible fallout', 'movie')).map((item) => item.title)).toEqual(['Mission: Impossible – Fallout']);
+    expect(db.queries).toHaveLength(2);
+  });
+
+
   it('matches every typed word across title and credits, ignoring accents', async () => {
     const db = createFakeLiveDb(DOCS);
 
