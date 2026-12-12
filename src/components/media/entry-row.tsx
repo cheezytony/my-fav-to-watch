@@ -1,11 +1,12 @@
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
 import type { LibraryEntry } from '@/types';
 import { KIND_META, statusLabel } from './kind-meta';
 import { Poster } from './poster';
 import { RatingStars } from './rating-stars';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 type EntryRowProps = {
   entry: LibraryEntry;
@@ -17,7 +18,7 @@ export const EntryRow = ({ entry, onPress }: EntryRowProps): ReactElement => {
   const Icon = meta.icon;
 
   return (
-    <Pressable
+    <PressableScale pressScale={MOTION.press.scale.card}
       accessibilityRole="button"
       accessibilityLabel={`${entry.item.title}, ${meta.label}, ${statusLabel(entry.status, entry.item.kind)}`}
       onPress={onPress}
@@ -41,7 +42,7 @@ export const EntryRow = ({ entry, onPress }: EntryRowProps): ReactElement => {
           {entry.rating > 0 ? <RatingStars value={entry.rating} size={12} /> : null}
         </View>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 };
 

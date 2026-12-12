@@ -1,11 +1,12 @@
 import { Check } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Poster } from '@/components/media/poster';
 import { AppText } from '@/components/ui/app-text';
-import { COLORS, PALETTE, SIZES, SPACING } from '@/theme';
+import { COLORS, PALETTE, SIZES, SPACING, MOTION } from '@/theme';
 import type { MediaItem } from '@/types';
 import type { FieldInputProps } from './form-field';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 type PosterPickerInputProps = FieldInputProps<string[]> & {
   items: MediaItem[];
@@ -35,7 +36,7 @@ export const PosterPickerInput = ({ value = [], onChange, items, columns = 3, wi
         const selected = value.includes(item.id);
 
         return (
-          <Pressable
+          <PressableScale pressScale={MOTION.press.scale.card}
             key={item.id}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: selected, disabled }}
@@ -55,7 +56,7 @@ export const PosterPickerInput = ({ value = [], onChange, items, columns = 3, wi
             <AppText variant="caption" numberOfLines={1} style={styles.caption}>
               {item.title}
             </AppText>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>

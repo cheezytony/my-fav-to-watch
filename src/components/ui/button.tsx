@@ -3,6 +3,7 @@ import { type ComponentRef, forwardRef, type ReactElement, type ReactNode } from
 import { ActivityIndicator, Pressable, type PressableProps, StyleSheet, View } from 'react-native';
 import { COLORS, GRADIENTS, SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
+import { PressableScale } from './pressable-scale';
 
 export type ButtonTone = 'positive' | 'negative' | 'active' | 'ghost' | 'light';
 
@@ -35,7 +36,7 @@ export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(fu
   const height = size === 'lg' ? SIZES.control.lg : SIZES.control.md;
 
   return (
-    <Pressable
+    <PressableScale
       ref={ref}
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
@@ -48,7 +49,6 @@ export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(fu
         tone === 'ghost' && styles.ghost,
         tone === 'light' && styles.light,
         isDisabled && styles.disabled,
-        state.pressed && styles.pressed,
         typeof style === 'function' ? style(state) : style,
       ]}
       {...rest}
@@ -66,7 +66,7 @@ export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(fu
           </AppText>
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 });
 
@@ -93,8 +93,5 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.5,
-  },
-  pressed: {
-    transform: [{ scale: 0.98 }],
   },
 });

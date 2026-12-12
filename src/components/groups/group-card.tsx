@@ -1,18 +1,19 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Globe, Lock } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AvatarStack } from '@/components/media/avatar';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
 import type { Group } from '@/types';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 export const GroupCard = ({ group, onPress }: { group: Group; onPress: () => void }): ReactElement => {
   const VisibilityIcon = group.visibility === 'public' ? Globe : Lock;
 
   return (
-    <Pressable
+    <PressableScale pressScale={MOTION.press.scale.card}
       accessibilityRole="button"
       accessibilityLabel={`${group.name}, ${group.visibility} group with ${group.members.length} members`}
       onPress={onPress}
@@ -37,7 +38,7 @@ export const GroupCard = ({ group, onPress }: { group: Group; onPress: () => voi
         </View>
         <AvatarStack users={group.members} size={26} max={3} />
       </GlassSurface>
-    </Pressable>
+    </PressableScale>
   );
 };
 

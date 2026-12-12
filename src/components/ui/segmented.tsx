@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { COLORS, SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
+import { PressableScale } from './pressable-scale';
 
 type SegmentedProps<T extends string> = {
   options: { value: T; label: string }[];
@@ -16,7 +17,7 @@ export const Segmented = <T extends string>({ options, value, onChange, accessib
       const selected = option.value === value;
 
       return (
-        <Pressable
+        <PressableScale
           key={option.value}
           accessibilityRole="tab"
           accessibilityState={{ selected }}
@@ -26,7 +27,7 @@ export const Segmented = <T extends string>({ options, value, onChange, accessib
           <AppText variant="label" color={selected ? COLORS.text.inverse : COLORS.text.secondary}>
             {option.label}
           </AppText>
-        </Pressable>
+        </PressableScale>
       );
     })}
   </View>

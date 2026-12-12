@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
 import { type ReactElement, type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { Avatar } from '@/components/media/avatar';
 import { KindStats } from '@/components/media/kind-stats';
@@ -12,8 +12,9 @@ import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState } from '@/components/ui/state-views';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
 import type { PublicProfile } from '@/types';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 type ProfileViewProps = {
   profile: PublicProfile;
@@ -84,7 +85,7 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
           {shelf === 'library' ? (
             <View style={styles.grid}>
               {library.map((entry) => (
-                <Pressable
+                <PressableScale pressScale={MOTION.press.scale.card}
                   key={entry.id}
                   accessibilityRole="button"
                   accessibilityLabel={`${entry.item.title}, ${entry.rating} stars`}
@@ -96,7 +97,7 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
                     {entry.item.title}
                   </AppText>
                   <RatingStars value={entry.rating} size={11} />
-                </Pressable>
+                </PressableScale>
               ))}
             </View>
           ) : null}

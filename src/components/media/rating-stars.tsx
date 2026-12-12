@@ -1,7 +1,8 @@
 import { Star } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { COLORS, PALETTE } from '@/theme';
+import { StyleSheet, View } from 'react-native';
+import { COLORS, PALETTE, MOTION } from '@/theme';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 type RatingStarsProps = {
   value: number;
@@ -16,9 +17,9 @@ export const RatingStars = ({ value, size = 14, onChange }: RatingStarsProps): R
       const icon = <Star size={size} color={filled ? PALETTE.yellow : COLORS.text.muted} fill={filled ? PALETTE.yellow : 'transparent'} />;
 
       return onChange ? (
-        <Pressable key={star} hitSlop={4} accessibilityLabel={`${star} stars`} onPress={() => onChange(star === value ? 0 : star)} style={styles.touch}>
+        <PressableScale pressScale={MOTION.press.scale.icon} key={star} hitSlop={4} accessibilityLabel={`${star} stars`} onPress={() => onChange(star === value ? 0 : star)} style={styles.touch}>
           {icon}
-        </Pressable>
+        </PressableScale>
       ) : (
         <View key={star}>{icon}</View>
       );

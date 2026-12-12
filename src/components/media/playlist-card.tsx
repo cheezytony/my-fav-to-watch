@@ -1,12 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Globe, Lock } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
 import type { Playlist } from '@/types';
 import { AvatarStack } from './avatar';
 import { Poster } from './poster';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 type PlaylistCardProps = {
   playlist: Playlist;
@@ -17,7 +18,7 @@ export const PlaylistCard = ({ playlist, onPress }: PlaylistCardProps): ReactEle
   const VisibilityIcon = playlist.visibility === 'public' ? Globe : Lock;
 
   return (
-    <Pressable
+    <PressableScale pressScale={MOTION.press.scale.card}
       accessibilityRole="button"
       accessibilityLabel={`${playlist.title}, ${playlist.visibility} playlist with ${playlist.items.length} titles`}
       onPress={onPress}
@@ -45,7 +46,7 @@ export const PlaylistCard = ({ playlist, onPress }: PlaylistCardProps): ReactEle
         </AppText>
         <AvatarStack users={playlist.members} size={24} />
       </View>
-    </Pressable>
+    </PressableScale>
   );
 };
 

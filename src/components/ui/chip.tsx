@@ -1,7 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { COLORS, SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
+import { PressableScale } from './pressable-scale';
 
 type ChipProps = {
   label: string;
@@ -12,7 +13,7 @@ type ChipProps = {
 };
 
 export const Chip = ({ label, selected = false, onPress, icon, color = COLORS.action.active }: ChipProps): ReactElement => (
-  <Pressable
+  <PressableScale
     accessibilityRole={onPress ? 'button' : 'text'}
     accessibilityState={{ selected }}
     onPress={onPress}
@@ -23,7 +24,7 @@ export const Chip = ({ label, selected = false, onPress, icon, color = COLORS.ac
     <AppText variant="label" color={selected ? COLORS.text.inverse : COLORS.text.primary}>
       {label}
     </AppText>
-  </Pressable>
+  </PressableScale>
 );
 
 const styles = StyleSheet.create({

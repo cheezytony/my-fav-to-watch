@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { X } from 'lucide-react-native';
 import type { ReactElement, ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 type SheetContainerProps = {
   title?: string;
@@ -43,9 +44,9 @@ export const SheetContainer = ({ title, subtitle, children, dismissible = true, 
               ) : null}
             </View>
             {dismissible ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={8} style={styles.close}>
+              <PressableScale pressScale={MOTION.press.scale.icon} accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={8} style={styles.close}>
                 <X size={18} color={COLORS.text.primary} />
-              </Pressable>
+              </PressableScale>
             ) : null}
           </View>
         ) : null}
