@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronRight, Globe, Lock } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -17,7 +17,8 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-view
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useGroup, useLeaveGroup } from '@/hooks/api/use-groups';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 const GroupScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -57,8 +58,16 @@ const GroupScreen = (): ReactElement => {
 
     try {
       await leave.mutateAsync(data.id);
-      router.replace('/groups');
-      notify({ title: isOwner ? 'Group deleted' : 'You left the group', tone: 'info' });
+
+      const notice = { title: isOwner ? 'Group deleted' : 'You left the group', tone: 'info' } as const;
+
+      // With somewhere to go back to, the notice takes this screen's place; opened from a link, go to the list first.
+      if (router.canGoBack()) {
+        notify(notice, { closeCurrent: true });
+      } else {
+        router.replace('/groups');
+        notify(notice);
+      }
     } catch (error) {
       notify({ title: 'That didn’t work', body: (error as Error).message, tone: 'error' });
     }
@@ -103,7 +112,7 @@ const GroupScreen = (): ReactElement => {
               const VisibilityIcon = playlist.visibility === 'public' ? Globe : Lock;
 
               return (
-                <Pressable
+                <PressableScale pressScale={MOTION.press.scale.card}
                   key={playlist.id}
                   accessibilityRole="button"
                   accessibilityLabel={`Open ${playlist.title}`}
@@ -116,7 +125,7 @@ const GroupScreen = (): ReactElement => {
                   </AppText>
                   <VisibilityIcon size={14} color={COLORS.text.muted} />
                   <ChevronRight size={18} color={COLORS.text.muted} />
-                </Pressable>
+                </PressableScale>
               );
             })}
           </GlassSurface>

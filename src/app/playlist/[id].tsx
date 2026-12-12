@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { X } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -19,8 +19,9 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-view
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
 import type { Visibility } from '@/types';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 const PlaylistScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -64,8 +65,16 @@ const PlaylistScreen = (): ReactElement => {
 
     try {
       await leave.mutateAsync(data.id);
-      router.replace('/playlists');
-      notify({ title: isOwner ? 'Playlist deleted' : 'You left the playlist', tone: 'info' });
+
+      const notice = { title: isOwner ? 'Playlist deleted' : 'You left the playlist', tone: 'info' } as const;
+
+      // With somewhere to go back to, the notice takes this screen's place; opened from a link, go to the list first.
+      if (router.canGoBack()) {
+        notify(notice, { closeCurrent: true });
+      } else {
+        router.replace('/playlists');
+        notify(notice);
+      }
     } catch (error) {
       notify({ title: 'That didn’t work', body: (error as Error).message, tone: 'error' });
     }
@@ -138,7 +147,7 @@ const PlaylistScreen = (): ReactElement => {
 
               return (
                 <View key={item.id} style={[styles.itemRow, index > 0 && styles.divider]}>
-                  <Pressable
+                  <PressableScale pressScale={MOTION.press.scale.card}
                     accessibilityRole="button"
                     accessibilityLabel={`${item.title}. Add to my library`}
                     style={styles.itemMain}
@@ -153,9 +162,9 @@ const PlaylistScreen = (): ReactElement => {
                         {`${meta.label} · ${item.creator} · ${item.year}`}
                       </AppText>
                     </View>
-                  </Pressable>
+                  </PressableScale>
                   {isMember ? (
-                    <Pressable
+                    <PressableScale pressScale={MOTION.press.scale.card}
                       accessibilityRole="button"
                       accessibilityLabel={`Remove ${item.title} from the playlist`}
                       hitSlop={10}
@@ -163,7 +172,7 @@ const PlaylistScreen = (): ReactElement => {
                       style={styles.remove}
                     >
                       <X size={16} color={COLORS.text.muted} />
-                    </Pressable>
+                    </PressableScale>
                   ) : null}
                 </View>
               );

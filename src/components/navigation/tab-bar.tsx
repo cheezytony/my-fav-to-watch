@@ -7,7 +7,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
-import { COLORS, GRADIENTS, PALETTE, SIZES, SPACING } from '@/theme';
+import { COLORS, GRADIENTS, PALETTE, SIZES, SPACING, MOTION } from '@/theme';
+import { PressableScale } from '@/components/ui/pressable-scale';
 
 export type TabName = 'library' | 'playlists' | 'groups' | 'profile';
 
@@ -20,16 +21,20 @@ export const TABS: { name: TabName; href: `/${TabName}`; label: string; icon: Lu
 
 type TabButtonProps = TabTriggerSlotProps & { label: string; icon: LucideIcon };
 
-const TabButton = forwardRef<ComponentRef<typeof Pressable>, TabButtonProps>(function TabButton({ label, icon: Icon, isFocused, ...rest }, ref): ReactElement {
+const TabButton = forwardRef<ComponentRef<typeof Pressable>, TabButtonProps>(function TabButton(
+  { label, icon: Icon, isFocused, style: _triggerStyle, ...rest },
+  ref,
+): ReactElement {
+  // TabTrigger hands its own row layout down through asChild; the bar's layout is ours.
   return (
-    <Pressable ref={ref} accessibilityRole="tab" accessibilityState={{ selected: isFocused }} accessibilityLabel={label} style={styles.tab} {...rest}>
+    <PressableScale pressScale={MOTION.press.scale.icon} ref={ref} accessibilityRole="tab" accessibilityState={{ selected: isFocused }} accessibilityLabel={label} {...rest} style={styles.tab}>
       <View style={[styles.iconWrap, isFocused && styles.iconWrapActive]}>
         <Icon size={22} color={isFocused ? PALETTE.white : COLORS.text.secondary} strokeWidth={isFocused ? 2.4 : 2} />
       </View>
       <AppText variant="caption" color={isFocused ? COLORS.text.primary : COLORS.text.muted} style={styles.label}>
         {label}
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 });
 
@@ -49,11 +54,11 @@ export const TabBar = (): ReactElement => {
       <GlassSurface strong style={styles.bar}>
         {trigger(first)}
         {trigger(second)}
-        <Pressable accessibilityRole="button" accessibilityLabel="Join with a code or QR" onPress={() => router.push('/sheets/join')} style={styles.joinHit}>
+        <PressableScale pressScale={MOTION.press.scale.icon} accessibilityRole="button" accessibilityLabel="Join with a code or QR" onPress={() => router.push('/sheets/join')} style={styles.joinHit}>
           <LinearGradient colors={GRADIENTS.sunrise} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.join}>
             <ScanLine size={24} color={PALETTE.white} strokeWidth={2.4} />
           </LinearGradient>
-        </Pressable>
+        </PressableScale>
         {trigger(third)}
         {trigger(fourth)}
       </GlassSurface>

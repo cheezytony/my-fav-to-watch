@@ -12,20 +12,17 @@ import { SPACING } from '@/theme';
  */
 const ConfirmSheet = (): ReactElement => {
   const { pendingConfirm, resolveConfirm } = useSheets();
-  const answered = useRef(false);
+  const choice = useRef(false);
+  const resolveRef = useRef(resolveConfirm);
 
-  useEffect(
-    () => () => {
-      if (!answered.current) {
-        resolveConfirm(false);
-      }
-    },
-    [resolveConfirm],
-  );
+  resolveRef.current = resolveConfirm;
+
+  // Answer once the sheet has fully closed, so whatever the caller does next
+  // (navigate away, open another sheet) doesn't collide with this sheet's exit.
+  useEffect(() => () => resolveRef.current(choice.current), []);
 
   const answer = (result: boolean): void => {
-    answered.current = true;
-    resolveConfirm(result);
+    choice.current = result;
     router.back();
   };
 

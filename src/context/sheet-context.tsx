@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { createContext, type ReactElement, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { MOTION } from '@/theme';
 
 export type ConfirmRequest = {
   title: string;
@@ -16,11 +17,20 @@ export type Notice = {
   tone: 'success' | 'info' | 'error';
 };
 
+export type NotifyOptions = {
+  /**
+   * Close the current screen first, for a screen whose subject is gone (a deleted playlist).
+   * The notice opens once the close transition has settled: opening it mid-close leaves the
+   * old screen painted underneath until the notice is dismissed.
+   */
+  closeCurrent?: boolean;
+};
+
 type SheetContextValue = {
   confirm: (request: ConfirmRequest) => Promise<boolean>;
   pendingConfirm: ConfirmRequest | null;
   resolveConfirm: (result: boolean) => void;
-  notify: (notice: Notice) => void;
+  notify: (notice: Notice, options?: NotifyOptions) => void;
   currentNotice: Notice | null;
 };
 
@@ -50,8 +60,16 @@ export const SheetProvider = ({ children }: { children: ReactNode }): ReactEleme
     resolver.current = null;
   }, []);
 
-  const notify = useCallback((notice: Notice): void => {
+  const notify = useCallback((notice: Notice, options: NotifyOptions = {}): void => {
     setCurrentNotice(notice);
+
+    if (options.closeCurrent) {
+      router.back();
+      setTimeout(() => router.push('/sheets/notice'), MOTION.screen.closeMs);
+
+      return;
+    }
+
     router.push('/sheets/notice');
   }, []);
 
