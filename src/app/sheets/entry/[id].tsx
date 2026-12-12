@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { applyApiError, Form, FormField, FormStatus, RatingInput, SegmentedInput, SubmitButton, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
-import { KIND_META } from '@/components/media/kind-meta';
+import { itemByline, KIND_META } from '@/components/media/kind-meta';
 import { Poster } from '@/components/media/poster';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -82,10 +82,10 @@ const EntrySheet = (): ReactElement => {
               {data.item.title}
             </AppText>
             <AppText variant="body" color={COLORS.text.secondary}>
-              {`${meta.label} · ${data.item.creator} · ${data.item.year}`}
+              {itemByline(data.item)}
             </AppText>
             <AppText variant="caption" color={COLORS.text.muted}>
-              {data.item.detail}
+              {`${meta.label} · ${data.item.year} · ${data.item.detail}`}
             </AppText>
           </View>
         </View>

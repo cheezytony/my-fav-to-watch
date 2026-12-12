@@ -6,7 +6,7 @@ import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { AvatarStack } from '@/components/media/avatar';
-import { KIND_META } from '@/components/media/kind-meta';
+import { itemByline, KIND_META } from '@/components/media/kind-meta';
 import { Poster } from '@/components/media/poster';
 import { DetailHero } from '@/components/shared/detail-hero';
 import { MemberList } from '@/components/shared/member-list';
@@ -14,14 +14,14 @@ import { SectionTitle } from '@/components/shared/section-title';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
+import { PressableScale } from '@/components/ui/pressable-scale';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
-import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
+import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { Visibility } from '@/types';
-import { PressableScale } from '@/components/ui/pressable-scale';
 
 const PlaylistScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -147,7 +147,8 @@ const PlaylistScreen = (): ReactElement => {
 
               return (
                 <View key={item.id} style={[styles.itemRow, index > 0 && styles.divider]}>
-                  <PressableScale pressScale={MOTION.press.scale.card}
+                  <PressableScale
+                    pressScale={MOTION.press.scale.card}
                     accessibilityRole="button"
                     accessibilityLabel={`${item.title}. Add to my library`}
                     style={styles.itemMain}
@@ -159,12 +160,16 @@ const PlaylistScreen = (): ReactElement => {
                         {item.title}
                       </AppText>
                       <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
-                        {`${meta.label} · ${item.creator} · ${item.year}`}
+                        {itemByline(item)}
+                      </AppText>
+                      <AppText variant="caption" color={COLORS.text.muted} numberOfLines={1}>
+                        {`${meta.label} · ${item.year}`}
                       </AppText>
                     </View>
                   </PressableScale>
                   {isMember ? (
-                    <PressableScale pressScale={MOTION.press.scale.card}
+                    <PressableScale
+                      pressScale={MOTION.press.scale.card}
                       accessibilityRole="button"
                       accessibilityLabel={`Remove ${item.title} from the playlist`}
                       hitSlop={10}

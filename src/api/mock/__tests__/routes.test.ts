@@ -1,7 +1,7 @@
 import type { AxiosError } from 'axios';
 import { api } from '@/api/client';
 import { setTokens } from '@/api/token-store';
-import type { ApiEnvelope, JoinTarget, Playlist, PublicProfile } from '@/types';
+import type { ApiEnvelope, JoinTarget, MediaItem, Playlist, PublicProfile } from '@/types';
 import { createSeedState, setDbForTests } from '../db';
 
 type Session = { token: string; refreshToken: string; user: { id: string; handle: string } };
@@ -93,5 +93,14 @@ describe('mock API', () => {
     const error = await errorOf(api.get('/library'));
 
     expect(error.response?.status).toBe(401);
+  });
+
+  it('finds catalog titles by lead actor and by album', async () => {
+    await register('ada.search');
+    const byActor = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'amy adams' } });
+    const byAlbum = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'rumours', kind: 'track' } });
+
+    expect(byActor.data.data?.map((item) => item.title)).toEqual(['Arrival']);
+    expect(byAlbum.data.data?.map((item) => item.title)).toEqual(['Dreams']);
   });
 });

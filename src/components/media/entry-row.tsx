@@ -1,12 +1,12 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
-import { COLORS, SIZES, SPACING, MOTION } from '@/theme';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { LibraryEntry } from '@/types';
-import { KIND_META, statusLabel } from './kind-meta';
+import { itemByline, KIND_META, statusLabel } from './kind-meta';
 import { Poster } from './poster';
 import { RatingStars } from './rating-stars';
-import { PressableScale } from '@/components/ui/pressable-scale';
 
 type EntryRowProps = {
   entry: LibraryEntry;
@@ -18,7 +18,8 @@ export const EntryRow = ({ entry, onPress }: EntryRowProps): ReactElement => {
   const Icon = meta.icon;
 
   return (
-    <PressableScale pressScale={MOTION.press.scale.card}
+    <PressableScale
+      pressScale={MOTION.press.scale.card}
       accessibilityRole="button"
       accessibilityLabel={`${entry.item.title}, ${meta.label}, ${statusLabel(entry.status, entry.item.kind)}`}
       onPress={onPress}
@@ -30,7 +31,7 @@ export const EntryRow = ({ entry, onPress }: EntryRowProps): ReactElement => {
           {entry.item.title}
         </AppText>
         <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
-          {`${entry.item.creator} · ${entry.item.year}`}
+          {`${itemByline(entry.item)} · ${entry.item.year}`}
         </AppText>
         <View style={styles.meta}>
           <View style={[styles.kind, { backgroundColor: meta.color }]}>

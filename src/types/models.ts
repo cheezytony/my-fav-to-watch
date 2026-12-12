@@ -9,6 +9,10 @@ export type MediaItem = {
   kind: MediaKind;
   title: string;
   creator: string;
+  /** Leading actors, billed first. Movies only. */
+  cast?: string[];
+  /** The album a track is on. Tracks only. */
+  album?: string;
   year: number;
   genres: string[];
   /** Two colours used to draw the poster or cover art. */

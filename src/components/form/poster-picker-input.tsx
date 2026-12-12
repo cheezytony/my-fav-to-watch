@@ -1,12 +1,13 @@
 import { Check } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { itemByline } from '@/components/media/kind-meta';
 import { Poster } from '@/components/media/poster';
 import { AppText } from '@/components/ui/app-text';
-import { COLORS, PALETTE, SIZES, SPACING, MOTION } from '@/theme';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { COLORS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
 import type { MediaItem } from '@/types';
 import type { FieldInputProps } from './form-field';
-import { PressableScale } from '@/components/ui/pressable-scale';
 
 type PosterPickerInputProps = FieldInputProps<string[]> & {
   items: MediaItem[];
@@ -36,11 +37,12 @@ export const PosterPickerInput = ({ value = [], onChange, items, columns = 3, wi
         const selected = value.includes(item.id);
 
         return (
-          <PressableScale pressScale={MOTION.press.scale.card}
+          <PressableScale
+            pressScale={MOTION.press.scale.card}
             key={item.id}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: selected, disabled }}
-            accessibilityLabel={`${item.title}, ${item.creator}`}
+            accessibilityLabel={`${item.title}, ${itemByline(item)}`}
             disabled={disabled}
             onPress={() => toggle(item.id)}
             style={({ pressed }) => [{ width: posterWidth }, pressed && styles.pressed]}

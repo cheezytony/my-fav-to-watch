@@ -43,11 +43,36 @@ const ROWS: CatalogRow[] = [
   ['track', 'Unavailable', 'Davido ft. Musa Keys', 2023, ['Afrobeats'], ['#FFC21A', '#FF4D2E'], '2:51'],
 ];
 
+/** Lead cast for movies and the album for tracks, keyed by title. */
+const CREDITS: Record<string, Pick<MediaItem, 'cast' | 'album'>> = {
+  'Spirited Away': { cast: ['Rumi Hiiragi', 'Miyu Irino'] },
+  'Past Lives': { cast: ['Greta Lee', 'Teo Yoo'] },
+  'Everything Everywhere All at Once': { cast: ['Michelle Yeoh', 'Ke Huy Quan'] },
+  'Amélie': { cast: ['Audrey Tautou', 'Mathieu Kassovitz'] },
+  'Paddington 2': { cast: ['Ben Whishaw', 'Hugh Grant'] },
+  Moonlight: { cast: ['Mahershala Ali', 'Trevante Rhodes'] },
+  'The Grand Budapest Hotel': { cast: ['Ralph Fiennes', 'Tony Revolori'] },
+  Arrival: { cast: ['Amy Adams', 'Jeremy Renner'] },
+  Coco: { cast: ['Anthony Gonzalez', 'Gael García Bernal'] },
+  'Lady Bird': { cast: ['Saoirse Ronan', 'Laurie Metcalf'] },
+  'Black Panther': { cast: ['Chadwick Boseman', 'Michael B. Jordan'] },
+  'Portrait of a Lady on Fire': { cast: ['Noémie Merlant', 'Adèle Haenel'] },
+  Essence: { album: 'Made in Lagos' },
+  'Pink + White': { album: 'Blonde' },
+  Dreams: { album: 'Rumours' },
+  'Kill Bill': { album: 'SOS' },
+  'Calm Down': { album: 'Rave & Roses' },
+  'So What': { album: 'Kind of Blue' },
+  'Cuff It': { album: 'Renaissance' },
+  Unavailable: { album: 'Timeless' },
+};
+
 export const SEED_CATALOG: MediaItem[] = ROWS.map(([kind, title, creator, year, genres, palette, detail], index) => ({
   id: `item_${String(index + 1).padStart(3, '0')}`,
   kind,
   title,
   creator,
+  ...CREDITS[title],
   year,
   genres,
   palette,

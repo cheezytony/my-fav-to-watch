@@ -62,7 +62,7 @@ export type DbState = {
 };
 
 const STORAGE_KEY = 'bloomlist:mock-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
 
@@ -199,6 +199,19 @@ export const createSeedState = (): DbState => ({
 
 let state: DbState | null = null;
 
+/** Keeps saved data across catalog changes: version 1 lacked cast and album credits. */
+const migrate = (saved: DbState): DbState => {
+  if (saved.version === DB_VERSION) {
+    return saved;
+  }
+
+  if (saved.version === 1) {
+    return { ...saved, version: DB_VERSION, catalog: SEED_CATALOG };
+  }
+
+  return createSeedState();
+};
+
 export const getDb = async (): Promise<DbState> => {
   if (state) {
     return state;
@@ -208,7 +221,7 @@ export const getDb = async (): Promise<DbState> => {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     const parsed = raw ? (JSON.parse(raw) as DbState) : null;
 
-    state = parsed && parsed.version === DB_VERSION ? parsed : createSeedState();
+    state = parsed ? migrate(parsed) : createSeedState();
   } catch {
     // Storage can be unavailable, for example in a sandboxed web preview. The app still runs in memory.
     state = createSeedState();

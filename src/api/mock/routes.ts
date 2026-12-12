@@ -1,4 +1,4 @@
-import type { EntryStatus, JoinTarget, PublicProfile, Visibility } from '@/types';
+import type { EntryStatus, JoinTarget, MediaItem, PublicProfile, Visibility } from '@/types';
 import { type DbState, type EntryRecord, type PlaylistRecord, getDb, persistDb } from './db';
 import {
   MockHttpError,
@@ -199,13 +199,17 @@ define('PATCH', '/me', async (request, db) => {
 
 /* Catalog */
 
+/** Matches a lower-cased query against the title, creator, credits and genres. */
+const matchesQuery = (item: MediaItem, q: string): boolean =>
+  [item.title, item.creator, item.album ?? '', ...(item.cast ?? []), ...item.genres].some((text) => text.toLowerCase().includes(q));
+
 define('GET', '/catalog', (request, db) => {
   const q = (request.query.q ?? '').trim().toLowerCase();
   const kind = request.query.kind;
   const rows = db.catalog.filter(
     (item) =>
       (!kind || kind === 'all' || item.kind === kind) &&
-      (!q || item.title.toLowerCase().includes(q) || item.creator.toLowerCase().includes(q) || item.genres.some((g) => g.toLowerCase().includes(q))),
+      (!q || matchesQuery(item, q)),
   );
   const { items, meta } = paginate(rows, request.query, 40);
 

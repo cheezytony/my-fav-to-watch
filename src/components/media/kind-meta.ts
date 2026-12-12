@@ -1,6 +1,6 @@
 import { Clapperboard, Disc3, type LucideIcon, Music2, Tv } from 'lucide-react-native';
 import { COLORS } from '@/theme';
-import type { EntryStatus, MediaKind } from '@/types';
+import type { EntryStatus, MediaItem, MediaKind } from '@/types';
 
 export const KIND_META: Record<MediaKind, { label: string; plural: string; icon: LucideIcon; color: string }> = {
   movie: { label: 'Movie', plural: 'Movies', icon: Clapperboard, color: COLORS.kind.movie },
@@ -17,3 +17,19 @@ export const STATUS_LABEL: Record<EntryStatus, Record<'watch' | 'listen', string
 
 export const statusLabel = (status: EntryStatus, kind: MediaKind): string =>
   STATUS_LABEL[status][kind === 'movie' || kind === 'show' ? 'watch' : 'listen'];
+
+/**
+ * The line shown under a title: the lead cast for a movie, the artist and album for a
+ * track, and the creator for anything else or when those credits are missing.
+ */
+export const itemByline = (item: MediaItem): string => {
+  if (item.kind === 'movie' && item.cast?.length) {
+    return item.cast.slice(0, 2).join(', ');
+  }
+
+  if (item.kind === 'track' && item.album) {
+    return `${item.creator} · ${item.album}`;
+  }
+
+  return item.creator;
+};
