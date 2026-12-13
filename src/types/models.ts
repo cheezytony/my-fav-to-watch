@@ -15,6 +15,11 @@ export type MediaItem = {
   album?: string;
   year: number;
   genres: string[];
+  /**
+   * Where it comes from, as an ISO 3166-1 alpha-2 code: the production country for films and
+   * shows, the artist's country for music. Missing when the source doesn't say.
+   */
+  country?: string;
   /** Two colours used to draw the poster or cover art. */
   palette: [string, string];
   /** Picks one of the generated cover patterns. */

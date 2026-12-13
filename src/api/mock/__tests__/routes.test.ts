@@ -163,7 +163,7 @@ describe('mock API', () => {
 
     const found = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'fallout', kind: 'movie' } });
 
-    expect(search).toHaveBeenCalledWith('fallout', 'movie');
+    expect(search).toHaveBeenCalledWith('fallout', 'movie', {});
     expect(found.data.meta).toEqual(expect.objectContaining({ source: 'api', attribution: 'Film and show data from TMDB.' }));
     expect(found.data.data?.map((item) => item.id)).toEqual(['tmm_353081']);
 
@@ -190,5 +190,50 @@ describe('mock API', () => {
     const response = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'arival' } });
 
     expect(response.data.data?.map((item) => item.title)).toContain('Arrival');
+  });
+
+  it('filters search by year, genre and country of origin', async () => {
+    await register('ada.filters');
+
+    const nigerian = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: '', kind: 'track', country: 'NG' } });
+    const seventies = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: '', kind: 'album', yearFrom: '1970', yearTo: '1979' } });
+    const romance = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'portrait', genre: 'Romance', country: 'FR' } });
+    const noMatch = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'arrival', yearFrom: '2020' } });
+
+    expect(nigerian.data.data?.map((item) => item.title).sort()).toEqual(['Calm Down', 'Essence', 'Unavailable']);
+    expect(seventies.data.data?.map((item) => item.title)).toEqual(['Rumours']);
+    expect(romance.data.data?.map((item) => item.title)).toEqual(['Portrait of a Lady on Fire']);
+    expect(noMatch.data.data).toEqual([]);
+  });
+
+  it('ignores malformed filters', async () => {
+    await register('ada.badfilters');
+
+    const response = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'arrival', yearFrom: 'soon', country: 'nigeria' } });
+
+    expect(response.data.data?.map((item) => item.title)).toEqual(['Arrival']);
+  });
+
+  it('browses the live catalog by filters alone and passes them to the catalog service', async () => {
+    const live = createFakeLiveDb([
+      liveDoc('movie-king-of-boys-2018', { kind: 'movie', title: 'King of Boys', creator: 'Kemi Adetiba', year: 2018, genres: ['Crime'], country: 'NG' }),
+      liveDoc('movie-aftersun-2022', { kind: 'movie', title: 'Aftersun', creator: 'Charlotte Wells', year: 2022, genres: ['Drama'], country: 'GB' }),
+    ]);
+    const search = jest.spyOn(catalogApi, 'searchCatalogApi').mockResolvedValue(null);
+
+    (globalThis as { claude?: unknown }).claude = { use: async () => live };
+    await register('ada.livefilters');
+
+    const browse = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: '', country: 'NG' } });
+
+    expect(search).not.toHaveBeenCalled();
+    expect(browse.data.meta).toEqual(expect.objectContaining({ source: 'live' }));
+    expect(browse.data.data?.map((item) => item.title)).toEqual(['King of Boys']);
+    expect(browse.data.data?.[0]?.country).toBe('NG');
+
+    await api.get('/catalog', { params: { q: 'king', genre: 'Crime', yearFrom: '2010', yearTo: '2019' } });
+
+    expect(search).toHaveBeenCalledWith('king', 'all', { yearFrom: 2010, yearTo: 2019, genre: 'Crime' });
+    search.mockRestore();
   });
 });

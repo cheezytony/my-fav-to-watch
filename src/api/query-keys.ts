@@ -1,3 +1,4 @@
+import type { CatalogFilters } from '@/api/catalog-filters';
 import type { MediaKind } from '@/types';
 
 type KindFilter = MediaKind | 'all';
@@ -5,7 +6,7 @@ type KindFilter = MediaKind | 'all';
 /** Every query key in the app lives here, so invalidation always targets the same shapes. */
 export const QUERY_KEYS = {
   me: ['me'] as const,
-  catalog: (params: { q: string; kind: KindFilter }) => ['catalog', params] as const,
+  catalog: (params: { q: string; kind: KindFilter; filters: CatalogFilters }) => ['catalog', params] as const,
   library: {
     all: ['library'] as const,
     list: (params: { kind: KindFilter }) => ['library', 'list', params] as const,

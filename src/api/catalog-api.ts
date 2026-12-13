@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance } from 'axios';
 import type { ApiEnvelope, MediaItem, MediaKind } from '@/types';
+import { type CatalogFilters, COUNTRY_PATTERN, filterParams } from './catalog-filters';
 import { coverStyle, stringList } from './live-catalog';
 
 export const CATALOG_API = {
@@ -55,6 +56,7 @@ export const toCatalogItem = (raw: unknown): MediaItem | null => {
   const creator = text(data.creator, 200);
   const album = text(data.album, 200);
   const cast = stringList(data.cast)?.slice(0, 3);
+  const country = typeof data.country === 'string' && COUNTRY_PATTERN.test(data.country) ? data.country : undefined;
   const imageUrl = typeof data.imageUrl === 'string' && IMAGE_PATTERN.test(data.imageUrl) ? data.imageUrl : undefined;
 
   if (!id || !KINDS.includes(data.kind as MediaKind) || !title || typeof data.year !== 'number' || !Number.isInteger(data.year)) {
@@ -70,6 +72,7 @@ export const toCatalogItem = (raw: unknown): MediaItem | null => {
     ...(album ? { album } : {}),
     year: data.year,
     genres: stringList(data.genres)?.slice(0, 3) ?? [],
+    ...(country ? { country } : {}),
     ...coverStyle(id),
     detail: text(data.detail, 40) ?? '',
     ...(imageUrl ? { imageUrl } : {}),
@@ -80,7 +83,11 @@ export const toCatalogItem = (raw: unknown): MediaItem | null => {
  * Searches the catalog service. Returns null when the service isn't set up, the query is too
  * short or the call fails, so the caller can fall back to another catalog.
  */
-export const searchCatalogApi = async (query: string, kind: CatalogKindQuery): Promise<CatalogApiResult | null> => {
+export const searchCatalogApi = async (
+  query: string,
+  kind: CatalogKindQuery,
+  filters: CatalogFilters = {},
+): Promise<CatalogApiResult | null> => {
   const baseURL = catalogApiUrl();
   const q = query.trim();
 
@@ -91,7 +98,7 @@ export const searchCatalogApi = async (query: string, kind: CatalogKindQuery): P
   try {
     const response = await getClient(baseURL).get<ApiEnvelope<unknown[]> & { meta: { attribution?: unknown } | null }>(
       '/catalog/search',
-      { params: { q, kind, limit: CATALOG_API.maxLimit } },
+      { params: { q, kind, limit: CATALOG_API.maxLimit, ...filterParams(filters) } },
     );
     const rows = Array.isArray(response.data.data) ? response.data.data : [];
     const attribution = text(response.data.meta?.attribution, 200);

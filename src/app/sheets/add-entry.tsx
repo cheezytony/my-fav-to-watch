@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactElement, useMemo, useState } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { applyApiError, Form, FormField, FormStatus, PosterPickerInput, RatingInput, SegmentedInput, SubmitButton, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
-import { CatalogSearch, type KindFilter } from '@/components/media/catalog-search';
-import { ErrorState, LoadingState } from '@/components/ui/state-views';
+import { CatalogSearch } from '@/components/media/catalog-search';
+import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useSheets } from '@/context/sheet-context';
-import { useAddEntry, useCatalog } from '@/hooks/api/use-library';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useAddEntry } from '@/hooks/api/use-library';
+import { useCatalogSearch } from '@/hooks/use-catalog-search';
 import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { SPACING } from '@/theme';
 import type { ApiError, EntryStatus } from '@/types';
@@ -19,10 +20,7 @@ const AddEntrySheet = (): ReactElement => {
   const { itemId } = useLocalSearchParams<{ itemId?: string }>();
   const { notify } = useSheets();
   const width = useSheetWidth();
-  const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<KindFilter>('all');
-  const deferredQuery = useDebouncedValue(query);
-  const catalog = useCatalog(deferredQuery, kind);
+  const { catalog, ...search } = useCatalogSearch();
   const add = useAddEntry();
   const items = useMemo(() => catalog.data?.data ?? [], [catalog.data]);
 
@@ -50,15 +48,15 @@ const AddEntrySheet = (): ReactElement => {
       <SheetContainer title="Add to your library" subtitle="Pick a title, then say how it went.">
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <CatalogSearch
-            query={query}
-            onQuery={setQuery}
-            kind={kind}
-            onKind={setKind}
+            {...search}
             source={catalog.data?.meta?.source}
             attribution={catalog.data?.meta?.attribution}
           />
           {catalog.isLoading ? <LoadingState label="Searching" /> : null}
           {catalog.isError ? <ErrorState message={catalog.error.message} onRetry={() => void catalog.refetch()} /> : null}
+          {catalog.isSuccess && items.length === 0 ? (
+            <EmptyState illustration={<EmptyShelfIllustration size={140} />} title="Nothing matches" body="Try other words, or loosen a filter." />
+          ) : null}
           {catalog.isSuccess ? <FormField name="itemIds" label="Title" input={<PosterPickerInput single items={items} width={width} columns={width > 480 ? 5 : 4} />} /> : null}
           <FormField name="status" label="Status" input={<SegmentedInput options={STATUS_OPTIONS} />} />
           <FormField name="rating" label="Your rating" input={<RatingInput />} />

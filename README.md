@@ -32,6 +32,8 @@ Catalog search tries three places in order:
 2. The live catalog in the preview page's own database, when the page provides one.
 3. The catalog built into the app.
 
+Search has a Filters panel: a decade or an exact year, a genre that fits the chosen kind, and a country of origin. Filters work without typing on the live and built-in catalogs. The catalog API needs at least two typed characters and applies the filters to what it finds.
+
 Demo invite codes: `FRDY-MVIE` (Maya's Friday movie night playlist) and `AFRO-CRCL` (a group). The join sheet offers them as chips while the mock API is on.
 
 Signing out in the demo also resets the demo data, so you can go through onboarding again.

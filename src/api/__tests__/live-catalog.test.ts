@@ -137,3 +137,27 @@ describe('connectLiveCatalog', () => {
     expect(use).toHaveBeenCalledWith('db');
   });
 });
+
+describe('searchLiveCatalog filters', () => {
+  const FILTER_DOCS = [
+    doc('movie-king-of-boys-2018', { kind: 'movie', title: 'King of Boys', creator: 'Kemi Adetiba', year: 2018, genres: ['Crime', 'Drama'], country: 'NG' }),
+    doc('movie-lionheart-2018', { kind: 'movie', title: 'Lionheart', creator: 'Genevieve Nnaji', year: 2018, genres: ['Comedy', 'Drama'], country: 'NG' }),
+    doc('movie-aftersun-2022', { kind: 'movie', title: 'Aftersun', creator: 'Charlotte Wells', year: 2022, genres: ['Drama'], country: 'GB' }),
+    doc('movie-bad-country-2022', { kind: 'movie', title: 'Odd One', creator: 'Someone', year: 2022, genres: ['Drama'], country: 'Nigeria' }),
+  ];
+
+  it('browses by filters alone, newest first', async () => {
+    const db = createFakeLiveDb(FILTER_DOCS);
+
+    expect((await searchLiveCatalog(db, '', 'movie', { country: 'NG' })).map((item) => item.title).sort()).toEqual(['King of Boys', 'Lionheart']);
+    expect((await searchLiveCatalog(db, '', 'all', { yearFrom: 2020, genre: 'Drama' })).map((item) => item.title)).toEqual(['Aftersun', 'Odd One']);
+  });
+
+  it('combines filters with typed words and ignores a malformed country', async () => {
+    const db = createFakeLiveDb(FILTER_DOCS);
+
+    expect((await searchLiveCatalog(db, 'genevieve', 'movie', { country: 'NG', genre: 'Comedy' })).map((item) => item.title)).toEqual(['Lionheart']);
+    expect(toMediaItem('movie-bad-country-2022', FILTER_DOCS[3].data)?.country).toBeUndefined();
+  });
+});
+

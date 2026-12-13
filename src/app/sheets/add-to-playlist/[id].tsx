@@ -1,16 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactElement, useMemo, useState } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import * as Yup from 'yup';
 import { applyApiError, Form, FormField, FormStatus, PosterPickerInput, SubmitButton } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
-import { CatalogSearch, type KindFilter } from '@/components/media/catalog-search';
+import { CatalogSearch } from '@/components/media/catalog-search';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { useSheets } from '@/context/sheet-context';
-import { useCatalog } from '@/hooks/api/use-library';
 import { useAddToPlaylist, usePlaylist } from '@/hooks/api/use-playlists';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useCatalogSearch } from '@/hooks/use-catalog-search';
 import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { SPACING } from '@/theme';
 import type { ApiError } from '@/types';
@@ -25,11 +24,8 @@ const AddToPlaylistSheet = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { notify } = useSheets();
   const width = useSheetWidth();
-  const [query, setQuery] = useState('');
-  const [kind, setKind] = useState<KindFilter>('all');
-  const deferredQuery = useDebouncedValue(query);
+  const { catalog, ...search } = useCatalogSearch();
   const playlist = usePlaylist(id);
-  const catalog = useCatalog(deferredQuery, kind);
   const add = useAddToPlaylist();
 
   const items = useMemo(() => {
@@ -55,10 +51,7 @@ const AddToPlaylistSheet = (): ReactElement => {
       <SheetContainer title={playlist.data ? `Add to “${playlist.data.data.title}”` : 'Add titles'} subtitle="Pick as many as you like.">
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <CatalogSearch
-            query={query}
-            onQuery={setQuery}
-            kind={kind}
-            onKind={setKind}
+            {...search}
             source={catalog.data?.meta?.source}
             attribution={catalog.data?.meta?.attribution}
           />

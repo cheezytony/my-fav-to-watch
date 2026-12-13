@@ -1,4 +1,5 @@
 import { searchCatalogApi } from '@/api/catalog-api';
+import { type CatalogFilters, hasFilters, matchesFilters, parseFilters } from '@/api/catalog-filters';
 import { type CatalogKindFilter, connectLiveCatalog, matchScore, normalize, searchLiveCatalog, searchableText } from '@/api/live-catalog';
 import type { CatalogSource, EntryStatus, JoinTarget, MediaItem, PublicProfile, Visibility } from '@/types';
 import { type DbState, type EntryRecord, type PlaylistRecord, getDb, persistDb } from './db';
@@ -236,7 +237,7 @@ const rememberLiveItems = async (db: DbState, found: MediaItem[]): Promise<Media
 };
 
 /** Searches the live catalog when the page host provides one; null means use the built-in catalog. */
-const searchLive = async (db: DbState, query: string, kind: CatalogKindFilter): Promise<MediaItem[] | null> => {
+const searchLive = async (db: DbState, query: string, kind: CatalogKindFilter, filters: CatalogFilters): Promise<MediaItem[] | null> => {
   const live = await connectLiveCatalog();
 
   if (!live) {
@@ -244,15 +245,20 @@ const searchLive = async (db: DbState, query: string, kind: CatalogKindFilter): 
   }
 
   try {
-    return await rememberLiveItems(db, await searchLiveCatalog(live, query, kind));
+    return await rememberLiveItems(db, await searchLiveCatalog(live, query, kind, filters));
   } catch {
     return null;
   }
 };
 
 /** Searches the catalog service when one is set up; null means try the next catalog. */
-const searchApi = async (db: DbState, query: string, kind: CatalogKindFilter): Promise<{ rows: MediaItem[]; attribution?: string } | null> => {
-  const found = await searchCatalogApi(query, kind);
+const searchApi = async (
+  db: DbState,
+  query: string,
+  kind: CatalogKindFilter,
+  filters: CatalogFilters,
+): Promise<{ rows: MediaItem[]; attribution?: string } | null> => {
+  const found = await searchCatalogApi(query, kind, filters);
 
   if (!found) {
     return null;
@@ -264,9 +270,12 @@ const searchApi = async (db: DbState, query: string, kind: CatalogKindFilter): P
 define('GET', '/catalog', async (request, db) => {
   const query = (request.query.q ?? '').trim();
   const kind = (request.query.kind ?? 'all') as CatalogKindFilter;
+  const filters = parseFilters(request.query);
+  const filtered = hasFilters(filters);
   // Catalog service first, then the page's live catalog, then the catalog built into the app.
-  const fromApi = query ? await searchApi(db, query, kind) : null;
-  const live = query && !fromApi ? await searchLive(db, query, kind) : null;
+  // The service needs words to search; filters alone browse the live or built-in catalog.
+  const fromApi = query ? await searchApi(db, query, kind, filters) : null;
+  const live = (query || filtered) && !fromApi ? await searchLive(db, query, kind, filters) : null;
 
   if (!query) {
     // Ask for the live catalog early, so it is ready by the time someone types.
@@ -274,7 +283,10 @@ define('GET', '/catalog', async (request, db) => {
   }
 
   const words = normalize(query).split(' ').filter(Boolean);
-  const rows = fromApi?.rows ?? live ?? db.catalog.filter((item) => (kind === 'all' || item.kind === kind) && matchesQuery(item, words));
+  const rows =
+    fromApi?.rows ??
+    live ??
+    db.catalog.filter((item) => (kind === 'all' || item.kind === kind) && matchesQuery(item, words) && matchesFilters(item, filters));
   const { items, meta } = paginate(rows, request.query, 40);
   const source: CatalogSource = fromApi ? 'api' : live ? 'live' : 'local';
 

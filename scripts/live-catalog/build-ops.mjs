@@ -2,6 +2,7 @@
 // artifact database tool. Usage: node scripts/live-catalog/build-ops.mjs <out-dir>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { artistCountry, DEFAULT_SCREEN_COUNTRY, MOVIE_COUNTRIES, SHOW_COUNTRIES } from './countries.mjs';
 import { ALBUMS, MOVIES, SHOWS, TRACKS } from './rows.mjs';
 
 const BATCH_SIZE = 50;
@@ -24,10 +25,36 @@ const docId = (kind, title, year) => {
 };
 
 const docs = [
-  ...MOVIES.map(([title, creator, year, genres, detail, cast]) => ({ kind: 'movie', title, creator, year, genres, detail, cast })),
-  ...SHOWS.map(([title, creator, year, genres, detail]) => ({ kind: 'show', title, creator, year, genres, detail })),
-  ...ALBUMS.map(([title, creator, year, genres, detail]) => ({ kind: 'album', title, creator, year, genres, detail })),
-  ...TRACKS.map(([title, creator, album, year, genres, detail]) => ({ kind: 'track', title, creator, album, year, genres, detail })),
+  ...MOVIES.map(([title, creator, year, genres, detail, cast]) => ({
+    kind: 'movie',
+    title,
+    creator,
+    year,
+    genres,
+    detail,
+    cast,
+    country: MOVIE_COUNTRIES[title] ?? DEFAULT_SCREEN_COUNTRY,
+  })),
+  ...SHOWS.map(([title, creator, year, genres, detail]) => ({
+    kind: 'show',
+    title,
+    creator,
+    year,
+    genres,
+    detail,
+    country: SHOW_COUNTRIES[title] ?? DEFAULT_SCREEN_COUNTRY,
+  })),
+  ...ALBUMS.map(([title, creator, year, genres, detail]) => ({ kind: 'album', title, creator, year, genres, detail, country: artistCountry(creator) })),
+  ...TRACKS.map(([title, creator, album, year, genres, detail]) => ({
+    kind: 'track',
+    title,
+    creator,
+    album,
+    year,
+    genres,
+    detail,
+    country: artistCountry(creator),
+  })),
 ].map(({ cast, album, ...doc }) => ({
   ...doc,
   ...(cast?.length ? { cast } : {}),

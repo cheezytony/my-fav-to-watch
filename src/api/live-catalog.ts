@@ -1,3 +1,4 @@
+import { type CatalogFilters, COUNTRY_PATTERN, matchesFilters } from '@/api/catalog-filters';
 import type { MediaItem, MediaKind } from '@/types';
 
 /**
@@ -79,7 +80,7 @@ export const toMediaItem = (docId: string, data: Record<string, unknown> | undef
     return null;
   }
 
-  const { kind, title, creator, year, detail, album } = data;
+  const { kind, title, creator, year, detail, album, country } = data;
 
   if (!KINDS.includes(kind as MediaKind) || typeof title !== 'string' || !title || typeof creator !== 'string' || typeof year !== 'number') {
     return null;
@@ -97,6 +98,7 @@ export const toMediaItem = (docId: string, data: Record<string, unknown> | undef
     ...(typeof album === 'string' && album ? { album } : {}),
     year,
     genres: stringList(data.genres) ?? [],
+    ...(typeof country === 'string' && COUNTRY_PATTERN.test(country) ? { country } : {}),
     ...coverStyle(id),
     detail: typeof detail === 'string' ? detail : '',
   };
@@ -186,8 +188,15 @@ const anchorKeys = (words: string[]): string[] =>
  * credits or genres, allowing small typos. When nothing matches, the next longest word's key is
  * tried, in case the first word was misspelled near its start. An exact title comes first, then
  * titles that start with the query, then titles matching more words exactly, then newer ones.
+ * Year, genre and country filters apply to what the store returns; an empty query with filters
+ * browses everything that passes them.
  */
-export const searchLiveCatalog = async (db: LiveDb, query: string, kind: CatalogKindFilter): Promise<MediaItem[]> => {
+export const searchLiveCatalog = async (
+  db: LiveDb,
+  query: string,
+  kind: CatalogKindFilter,
+  filters: CatalogFilters = {},
+): Promise<MediaItem[]> => {
   const words = normalize(query).split(' ').filter(Boolean);
   const phrase = words.join(' ');
   const keys = anchorKeys(words);
@@ -206,7 +215,7 @@ export const searchLiveCatalog = async (db: LiveDb, query: string, kind: Catalog
     const snapshot = await request.limit(LIVE_CATALOG.scanLimit).get();
     const found = snapshot.docs
       .map((doc) => toMediaItem(doc.id, doc.data()))
-      .filter((item): item is MediaItem => item !== null)
+      .filter((item): item is MediaItem => item !== null && matchesFilters(item, filters))
       .map((item) => ({ item, score: matchScore(words, searchableText(item)) }))
       .filter((entry): entry is { item: MediaItem; score: number } => entry.score !== null)
       .sort(

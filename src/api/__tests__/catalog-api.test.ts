@@ -102,4 +102,21 @@ describe('searchCatalogApi', () => {
 
     expect(await searchCatalogApi('fallout', 'all')).toBeNull();
   });
+
+  it('passes filters to the service and keeps a valid country', async () => {
+    process.env.EXPO_PUBLIC_CATALOG_API_URL = 'http://localhost:3001/api/v1';
+    const get = jest.fn().mockResolvedValue({
+      data: { data: [{ ...FALLOUT, country: 'US' }], meta: null, error: null },
+    });
+
+    fakeClient(get);
+
+    const result = await searchCatalogApi('fallout', 'movie', { yearFrom: 2010, yearTo: 2019, genre: 'Action', country: 'US' });
+
+    expect(get).toHaveBeenCalledWith('/catalog/search', {
+      params: { q: 'fallout', kind: 'movie', limit: 20, yearFrom: '2010', yearTo: '2019', genre: 'Action', country: 'US' },
+    });
+    expect(result?.items[0]?.country).toBe('US');
+    expect(toCatalogItem({ ...FALLOUT, country: 'usa' })?.country).toBeUndefined();
+  });
 });
