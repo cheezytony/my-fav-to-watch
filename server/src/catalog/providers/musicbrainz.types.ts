@@ -10,6 +10,8 @@ export type MbRelease = {
   title?: string;
   status?: string;
   date?: string;
+  /** Where this edition came out, an ISO code or a region code such as XW for worldwide. */
+  country?: string;
   'track-count'?: number;
   'artist-credit'?: MbArtistCredit;
   'release-group'?: MbReleaseGroupRef;

@@ -1,3 +1,4 @@
+import { countryCode } from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
 import { formatTrackLength, normalize, plural, titleCase, yearOf } from '../text.js';
 import type { MbArtistCredit, MbRecording, MbRelease, MbTag } from './musicbrainz.types.js';
@@ -18,6 +19,12 @@ const topTags = (tags: MbTag[] | undefined): string[] =>
     .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
     .slice(0, MAX_GENRES)
     .map((tag) => titleCase(tag.name as string));
+
+const releaseCountry = (release: MbRelease | undefined): { country?: string } => {
+  const code = countryCode(release?.country);
+
+  return code ? { country: code } : {};
+};
 
 const coverUrl = (coverBase: string, releaseGroupId: string | undefined): { imageUrl?: string } =>
   releaseGroupId && MBID.test(releaseGroupId)
@@ -50,6 +57,7 @@ export const mapMbAlbums = (releases: MbRelease[], coverBase: string, limit: num
       creator,
       year,
       genres: topTags(release.tags),
+      ...releaseCountry(release),
       detail: release['track-count'] ? plural(release['track-count'], 'track') : '',
       ...coverUrl(coverBase, groupId),
       source: 'musicbrainz',
@@ -101,6 +109,7 @@ export const mapMbTracks = (recordings: MbRecording[], coverBase: string, limit:
       ...(album && normalize(album) !== normalize(title) ? { album } : {}),
       year,
       genres: topTags(recording.tags),
+      ...releaseCountry(release),
       detail: formatTrackLength(recording.length),
       ...coverUrl(coverBase, release?.['release-group']?.id),
       source: 'musicbrainz',

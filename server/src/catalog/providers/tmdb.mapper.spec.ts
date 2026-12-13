@@ -1,5 +1,5 @@
 import { TMDB_MOVIE_DETAILS, TMDB_TV_DETAILS } from '../../../test/fixtures.js';
-import { mapTmdbMovie, mapTmdbShow } from './tmdb.mapper.js';
+import { mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
 import type { TmdbMovieDetails, TmdbShowDetails } from './tmdb.types.js';
 
 const IMAGES = 'https://image.tmdb.org/t/p/w342';
@@ -14,6 +14,7 @@ describe('mapTmdbMovie', () => {
       cast: ['Tom Cruise', 'Henry Cavill', 'Ving Rhames'],
       year: 2018,
       genres: ['Action', 'Thriller'],
+      country: 'US',
       detail: '2h 27m',
       imageUrl: `${IMAGES}/AkJQpZp9WoNdj7pLYSj1L0RcMMN.jpg`,
       source: 'tmdb',
@@ -50,5 +51,18 @@ describe('mapTmdbShow', () => {
       mapTmdbShow({ id: 3, name: 'Indie', first_air_date: '2019-01-01', created_by: [{ name: 'Someone' }] }, IMAGES)
         ?.creator,
     ).toBe('Someone');
+  });
+});
+
+describe('tmdbCountries', () => {
+  it('prefers origin countries, then production countries, and drops bad codes', () => {
+    expect(tmdbCountries({ origin_country: ['KR'], production_countries: [{ iso_3166_1: 'US' }] })).toEqual(['KR']);
+    expect(
+      tmdbCountries({ origin_country: [], production_countries: [{ iso_3166_1: 'NZ' }, { iso_3166_1: 'US' }] }),
+    ).toEqual(['NZ', 'US']);
+    expect(tmdbCountries({ origin_country: ['usa', 'Nigeria'], production_countries: [{ iso_3166_1: 'NG' }] })).toEqual(
+      ['NG'],
+    );
+    expect(tmdbCountries({})).toEqual([]);
   });
 });

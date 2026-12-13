@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { HttpClient, UpstreamError } from '../../common/http/http-client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { type CatalogFilters, yearInRange } from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
-import { fuzzyQuery } from './lucene.js';
+import { filterClauses, fuzzyQuery } from './lucene.js';
 import { mapMbAlbums, mapMbTracks } from './musicbrainz.mapper.js';
 import type { MbRecordingSearch, MbReleaseSearch } from './musicbrainz.types.js';
 
@@ -31,19 +32,25 @@ export class MusicBrainzClient {
     @Inject(MUSICBRAINZ_INTERVAL) private readonly intervalMs: number,
   ) {}
 
-  async searchAlbums(query: string, limit: number): Promise<CatalogItem[]> {
-    const lucene = `${fuzzyQuery(query, 'release')} AND primarytype:(album OR ep) AND status:official`;
+  /**
+   * Albums matching the query. Filters go into the query itself: the release date, a tag for the
+   * genre and the release country. Years are checked again on what comes back.
+   */
+  async searchAlbums(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
+    const lucene = `${fuzzyQuery(query, 'release')} AND primarytype:(album OR ep) AND status:official${filterClauses(filters, 'date')}`;
     // Editions of one album take several rows, so ask for more than needed before folding them.
     const response = await this.get<MbReleaseSearch>('release', lucene, Math.min(limit * 4, 100));
+    const items = mapMbAlbums(response.releases ?? [], this.config.get('COVER_ART_BASE_URL'), limit * 2);
 
-    return mapMbAlbums(response.releases ?? [], this.config.get('COVER_ART_BASE_URL'), limit);
+    return items.filter((item) => yearInRange(item.year, filters)).slice(0, limit);
   }
 
-  async searchTracks(query: string, limit: number): Promise<CatalogItem[]> {
-    const lucene = `${fuzzyQuery(query, 'recording')} AND video:false`;
+  async searchTracks(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
+    const lucene = `${fuzzyQuery(query, 'recording')} AND video:false${filterClauses(filters, 'firstreleasedate')}`;
     const response = await this.get<MbRecordingSearch>('recording', lucene, Math.min(limit * 4, 100));
+    const items = mapMbTracks(response.recordings ?? [], this.config.get('COVER_ART_BASE_URL'), limit * 2);
 
-    return mapMbTracks(response.recordings ?? [], this.config.get('COVER_ART_BASE_URL'), limit);
+    return items.filter((item) => yearInRange(item.year, filters)).slice(0, limit);
   }
 
   private get<T>(entity: 'release' | 'recording', lucene: string, limit: number): Promise<T> {

@@ -15,6 +15,8 @@ export type CatalogItem = {
   album?: string;
   year: number;
   genres: string[];
+  /** Country of origin as an ISO code: TMDB's origin country for films and shows, the release country MusicBrainz gives for music. */
+  country?: string;
   /** Runtime, seasons, track count or track length, ready to show. */
   detail: string;
   imageUrl?: string;

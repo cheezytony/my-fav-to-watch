@@ -36,6 +36,10 @@ All answers use the `{ data, meta, error }` envelope.
   - `q`: 2 to 100 characters.
   - `kind`: `all`, `movie`, `show`, `album` or `track`. Default `all`.
   - `limit`: 1 to 20. Default 12.
+  - `yearFrom`, `yearTo`: optional, 1870 to 2100. Give both the same for one year. A reversed range is swapped.
+  - `genre`: optional, 2 to 40 letters, digits, spaces and `&+'-`. Matches whole words, so `drama` finds `Drama` and `sci fi` finds `Science Fiction` and `Sci-Fi & Fantasy`.
+  - `country`: optional ISO 3166 two-letter code, such as `NG`. Films and shows match their TMDB origin country (production countries when none is given). Albums and tracks match the MusicBrainz release country. Worldwide releases (`XW`) name no country, so many recent albums can't be found this way.
+  - `meta.filters` echoes the filters that were applied.
   - `meta.sources` says whether TMDB and MusicBrainz answered (`ok` or `unavailable`). When one source is down you still get the other's results. When every source is down the answer is 502 `UPSTREAM_UNAVAILABLE`.
   - `meta.attribution` is the credit line to show with the results.
 - `GET /api/v1/health`: `{ status: 'ok', cache: 'up' | 'down' }`.

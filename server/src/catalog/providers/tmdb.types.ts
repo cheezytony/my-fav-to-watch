@@ -15,6 +15,8 @@ export type TmdbMovieDetails = {
   runtime?: number | null;
   genres?: { name?: string }[];
   poster_path?: string | null;
+  origin_country?: string[];
+  production_countries?: { iso_3166_1?: string }[];
   credits?: TmdbCredits;
 };
 
@@ -27,5 +29,7 @@ export type TmdbShowDetails = {
   created_by?: { name?: string }[];
   genres?: { name?: string }[];
   poster_path?: string | null;
+  origin_country?: string[];
+  production_countries?: { iso_3166_1?: string }[];
   credits?: TmdbCredits;
 };

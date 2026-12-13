@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { type Envelope, ok } from '../common/envelope.js';
 import type { CatalogItem } from './catalog-item.js';
+import { type CatalogFilters, tidyFilters } from './catalog-filters.js';
 import { CatalogService, type SourceStatus } from './catalog.service.js';
 import { SearchCatalogQueryDto } from './dto/search-catalog.query.js';
 
@@ -11,6 +12,7 @@ type SearchMeta = {
   kind: string;
   count: number;
   sources: Record<string, SourceStatus>;
+  filters: CatalogFilters;
   attribution: string;
 };
 
@@ -19,9 +21,12 @@ export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
   @Get('search')
-  async search(@Query() { q, kind, limit }: SearchCatalogQueryDto): Promise<Envelope<CatalogItem[], SearchMeta>> {
-    const { items, sources } = await this.catalog.search(q, kind, limit);
+  async search(
+    @Query() { q, kind, limit, yearFrom, yearTo, genre, country }: SearchCatalogQueryDto,
+  ): Promise<Envelope<CatalogItem[], SearchMeta>> {
+    const filters = tidyFilters({ yearFrom, yearTo, genre, country });
+    const { items, sources } = await this.catalog.search(q, kind, limit, filters);
 
-    return ok(items, { query: q, kind, count: items.length, sources, attribution: ATTRIBUTION });
+    return ok(items, { query: q, kind, count: items.length, sources, filters, attribution: ATTRIBUTION });
   }
 }

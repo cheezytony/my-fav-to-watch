@@ -22,6 +22,7 @@ export const TMDB_MOVIE_DETAILS: Record<number, object> = {
     runtime: 147,
     genres: [{ name: 'Action' }, { name: 'Thriller' }],
     poster_path: '/AkJQpZp9WoNdj7pLYSj1L0RcMMN.jpg',
+    origin_country: ['US'],
     credits: {
       cast: [
         { name: 'Henry Cavill', order: 1 },
@@ -40,8 +41,9 @@ export const TMDB_MOVIE_DETAILS: Record<number, object> = {
     title: 'Mission: Impossible',
     release_date: '1996-05-22',
     runtime: 110,
-    genres: [{ name: 'Action' }],
+    genres: [{ name: 'Action' }, { name: 'Adventure' }],
     poster_path: null,
+    production_countries: [{ iso_3166_1: 'US' }, { iso_3166_1: 'GB' }],
     credits: { cast: [{ name: 'Tom Cruise', order: 0 }], crew: [{ name: 'Brian De Palma', job: 'Director' }] },
   },
 };
@@ -56,8 +58,9 @@ export const TMDB_TV_DETAILS: Record<number, object> = {
     number_of_seasons: 2,
     networks: [{ name: 'Apple TV+' }],
     created_by: [{ name: 'Dan Erickson' }],
-    genres: [{ name: 'Drama' }, { name: 'Mystery' }],
+    genres: [{ name: 'Drama' }, { name: 'Mystery' }, { name: 'Sci-Fi & Fantasy' }],
     poster_path: '/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg',
+    origin_country: ['US'],
     credits: {
       cast: [
         { name: 'Adam Scott', order: 0 },
@@ -74,6 +77,7 @@ export const MB_RELEASE_SEARCH = {
       title: 'Made in Lagos',
       status: 'Official',
       date: '2020-10-30',
+      country: 'NG',
       'track-count': 14,
       'artist-credit': [{ name: 'Wizkid' }],
       'release-group': { id: RG_MADE_IN_LAGOS, 'primary-type': 'Album' },
@@ -121,6 +125,7 @@ export const MB_RECORDING_SEARCH = {
           title: 'Made in Lagos',
           status: 'Official',
           date: '2020-10-30',
+          country: 'XW',
           'release-group': { id: RG_MADE_IN_LAGOS, 'primary-type': 'Album' },
         },
       ],

@@ -19,6 +19,7 @@ describe('mapMbAlbums', () => {
         creator: 'Wizkid',
         year: 2020,
         genres: ['Afrobeats', 'Afropop'],
+        country: 'NG',
         detail: '14 tracks',
         imageUrl: `${COVERS}/release-group/${RG_MADE_IN_LAGOS}/front-250`,
         source: 'musicbrainz',
@@ -45,6 +46,8 @@ describe('mapMbTracks', () => {
         year: 2020,
       }),
     );
+    // Its album came out worldwide (XW), which names no country.
+    expect(tracks[0]).not.toHaveProperty('country');
   });
 
   it('stops at the limit', () => {

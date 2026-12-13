@@ -3,12 +3,28 @@ import { CACHE_KEYS, CACHE_TTL } from '../../cache/cache-keys.js';
 import { CacheService } from '../../cache/cache.service.js';
 import { HttpClient } from '../../common/http/http-client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { type CatalogFilters, exactYear, genreMatches, hasFilters, yearInRange } from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
 import { yearOf } from '../text.js';
-import { mapTmdbMovie, mapTmdbShow } from './tmdb.mapper.js';
+import { mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
 import type { TmdbMovieDetails, TmdbSearchResponse, TmdbShowDetails } from './tmdb.types.js';
 
 type TmdbMedia = 'movie' | 'tv';
+
+type TmdbDetails = TmdbMovieDetails | TmdbShowDetails;
+
+/** Results TMDB returns on one search page. */
+const TMDB_PAGE_SIZE = 20;
+
+/** Genre and country are checked on every genre and country a title has, not only the ones shown. */
+const passesTmdbFilters = (details: TmdbDetails, filters: CatalogFilters): boolean => {
+  const genres = (details.genres ?? []).map((genre) => genre.name ?? '').filter(Boolean);
+
+  return (
+    (!filters.genre || genreMatches(genres, filters.genre)) &&
+    (!filters.country || tmdbCountries(details).includes(filters.country))
+  );
+};
 
 /**
  * Films and shows from TMDB. Search gives ids; each hit's details (credits, runtime, network)
@@ -22,24 +38,46 @@ export class TmdbClient {
     private readonly config: AppConfigService,
   ) {}
 
-  async searchMovies(query: string, limit: number): Promise<CatalogItem[]> {
-    const ids = await this.searchIds('movie', query, limit);
+  searchMovies(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
     const imageBase = this.config.get('TMDB_IMAGE_BASE_URL');
-    const details = await Promise.all(ids.map((id) => this.details<TmdbMovieDetails>('movie', id)));
 
-    return details.map((movie) => mapTmdbMovie(movie, imageBase)).filter((item): item is CatalogItem => item !== null);
+    return this.search<TmdbMovieDetails>('movie', query, limit, filters, (movie) => mapTmdbMovie(movie, imageBase));
   }
 
-  async searchShows(query: string, limit: number): Promise<CatalogItem[]> {
-    const ids = await this.searchIds('tv', query, limit);
+  searchShows(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
     const imageBase = this.config.get('TMDB_IMAGE_BASE_URL');
-    const details = await Promise.all(ids.map((id) => this.details<TmdbShowDetails>('tv', id)));
 
-    return details.map((show) => mapTmdbShow(show, imageBase)).filter((item): item is CatalogItem => item !== null);
+    return this.search<TmdbShowDetails>('tv', query, limit, filters, (show) => mapTmdbShow(show, imageBase));
   }
 
-  private async searchIds(media: TmdbMedia, query: string, limit: number): Promise<number[]> {
+  /**
+   * Searches, reads each hit's details and keeps those that pass the filters. With filters on,
+   * the whole first page is read, so enough titles are left once the rest are dropped.
+   */
+  private async search<T extends TmdbDetails>(
+    media: TmdbMedia,
+    query: string,
+    limit: number,
+    filters: CatalogFilters,
+    map: (details: T) => CatalogItem | null,
+  ): Promise<CatalogItem[]> {
+    const ids = await this.searchIds(media, query, hasFilters(filters) ? TMDB_PAGE_SIZE : limit, exactYear(filters));
+    const details = await Promise.all(ids.map((id) => this.details<T>(media, id)));
+
+    return details
+      .filter((entry) => passesTmdbFilters(entry, filters))
+      .map(map)
+      .filter((item): item is CatalogItem => item !== null && yearInRange(item.year, filters))
+      .slice(0, limit);
+  }
+
+  private async searchIds(media: TmdbMedia, query: string, limit: number, year: number | undefined): Promise<number[]> {
     const params = new URLSearchParams({ query, include_adult: 'false', language: 'en-US', page: '1' });
+
+    if (year !== undefined) {
+      params.set(media === 'movie' ? 'primary_release_year' : 'first_air_date_year', String(year));
+    }
+
     const response = await this.get<TmdbSearchResponse>(`/search/${media}?${params.toString()}`);
 
     return (response.results ?? [])

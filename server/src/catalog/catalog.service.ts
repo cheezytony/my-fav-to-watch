@@ -11,6 +11,7 @@ import {
   type CatalogSource,
   SOURCE_BY_KIND,
 } from './catalog-item.js';
+import { type CatalogFilters, filtersKey, tidyFilters } from './catalog-filters.js';
 import type { SearchKind } from './dto/search-catalog.query.js';
 import { MusicBrainzClient } from './providers/musicbrainz.client.js';
 import { TmdbClient } from './providers/tmdb.client.js';
@@ -40,12 +41,18 @@ export class CatalogService {
     private readonly logger: AppLogger,
   ) {}
 
-  async search(query: string, kind: SearchKind, limit: number): Promise<CatalogSearchResult> {
+  async search(
+    query: string,
+    kind: SearchKind,
+    limit: number,
+    rawFilters: CatalogFilters = {},
+  ): Promise<CatalogSearchResult> {
+    const filters = tidyFilters(rawFilters);
     const kinds: CatalogKind[] = kind === 'all' ? [...CATALOG_KINDS] : [kind];
     // Searching everything asks each kind for half the page, then keeps the best matches.
     const perKind = kind === 'all' ? Math.ceil(limit / 2) : limit;
     const normalized = normalize(query);
-    const settled = await Promise.allSettled(kinds.map((each) => this.searchKind(each, normalized, perKind)));
+    const settled = await Promise.allSettled(kinds.map((each) => this.searchKind(each, normalized, perKind, filters)));
     const sources: Partial<Record<CatalogSource, SourceStatus>> = {};
     const lists: CatalogItem[][] = [];
 
@@ -70,20 +77,20 @@ export class CatalogService {
     return { items: this.rank(lists, normalized).slice(0, limit), sources };
   }
 
-  private searchKind(kind: CatalogKind, query: string, limit: number): Promise<CatalogItem[]> {
-    const key = CACHE_KEYS.search(SOURCE_BY_KIND[kind], kind, query, limit);
+  private searchKind(kind: CatalogKind, query: string, limit: number, filters: CatalogFilters): Promise<CatalogItem[]> {
+    const key = CACHE_KEYS.search(SOURCE_BY_KIND[kind], kind, query, limit, filtersKey(filters));
     const ttl = (items: CatalogItem[]): number => (items.length ? CACHE_TTL.search : CACHE_TTL.emptySearch);
 
     return this.cache.getOrSet(key, ttl, () => {
       switch (kind) {
         case 'movie':
-          return this.tmdb.searchMovies(query, limit);
+          return this.tmdb.searchMovies(query, limit, filters);
         case 'show':
-          return this.tmdb.searchShows(query, limit);
+          return this.tmdb.searchShows(query, limit, filters);
         case 'album':
-          return this.musicBrainz.searchAlbums(query, limit);
+          return this.musicBrainz.searchAlbums(query, limit, filters);
         case 'track':
-          return this.musicBrainz.searchTracks(query, limit);
+          return this.musicBrainz.searchTracks(query, limit, filters);
       }
     });
   }

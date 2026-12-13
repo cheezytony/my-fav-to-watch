@@ -1,3 +1,4 @@
+import { countryCode } from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
 import { formatRuntime, plural, yearOf } from '../text.js';
 import type { TmdbMovieDetails, TmdbShowDetails } from './tmdb.types.js';
@@ -16,6 +17,23 @@ const leadCast = (cast: { name?: string; order?: number }[] | undefined): string
     [...(cast ?? [])].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)),
     MAX_CAST,
   );
+
+type WithCountries = Pick<TmdbMovieDetails, 'origin_country' | 'production_countries'>;
+
+/** Every country a title is from: its origin countries, else where it was produced. */
+export const tmdbCountries = (details: WithCountries): string[] => {
+  const origin = (details.origin_country ?? []).map(countryCode);
+  const produced = (details.production_countries ?? []).map((entry) => countryCode(entry.iso_3166_1));
+  const codes = (origin.some(Boolean) ? origin : produced).filter((code): code is string => code !== undefined);
+
+  return Array.from(new Set(codes));
+};
+
+const country = (details: WithCountries): { country?: string } => {
+  const [first] = tmdbCountries(details);
+
+  return first ? { country: first } : {};
+};
 
 const poster = (imageBase: string, path: string | null | undefined): { imageUrl?: string } =>
   path && /^\/[\w.-]+$/.test(path) ? { imageUrl: `${imageBase}${path}` } : {};
@@ -43,6 +61,7 @@ export const mapTmdbMovie = (movie: TmdbMovieDetails, imageBase: string): Catalo
     ...(cast.length ? { cast } : {}),
     year,
     genres: names(movie.genres, MAX_GENRES),
+    ...country(movie),
     detail: formatRuntime(movie.runtime),
     ...poster(imageBase, movie.poster_path),
     source: 'tmdb',
@@ -68,6 +87,7 @@ export const mapTmdbShow = (show: TmdbShowDetails, imageBase: string): CatalogIt
     ...(cast.length ? { cast } : {}),
     year,
     genres: names(show.genres, MAX_GENRES),
+    ...country(show),
     detail: show.number_of_seasons ? plural(show.number_of_seasons, 'season') : '',
     ...poster(imageBase, show.poster_path),
     source: 'tmdb',

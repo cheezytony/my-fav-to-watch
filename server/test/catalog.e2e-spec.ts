@@ -58,6 +58,9 @@ describe('Catalog API (e2e)', () => {
     ['an unknown kind', '?q=lagos&kind=podcast'],
     ['a limit over 20', '?q=lagos&limit=50'],
     ['an unknown parameter', '?q=lagos&page=2'],
+    ['a country that is not a code', '?q=lagos&country=Nigeria'],
+    ['a year out of range', '?q=lagos&yearFrom=1200'],
+    ['a genre with Lucene syntax', '?q=lagos&genre=pop)%20OR%20tag:(x'],
   ])('refuses %s', async (_label, query) => {
     const response = await request(app.getHttpServer()).get(`/api/v1/catalog/search${query}`).expect(400);
 
@@ -67,6 +70,46 @@ describe('Catalog API (e2e)', () => {
       error: expect.objectContaining({ code: 'VALIDATION_FAILED' }),
     });
     expect(Array.isArray(response.body.error.details)).toBe(true);
+  });
+
+  it('filters films by genre, country and years, and asks TMDB for an exact year', async () => {
+    const adventure = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'mission', kind: 'movie', genre: 'Adventure', country: 'gb' })
+      .expect(200);
+
+    expect(adventure.body.data.map((item: { id: string }) => item.id)).toEqual(['tmm_954']);
+    expect(adventure.body.meta.filters).toEqual({ genre: 'Adventure', country: 'GB' });
+
+    const year = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'mission', kind: 'movie', yearFrom: 2018, yearTo: 2018 })
+      .expect(200);
+
+    expect(year.body.data).toEqual([expect.objectContaining({ id: 'tmm_353081', country: 'US' })]);
+    expect(test.http.calls.some((call) => call.url.includes('primary_release_year=2018'))).toBe(true);
+  });
+
+  it('puts music filters into the MusicBrainz query', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'made in lagos', kind: 'album', genre: 'Afrobeats', country: 'NG', yearFrom: 2020, yearTo: 2029 })
+      .expect(200);
+    const query = new URL(test.http.calls.at(-1)?.url ?? 'http://x').searchParams.get('query');
+
+    expect(query).toContain('AND date:[2020 TO 2029] AND tag:"afrobeats" AND country:NG');
+    expect(response.body.data[0]).toEqual(expect.objectContaining({ title: 'Made in Lagos', country: 'NG' }));
+  });
+
+  it('keeps filtered and unfiltered searches apart in the cache', async () => {
+    await request(app.getHttpServer()).get('/api/v1/catalog/search').query({ q: 'mission', kind: 'movie' }).expect(200);
+
+    const filtered = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'mission', kind: 'movie', country: 'KR' })
+      .expect(200);
+
+    expect(filtered.body.data).toEqual([]);
   });
 
   it('returns what it has when TMDB is down', async () => {
