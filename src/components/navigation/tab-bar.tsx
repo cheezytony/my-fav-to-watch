@@ -51,7 +51,9 @@ export const TabBar = (): ReactElement => {
 
   return (
     <View pointerEvents="box-none" style={[styles.dock, { paddingBottom: Math.max(insets.bottom, SPACING.md) }]}>
-      <GlassSurface strong style={styles.bar}>
+      <View style={styles.bar}>
+        {/* The glass clips what it holds, so it sits behind the row and the raised scan button can stick out. */}
+        <GlassSurface strong style={styles.glass} />
         {trigger(first)}
         {trigger(second)}
         <PressableScale pressScale={MOTION.press.scale.icon} accessibilityRole="button" accessibilityLabel="Join with a code or QR" onPress={() => router.push('/sheets/join')} style={styles.joinHit}>
@@ -61,7 +63,7 @@ export const TabBar = (): ReactElement => {
         </PressableScale>
         {trigger(third)}
         {trigger(fourth)}
-      </GlassSurface>
+      </View>
     </View>
   );
 };
@@ -74,9 +76,9 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 520,
     height: SIZES.tabBarHeight,
-    borderRadius: SIZES.radius.pill,
     paddingHorizontal: SPACING.sm,
   },
+  glass: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: SIZES.radius.pill },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   iconWrap: { width: 44, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   iconWrapActive: { backgroundColor: COLORS.action.negative },
