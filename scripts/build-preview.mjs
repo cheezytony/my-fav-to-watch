@@ -36,7 +36,7 @@ const HEAD_SCRIPT = `<script>
 </script>`;
 
 const SEARCH_META =
-  '<meta name="claude:search" content="A preview of Bloomlist, a mobile app for keeping a library of the films, shows, albums and tracks you have watched or listened to. You go through a colourful onboarding, log titles, build shared playlists and groups, and join friends with invite codes. Flat floral gradients, mesh backgrounds and glassy bottom sheets. Runs on demo data." />';
+  '<meta name="claude:search" content="A preview of My Fav to Watch, a mobile app for keeping a library of the films, shows, albums and tracks you have watched or listened to. You go through a colourful onboarding, log titles, build shared playlists and groups, and join friends with invite codes. Flat floral gradients, mesh backgrounds and glassy bottom sheets. Runs on demo data." />';
 
 const relativize = (text) =>
   text
@@ -48,7 +48,7 @@ const relativize = (text) =>
 
 const html = relativize(readFileSync(join(out, 'index.html'), 'utf8'))
   .replace('<head>', `<head>\n    ${HEAD_SCRIPT}`)
-  .replace('<title>Bloomlist</title>', `<title>Bloomlist preview</title>\n    ${SEARCH_META}`)
+  .replace('<title>My Fav to Watch</title>', `<title>My Fav to Watch preview</title>\n    ${SEARCH_META}`)
   .replace(/<script src="([^"]+)" defer><\/script>/, '<script src="$1" defer></script>');
 
 writeFileSync(join(out, 'index.html'), html);

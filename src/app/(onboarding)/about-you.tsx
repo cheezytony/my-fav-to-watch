@@ -38,7 +38,7 @@ const ProfileStep = (): ReactElement => {
         <FormField
           name="handle"
           label="Handle"
-          hint="Your public link will be bloomlist.app/u/your-handle"
+          hint="Your public link will be myfavtowatch.app/u/your-handle"
           input={<TextInputField prefix="@" placeholder="ada.watches" autoCapitalize="none" autoCorrect={false} autoComplete="username" />}
         />
         <FormField

@@ -58,10 +58,10 @@ const InviteSheet = (): ReactElement => {
 
       return {
         title: `Invite to “${playlist.data.data.title}”`,
-        subtitle: 'Friends scan this or type the code in Bloomlist to join and add titles.',
+        subtitle: 'Friends scan this or type the code in My Fav to Watch to join and add titles.',
         qrValue: joinLink(code),
         code,
-        shareText: `Join my playlist “${playlist.data.data.title}” on Bloomlist with the code ${code}`,
+        shareText: `Join my playlist “${playlist.data.data.title}” on My Fav to Watch with the code ${code}`,
       };
     }
 
@@ -73,7 +73,7 @@ const InviteSheet = (): ReactElement => {
         subtitle: 'Friends scan this or type the code to join the group and its playlists.',
         qrValue: joinLink(code),
         code,
-        shareText: `Join my group “${group.data.data.name}” on Bloomlist with the code ${code}`,
+        shareText: `Join my group “${group.data.data.name}” on My Fav to Watch with the code ${code}`,
       };
     }
 
@@ -82,7 +82,7 @@ const InviteSheet = (): ReactElement => {
       subtitle: user.isProfilePublic ? 'Anyone who scans this sees your public library.' : 'Your profile is private, so people who scan this only see your name.',
       qrValue: profileLink(user.handle),
       code: null,
-      shareText: `See what I’ve been watching and listening to on Bloomlist: @${user.handle}`,
+      shareText: `See what I’ve been watching and listening to on My Fav to Watch: @${user.handle}`,
     };
   })();
 

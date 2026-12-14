@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "Bloomlist",
-    "slug": "bloomlist",
-    "scheme": "bloomlist",
+    "name": "My Fav to Watch",
+    "slug": "my-fav-to-watch",
+    "scheme": "my-fav-to-watch",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.bloomlist",
+      "bundleIdentifier": "app.myfavtowatch",
       "infoPlist": {
-        "NSCameraUsageDescription": "Bloomlist uses the camera to scan invite QR codes."
+        "NSCameraUsageDescription": "My Fav to Watch uses the camera to scan invite QR codes."
       }
     },
     "android": {
-      "package": "app.bloomlist",
+      "package": "app.myfavtowatch",
       "adaptiveIcon": {
         "backgroundColor": "#FFE3C7",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -46,7 +46,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Bloomlist uses the camera to scan invite QR codes.",
+          "cameraPermission": "My Fav to Watch uses the camera to scan invite QR codes.",
           "recordAudioAndroid": false
         }
       ]

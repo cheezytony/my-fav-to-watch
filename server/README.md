@@ -1,4 +1,4 @@
-# Bloomlist catalog API
+# My Fav to Watch catalog API
 
 A small NestJS service that searches real catalogs for the app: films and shows from TMDB, albums and tracks from MusicBrainz, with cover art from the Cover Art Archive. Results are cached in Redis.
 
@@ -15,7 +15,7 @@ You need Node 22.12 or newer and a Redis server.
    ```
 
    - `TMDB_READ_ACCESS_TOKEN`: the token from step 1. It stays in `.env`, which git ignores.
-   - `MUSICBRAINZ_USER_AGENT`: MusicBrainz asks every app to name itself and give a contact, like `Bloomlist/0.1 ( you@example.com )`. Put your own contact in place of the placeholder.
+   - `MUSICBRAINZ_USER_AGENT`: MusicBrainz asks every app to name itself and give a contact, like `MyFavToWatch/0.1 ( you@example.com )`. Put your own contact in place of the placeholder.
    - `REDIS_URL`: for example `redis://localhost:6379`.
    - `CORS_ORIGINS`: where the web app runs, comma separated. `http://localhost:8081` is Expo's web dev server.
 

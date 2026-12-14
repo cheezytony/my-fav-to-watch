@@ -36,7 +36,7 @@ const ScanSheet = (): ReactElement => {
       return;
     }
 
-    setProblem('That QR code isn’t a Bloomlist invite. Try another one.');
+    setProblem('That QR code isn’t a My Fav to Watch invite. Try another one.');
   };
 
   const typeInstead = <Button label="Type a code instead" tone="negative" onPress={() => router.replace('/sheets/join')} />;
@@ -55,10 +55,10 @@ const ScanSheet = (): ReactElement => {
     return (
       <SheetContainer
         illustration={<InviteIllustration size={150} />}
-        title="Let Bloomlist use the camera"
+        title="Let My Fav to Watch use the camera"
         subtitle={
           blocked
-            ? 'Camera access is turned off for Bloomlist. You can turn it on in your settings, or type the code instead.'
+            ? 'Camera access is turned off for My Fav to Watch. You can turn it on in your settings, or type the code instead.'
             : 'We only use it to read invite QR codes. Nothing is recorded.'
         }
       >

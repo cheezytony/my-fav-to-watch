@@ -87,7 +87,7 @@ export const toApiError = (error: unknown): ApiError => {
     }
 
     if (!error.response) {
-      return { code: 'NETWORK', message: 'We could not reach Bloomlist. Check your connection and try again.' };
+      return { code: 'NETWORK', message: 'We could not reach My Fav to Watch. Check your connection and try again.' };
     }
   }
 

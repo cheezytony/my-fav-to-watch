@@ -14,13 +14,13 @@ import { COLORS } from '@/theme';
 import { FONT_ASSETS } from '@/theme/font-assets';
 
 const loadWebFonts = (): void => {
-  if (Platform.OS !== 'web' || typeof document === 'undefined' || document.getElementById('bloomlist-fonts')) {
+  if (Platform.OS !== 'web' || typeof document === 'undefined' || document.getElementById('my-fav-to-watch-fonts')) {
     return;
   }
 
   const link = document.createElement('link');
 
-  link.id = 'bloomlist-fonts';
+  link.id = 'my-fav-to-watch-fonts';
   link.rel = 'stylesheet';
   link.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap';
   document.head.appendChild(link);

@@ -15,7 +15,7 @@ describe('parseScan', () => {
   });
 
   it('works with https links that end in the same paths', () => {
-    expect(parseScan('https://bloomlist.app/join/AFRO-CRCL')).toEqual({ type: 'code', code: 'AFRO-CRCL' });
+    expect(parseScan('https://myfavtowatch.app/join/AFRO-CRCL')).toEqual({ type: 'code', code: 'AFRO-CRCL' });
   });
 
   it('rejects anything else', () => {

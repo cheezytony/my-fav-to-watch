@@ -145,7 +145,7 @@ define('POST', '/auth/register', async (request, db) => {
   db.notifications.push({
     id: makeId('ntf'),
     userId: user.id,
-    title: 'Welcome to Bloomlist',
+    title: 'Welcome to My Fav to Watch',
     body: 'Try the code FRDY-MVIE to join Maya’s Friday movie night.',
     createdAt: new Date().toISOString(),
     read: false,

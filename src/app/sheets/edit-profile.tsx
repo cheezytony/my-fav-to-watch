@@ -36,7 +36,7 @@ const EditProfileSheet = (): ReactElement => {
         }
       }}
     >
-      <SheetContainer title="Edit profile" subtitle={`bloomlist.app/u/${user.handle}`}>
+      <SheetContainer title="Edit profile" subtitle={`myfavtowatch.app/u/${user.handle}`}>
         <FormField name="name" label="Name" input={<TextInputField autoCapitalize="words" autoComplete="name" />} />
         <FormField name="bio" label="Bio" hint="A line about your taste." input={<TextInputField multiline maxLength={160} placeholder="Horror in October, Afrobeats all year." />} />
         <FormField

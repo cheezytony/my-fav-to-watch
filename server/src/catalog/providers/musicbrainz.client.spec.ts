@@ -8,7 +8,7 @@ const config = {
   get: (key: string): string =>
     ({
       MUSICBRAINZ_BASE_URL: 'https://mb.test/ws/2',
-      MUSICBRAINZ_USER_AGENT: 'BloomlistTest/0.0 ( test )',
+      MUSICBRAINZ_USER_AGENT: 'MyFavToWatchTest/0.0 ( test )',
       COVER_ART_BASE_URL: 'https://caa.test',
     })[key] ?? '',
 } as unknown as AppConfigService;
@@ -34,7 +34,7 @@ describe('MusicBrainzClient', () => {
     expect(calls).toHaveLength(3);
     expect(calls[1].at - calls[0].at).toBeGreaterThanOrEqual(GAP_MS - 5);
     expect(calls[2].at - calls[1].at).toBeGreaterThanOrEqual(GAP_MS - 5);
-    expect(calls[0].request.headers).toEqual({ 'User-Agent': 'BloomlistTest/0.0 ( test )' });
+    expect(calls[0].request.headers).toEqual({ 'User-Agent': 'MyFavToWatchTest/0.0 ( test )' });
 
     const url = new URL(calls[0].request.url);
 

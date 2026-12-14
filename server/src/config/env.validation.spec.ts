@@ -2,7 +2,7 @@ import { validateEnv } from './env.validation.js';
 
 const VALID = {
   TMDB_READ_ACCESS_TOKEN: 'x'.repeat(40),
-  MUSICBRAINZ_USER_AGENT: 'Bloomlist/0.1 ( you@example.com )',
+  MUSICBRAINZ_USER_AGENT: 'MyFavToWatch/0.1 ( you@example.com )',
   REDIS_URL: 'redis://localhost:6379',
 };
 

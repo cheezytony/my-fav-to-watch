@@ -22,7 +22,7 @@ type AuthContextValue = {
   signOut: (options?: { resetDemoData?: boolean }) => Promise<void>;
 };
 
-const SESSION_KEY = 'bloomlist:session';
+const SESSION_KEY = 'my-fav-to-watch:session';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 

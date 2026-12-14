@@ -1,4 +1,4 @@
-# Bloomlist
+# My Fav to Watch
 
 A library of the films, shows, albums and tracks you've watched and listened to, with a public profile, shared playlists and groups, and invite codes or QR codes to join friends.
 

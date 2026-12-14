@@ -13,7 +13,7 @@ const Gate = (): ReactElement => {
     return (
       <View style={[CONTAINERS.screen, { justifyContent: 'center' }]}>
         <MeshBackground mesh="sunrise" base="marigold" />
-        <LoadingState label="Opening Bloomlist" />
+        <LoadingState label="Opening My Fav to Watch" />
       </View>
     );
   }

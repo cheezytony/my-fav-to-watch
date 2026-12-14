@@ -3,10 +3,10 @@ export type ScanResult = { type: 'code'; code: string } | { type: 'profile'; han
 const CODE = /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/;
 
 /** What goes inside a QR code for a playlist or group invite. */
-export const joinLink = (code: string): string => `bloomlist://join/${code}`;
+export const joinLink = (code: string): string => `my-fav-to-watch://join/${code}`;
 
 /** What goes inside a profile QR code. */
-export const profileLink = (handle: string): string => `bloomlist://u/${handle}`;
+export const profileLink = (handle: string): string => `my-fav-to-watch://u/${handle}`;
 
 const formatCode = (raw: string): string => {
   const clean = raw.replace(/-/g, '').toUpperCase();

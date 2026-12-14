@@ -61,7 +61,7 @@ export type DbState = {
   refreshTokens: Record<string, string>;
 };
 
-const STORAGE_KEY = 'bloomlist:mock-db';
+const STORAGE_KEY = 'my-fav-to-watch:mock-db';
 const DB_VERSION = 2;
 
 const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
