@@ -12,7 +12,7 @@ const TASTE_GENRES = Array.from(new Set(genresFor('all')));
 type TasteValues = { favoriteGenres: string[] };
 
 const TASTE_SCHEMA = Yup.object({
-  favoriteGenres: Yup.array(Yup.string().required()).min(1, 'Pick at least one so we can suggest a few titles.').max(6, 'Pick up to 6.'),
+  favoriteGenres: Yup.array(Yup.string().required()).min(1, 'Pick at least one so we can suggest a few titles.'),
 });
 
 const TasteStep = (): ReactElement => {
@@ -33,7 +33,7 @@ const TasteStep = (): ReactElement => {
         mesh="marigold"
         base="marigold"
         title="What do you love?"
-        body="Pick up to six. They show on your profile and help us suggest titles."
+        body="Pick as many as you like. They show on your profile and help us suggest titles."
         footer={
           <>
             <SubmitButton label="Continue" />
@@ -44,7 +44,7 @@ const TasteStep = (): ReactElement => {
         <FormField
           name="favoriteGenres"
           label="Genres"
-          input={<ChipSelectInput multiple max={6} options={TASTE_GENRES.map((genre) => ({ value: genre, label: genre }))} />}
+          input={<ChipSelectInput multiple options={TASTE_GENRES.map((genre) => ({ value: genre, label: genre }))} />}
         />
       </StepShell>
     </Form>
