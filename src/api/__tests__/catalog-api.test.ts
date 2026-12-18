@@ -45,6 +45,12 @@ describe('toCatalogItem', () => {
     expect(toCatalogItem({ id: `mba_${RG}`, kind: 'album', title: 'Made in Lagos', creator: 'Wizkid', year: 2020, imageUrl })?.imageUrl).toBe(imageUrl);
   });
 
+  it('accepts iTunes albums and their artwork', () => {
+    const imageUrl = 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/9c/49/25/9c4925d5/859775209480_cover.jpg/600x600bb.jpg';
+
+    expect(toCatalogItem({ id: 'ita_1694222197', kind: 'album', title: 'Made in Lagos', creator: 'Wizkid', year: 2020, imageUrl })?.imageUrl).toBe(imageUrl);
+  });
+
   it('drops images from any other host', () => {
     expect(toCatalogItem({ ...FALLOUT, imageUrl: 'https://tracker.example/pixel.gif' })).not.toHaveProperty('imageUrl');
     expect(toCatalogItem({ ...FALLOUT, imageUrl: 'http://image.tmdb.org/t/p/w342/a.jpg' })).not.toHaveProperty('imageUrl');

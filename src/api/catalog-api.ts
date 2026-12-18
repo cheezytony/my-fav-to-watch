@@ -12,10 +12,11 @@ export const CATALOG_API = {
 } as const;
 
 const KINDS: readonly MediaKind[] = ['movie', 'show', 'album', 'track'];
-/** Ids from the service: tmm_ / tmt_ for TMDB films and shows, mba_ / mbt_ for MusicBrainz albums and tracks. */
-const ID_PATTERN = /^(tmm|tmt|mba|mbt)_[A-Za-z0-9-]{1,36}$/;
-/** Only images from the two art hosts the service uses; anything else falls back to the generated cover. */
-const IMAGE_PATTERN = /^https:\/\/(image\.tmdb\.org\/t\/p\/w\d+\/[\w.-]+|coverartarchive\.org\/release-group\/[0-9a-f-]{36}\/front-\d+)$/;
+/** Ids from the service: tmm_ / tmt_ for TMDB, mba_ / mbt_ for MusicBrainz, ita_ / itt_ for iTunes albums and tracks. */
+const ID_PATTERN = /^(tmm|tmt|mba|mbt|ita|itt)_[A-Za-z0-9-]{1,36}$/;
+/** Only images from the art hosts the service uses; anything else falls back to the generated cover. */
+const IMAGE_PATTERN =
+  /^https:\/\/(image\.tmdb\.org\/t\/p\/w\d+\/[\w.-]+|coverartarchive\.org\/release-group\/[0-9a-f-]{36}\/front-\d+|is\d-ssl\.mzstatic\.com\/image\/thumb\/[\w./-]+\/\d+x\d+bb\.(jpg|png))$/;
 
 export type CatalogKindQuery = MediaKind | 'all';
 
