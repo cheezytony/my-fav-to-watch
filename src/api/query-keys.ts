@@ -6,6 +6,8 @@ type KindFilter = MediaKind | 'all';
 /** Every query key in the app lives here, so invalidation always targets the same shapes. */
 export const QUERY_KEYS = {
   me: ['me'] as const,
+  suggestions: (genres: string[]) => ['catalog', 'suggestions', [...genres].sort()] as const,
+  handleAvailable: (handle: string) => ['handle-available', handle] as const,
   catalog: (params: { q: string; kind: KindFilter; filters: CatalogFilters }) => ['catalog', params] as const,
   library: {
     all: ['library'] as const,
