@@ -29,5 +29,5 @@ export const CACHE_KEYS = {
   tmdbGenres: (media: 'movie' | 'tv'): string => `tmdb:genres:${media}`,
   tmdbWatchProviders: (media: 'movie' | 'tv', id: number): string => `tmdb:${media}:${id}:providers`,
   serviceMatch: (service: string, kind: string, query: string): string => `${service}:match:${kind}:${digest(query)}`,
-  mediaLinks: (id: string, region: string): string => `links:${id}:${region}`,
+  mediaLinks: (id: string, region: string): string => `links:v2:${id}:${region}`,
 } as const;
