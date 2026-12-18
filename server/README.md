@@ -1,10 +1,10 @@
-# My Fav to Watch catalog API
+# My Fav to Watch API
 
-A small NestJS service that searches real catalogs for the app: films and shows from TMDB, albums and tracks from MusicBrainz, with cover art from the Cover Art Archive, and from Apple's iTunes Search API when MusicBrainz is down. Results are cached in Redis.
+A NestJS service for the app. It keeps accounts, libraries, playlists, groups and invite codes in Postgres, and searches real catalogs: films and shows from TMDB, albums and tracks from MusicBrainz, with cover art from the Cover Art Archive, and from Apple's iTunes Search API when MusicBrainz is down. Results are cached in Redis.
 
 ## Set it up
 
-You need Node 22.12 or newer and a Redis server.
+You need Node 22.12 or newer. Postgres 14 or newer is needed for accounts; Redis is optional.
 
 1. Get a TMDB API Read Access Token: sign in at themoviedb.org, open Settings, then API, and copy the "API Read Access Token" (the long one, not the short API key).
 2. Copy the settings and fill them in:
@@ -18,12 +18,16 @@ You need Node 22.12 or newer and a Redis server.
    - `MUSICBRAINZ_USER_AGENT`: MusicBrainz asks every app to name itself and give a contact, like `MyFavToWatch/0.1 ( you@example.com )`. Put your own contact in place of the placeholder.
    - `REDIS_URL`: for example `redis://localhost:6379`, or a hosted `rediss://` URL such as Upstash. Optional: without it each instance caches in memory.
    - `CORS_ORIGINS`: where the web app runs, comma separated. `http://localhost:8081` is Expo's web dev server.
+   - `DATABASE_URL`: a Postgres connection string. Without it only catalog search runs.
+   - `JWT_ACCESS_SECRET`: 32 or more random characters (`openssl rand -base64 48`). Required with `DATABASE_URL`.
 
 3. Run it:
 
    ```bash
    npm install
-   npm run start:dev     # builds, then serves on PORT (3001 by default)
+   npm run migration:run         # creates the tables
+   npm run seed -- --demo        # optional: made-up people, playlists and a group
+   npm run start:dev             # builds, then serves on PORT (3001 by default)
    ```
 
 The server checks every setting when it starts and stops with a clear message if one is missing or wrong.
@@ -32,11 +36,36 @@ The server checks every setting when it starts and stops with a clear message if
 
 Make a Vercel project from this repo with **Root Directory** `server`. `server/vercel.json` sets the rest: it runs `npm run build`, serves the app through the function in `api/index.js` (which boots Nest once per instance from `dist/serverless.js`) and sends every path to it, so the routes stay under `/api/v1`.
 
-Set `TMDB_READ_ACCESS_TOKEN`, `MUSICBRAINZ_USER_AGENT` and `CORS_ORIGINS` (the frontend's URL) in the project's environment variables. Add `REDIS_URL` for a shared cache.
+Set `TMDB_READ_ACCESS_TOKEN`, `MUSICBRAINZ_USER_AGENT` and `CORS_ORIGINS` (the frontend's URL) in the project's environment variables. Add `REDIS_URL` for a shared cache, and `DATABASE_URL` and `JWT_ACCESS_SECRET` for accounts.
+
+Production builds run pending migrations after compiling (`npm run migration:deploy`). It does nothing on preview builds or without `DATABASE_URL`, so previews never change the production schema. To run them by hand: `DATABASE_URL=... npm run migration:run`.
 
 ## Endpoints
 
-All answers use the `{ data, meta, error }` envelope.
+All answers use the `{ data, meta, error }` envelope. Lists take `page` and `pageSize` and return `meta: { page, pageSize, total, totalPages }`.
+
+### Accounts
+
+Everyone gets an account at the end of onboarding. Without email and password it lives only on that device (`hasAccount: false`); adding them makes a full account that can sign in anywhere.
+
+- `POST /api/v1/auth/register` `{ name, handle, favoriteGenres?, starterItemIds?, email?, password? }` → `{ token, refreshToken, user }`. 409 `HANDLE_TAKEN` or `EMAIL_TAKEN`.
+- `POST /api/v1/auth/login` `{ email, password }` → the same. 401 `INVALID_CREDENTIALS`; after 8 failed tries for one email in 15 minutes, 429 `TOO_MANY_ATTEMPTS`.
+- `POST /api/v1/auth/refresh` `{ refreshToken }` → `{ token, refreshToken }`. Refresh tokens are single use: each call returns a new one. Using an old one again ends every session of that user (401 `SESSION_ENDED`).
+- `POST /api/v1/auth/logout` `{ refreshToken }`.
+- `POST /api/v1/me/account` `{ email, password }`: turns a device-only account into a full one.
+- `GET /api/v1/me`, `PATCH /api/v1/me` `{ name?, bio?, favoriteGenres?, isProfilePublic? }`.
+
+Send `Authorization: Bearer <token>`. Access tokens last 15 minutes by default; refresh tokens 60 days. Passwords are hashed with scrypt; refresh tokens are stored only as SHA-256 hashes.
+
+### Libraries, playlists, groups, invites, people
+
+- `GET|POST /library`, `GET|PATCH|DELETE /library/:id`. Add with `{ itemId, status?, rating?, note?, isPublic? }`. `itemId` must be a title that catalog search has returned (search results are saved as they are shown), otherwise 404 `UNKNOWN_TITLE`.
+- `GET|POST /playlists`, `GET|PATCH|DELETE /playlists/:id`, `POST /playlists/:id/items` `{ itemIds }`, `DELETE /playlists/:id/items/:itemId`, `POST /playlists/:id/invite` (new code). Deleting as a member leaves; as the owner deletes. Public playlists can be read without signing in.
+- `GET|POST /groups`, `GET|DELETE /groups/:id`.
+- `POST /invites/resolve` and `/invites/accept` `{ code }`: a code like `FRDY-MVIE` (any case, dash optional) opens a playlist or a group. 404 `INVALID_CODE`.
+- `GET /users/:handle` (a profile), `GET /people`, `GET /notifications`, `POST /notifications/read`.
+
+### Catalog
 
 - `GET /api/v1/catalog/search?q=fallout&kind=all&limit=12`
   - `q`: 2 to 100 characters.
@@ -48,7 +77,7 @@ All answers use the `{ data, meta, error }` envelope.
   - `meta.filters` echoes the filters that were applied.
   - `meta.sources` says whether TMDB, MusicBrainz and, when it stood in, iTunes answered (`ok` or `unavailable`). When MusicBrainz fails, albums and tracks come from iTunes instead, except for a `country` search, since iTunes doesn't know where music comes from. When one source is down you still get the other's results. When every source is down the answer is 502 `UPSTREAM_UNAVAILABLE`.
   - `meta.attribution` is the credit line to show with the results.
-- `GET /api/v1/health`: `{ status: 'ok', cache: 'up' | 'down', cacheStore: 'redis' | 'memory' }`. `cacheStore` is `memory` when no `REDIS_URL` is set.
+- `GET /api/v1/health`: `{ status: 'ok', cache: 'up' | 'down', cacheStore: 'redis' | 'memory', database: 'up' | 'down' | 'off' }`. `cacheStore` is `memory` when no `REDIS_URL` is set; `database` is `off` without `DATABASE_URL`.
 
 Ids fit the app's 40-character limit: `tmm_` and `tmt_` with a TMDB id for films and shows, `mba_` with a release group id for albums, `mbt_` with a recording id for tracks.
 
@@ -56,8 +85,9 @@ Ids fit the app's 40-character limit: `tmm_` and `tmt_` with a TMDB id for films
 
 - **Caching:** searches are kept for 6 hours (10 minutes when nothing was found) and TMDB title details for 7 days, under keys like `search:tmdb:movie:<hash>` and `tmdb:movie:<id>:details`. If Redis is down, searches still work, just without the cache, and the server logs it once.
 - **MusicBrainz limits:** MusicBrainz allows one request a second. The service keeps to that, and when more than a few calls are waiting it reports MusicBrainz as busy for that search instead of making people wait. When MusicBrainz answers 502, 503 or 504 it tries once more a second later; if that fails too, searches skip MusicBrainz for a minute and use iTunes.
-- **Logging:** JSON lines with a request id. A safe `x-request-id` header is reused and echoed back; otherwise one is made. The TMDB token and auth headers are redacted.
-- **Errors:** validation problems are 400 `VALIDATION_FAILED` with the messages in `details`. Unknown errors are 500 `INTERNAL_ERROR`, logged with their stack and not shown to callers.
+- **Logging:** JSON lines with a request id. A safe `x-request-id` header is reused and echoed back; otherwise one is made. The TMDB token, auth headers, tokens and passwords are redacted.
+- **Data:** every table has `created_at` and `updated_at`; people, entries, playlists, groups and notes are soft deleted (`deleted_at`). Schema changes are TypeORM migrations in `src/database/migrations`; `synchronize` is never on.
+- **Errors:** validation problems are 400 `VALIDATION_FAILED` with `details` as `{ field: message }`. Unknown errors are 500 `INTERNAL_ERROR`, logged with their stack and not shown to callers.
 
 ## Credit the sources
 
@@ -73,6 +103,11 @@ npm run lint        # ESLint
 npm run format      # Prettier
 npm test            # unit and API tests (Jest + Supertest); no network, Redis or token needed
 npm run test:cov
+npm run migration:run       # apply pending migrations (reads .env)
+npm run migration:revert    # undo the last one
+npm run migration:generate -- src/database/migrations/AddSomething   # after changing an entity; then list it in migrations/index.ts
+npm run seed -- --essential # reference data for every environment (none yet)
+npm run seed -- --demo      # made-up data for local work; replaces the last demo seed; refused in production
 ```
 
-The tests fake TMDB and MusicBrainz and use an in-memory cache, so they run anywhere.
+The tests fake TMDB and MusicBrainz and use an in-memory cache, so they run anywhere. The account tests need a throwaway Postgres database, which they wipe: `TEST_DATABASE_URL=postgres://localhost/mfw_test npm test`. Without it they are skipped.
