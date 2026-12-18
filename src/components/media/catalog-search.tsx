@@ -24,9 +24,8 @@ type CatalogSearchProps = {
   attribution?: string;
 };
 
-const SOURCE_LABEL: Partial<Record<CatalogSource, string>> = {
-  api: 'Results from TMDB and MusicBrainz',
-  live: 'Results from the live catalog',
+const SOURCE_LABEL: Record<CatalogSource, string> = {
+  api: 'Results from TMDB, MusicBrainz and iTunes',
 };
 
 const KINDS: KindFilter[] = ['all', 'movie', 'show', 'album', 'track'];

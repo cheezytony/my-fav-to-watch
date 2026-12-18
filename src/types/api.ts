@@ -3,13 +3,13 @@ export type PaginationMeta = {
   pageSize: number;
   total: number;
   totalPages: number;
-  /** Where a catalog search came from: the catalog API, the live catalog database, or the catalog built into the app. */
+  /** Set on catalog searches, which come from the API. */
   source?: CatalogSource;
   /** Credit line the catalog API asks apps to show next to its results. */
   attribution?: string;
 };
 
-export type CatalogSource = 'api' | 'live' | 'local';
+export type CatalogSource = 'api';
 
 export type ApiError = {
   code: string;

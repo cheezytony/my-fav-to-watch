@@ -1,5 +1,5 @@
-import axios, { type AxiosInstance } from 'axios';
-import { resetCatalogApiForTests, searchCatalogApi, toCatalogItem } from '@/api/catalog-api';
+import { searchCatalogApi, toCatalogItem } from '@/api/catalog-api';
+import { api } from '@/api/client';
 
 const RG = '5f2e7d4c-aaaa-4bbb-8ccc-ddddeeeeffff';
 
@@ -16,13 +16,7 @@ const FALLOUT = {
   source: 'tmdb',
 };
 
-const fakeClient = (get: jest.Mock): void => {
-  jest.spyOn(axios, 'create').mockReturnValue({ get } as unknown as AxiosInstance);
-};
-
 afterEach(() => {
-  delete process.env.EXPO_PUBLIC_CATALOG_API_URL;
-  resetCatalogApiForTests();
   jest.restoreAllMocks();
 });
 
@@ -68,61 +62,44 @@ describe('toCatalogItem', () => {
 });
 
 describe('searchCatalogApi', () => {
-  it('does nothing when no service is set up', async () => {
-    const get = jest.fn();
+  it('sends nothing for an empty or one-letter query', async () => {
+    const get = jest.spyOn(api, 'get');
 
-    fakeClient(get);
-
-    expect(await searchCatalogApi('fallout', 'all')).toBeNull();
+    expect(await searchCatalogApi('', 'all')).toEqual({ items: [] });
+    expect(await searchCatalogApi(' f ', 'all')).toEqual({ items: [] });
     expect(get).not.toHaveBeenCalled();
   });
 
-  it('skips one-letter queries', async () => {
-    process.env.EXPO_PUBLIC_CATALOG_API_URL = 'http://localhost:3001/api/v1';
-    const get = jest.fn();
-
-    fakeClient(get);
-
-    expect(await searchCatalogApi(' f ', 'all')).toBeNull();
-    expect(get).not.toHaveBeenCalled();
-  });
-
-  it('asks the service and keeps only valid results', async () => {
-    process.env.EXPO_PUBLIC_CATALOG_API_URL = 'http://localhost:3001/api/v1';
-    const get = jest.fn().mockResolvedValue({
-      data: { data: [FALLOUT, { id: 'bad' }], meta: { attribution: 'Film and show data from TMDB.' }, error: null },
+  it('asks the API, keeps only valid results and lists each title once', async () => {
+    const get = jest.spyOn(api, 'get').mockResolvedValue({
+      data: { data: [FALLOUT, { id: 'bad' }, FALLOUT], meta: { attribution: 'Film and show data from TMDB.' }, error: null },
     });
-
-    fakeClient(get);
 
     const result = await searchCatalogApi(' fallout ', 'movie');
 
-    expect(get).toHaveBeenCalledWith('/catalog/search', { params: { q: 'fallout', kind: 'movie', limit: 20 } });
-    expect(result?.items.map((item) => item.id)).toEqual(['tmm_353081']);
-    expect(result?.attribution).toBe('Film and show data from TMDB.');
+    expect(get).toHaveBeenCalledWith('/catalog/search', expect.objectContaining({ params: { q: 'fallout', kind: 'movie', limit: 20 } }));
+    expect(result.items.map((item) => item.id)).toEqual(['tmm_353081']);
+    expect(result.attribution).toBe('Film and show data from TMDB.');
   });
 
-  it('returns null when the service fails, so search falls back', async () => {
-    process.env.EXPO_PUBLIC_CATALOG_API_URL = 'http://localhost:3001/api/v1';
-    fakeClient(jest.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+  it('lets a failed request reach the caller', async () => {
+    jest.spyOn(api, 'get').mockRejectedValue(new Error('ECONNREFUSED'));
 
-    expect(await searchCatalogApi('fallout', 'all')).toBeNull();
+    await expect(searchCatalogApi('fallout', 'all')).rejects.toThrow('ECONNREFUSED');
   });
 
-  it('passes filters to the service and keeps a valid country', async () => {
-    process.env.EXPO_PUBLIC_CATALOG_API_URL = 'http://localhost:3001/api/v1';
-    const get = jest.fn().mockResolvedValue({
+  it('passes filters to the API and keeps a valid country', async () => {
+    const get = jest.spyOn(api, 'get').mockResolvedValue({
       data: { data: [{ ...FALLOUT, country: 'US' }], meta: null, error: null },
     });
 
-    fakeClient(get);
-
     const result = await searchCatalogApi('fallout', 'movie', { yearFrom: 2010, yearTo: 2019, genre: 'Action', country: 'US' });
 
-    expect(get).toHaveBeenCalledWith('/catalog/search', {
-      params: { q: 'fallout', kind: 'movie', limit: 20, yearFrom: '2010', yearTo: '2019', genre: 'Action', country: 'US' },
-    });
-    expect(result?.items[0]?.country).toBe('US');
+    expect(get).toHaveBeenCalledWith(
+      '/catalog/search',
+      expect.objectContaining({ params: { q: 'fallout', kind: 'movie', limit: 20, yearFrom: '2010', yearTo: '2019', genre: 'Action', country: 'US' } }),
+    );
+    expect(result.items[0]?.country).toBe('US');
     expect(toCatalogItem({ ...FALLOUT, country: 'usa' })?.country).toBeUndefined();
   });
 });

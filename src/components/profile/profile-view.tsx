@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { rememberItems } from '@/api/item-memory';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { Avatar } from '@/components/media/avatar';
 import { KindStats } from '@/components/media/kind-stats';
@@ -91,7 +92,10 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
                   accessibilityRole="button"
                   accessibilityLabel={`${entry.item.title}, ${entry.rating} stars`}
                   style={{ width: posterWidth }}
-                  onPress={() => router.push({ pathname: '/sheets/add-entry', params: { itemId: entry.item.id } })}
+                  onPress={() => {
+                    rememberItems([entry.item]);
+                    router.push({ pathname: '/sheets/add-entry', params: { itemId: entry.item.id } });
+                  }}
                 >
                   <Poster item={entry.item} width={posterWidth} />
                   <AppText variant="caption" numberOfLines={1} style={styles.caption}>

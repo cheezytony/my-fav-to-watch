@@ -1,25 +1,17 @@
-import { useFormikContext } from 'formik';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScanLine } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { applyApiError, Form, FormField, FormStatus, SubmitButton, TextInputField } from '@/components/form';
 import { InviteIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
-import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { Chip } from '@/components/ui/chip';
-import { GlassSurface } from '@/components/ui/glass-surface';
 import { useSheets } from '@/context/sheet-context';
-import { USES_MOCK_API } from '@/api/client';
 import { useAcceptInvite, useResolveInvite } from '@/hooks/api/use-invites';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { COLORS } from '@/theme';
 import type { ApiError, JoinTarget } from '@/types';
 import { JOIN_SCHEMA } from '@/features/invites/schemas';
 
 type JoinValues = { code: string };
-
-const DEMO_CODES = ['FRDY-MVIE', 'AFRO-CRCL'];
 
 const JoinSheet = (): ReactElement => {
   const params = useLocalSearchParams<{ code?: string }>();
@@ -88,33 +80,9 @@ const JoinSheet = (): ReactElement => {
           icon={<ScanLine size={18} color={COLORS.text.primary} />}
           onPress={() => router.replace('/sheets/scan')}
         />
-        {USES_MOCK_API ? <DemoCodes /> : null}
       </SheetContainer>
     </Form>
   );
 };
-
-/** In the preview there are no real friends yet, so offer the seeded codes. */
-const DemoCodes = (): ReactElement => {
-  const { setFieldValue } = useFormikContext<JoinValues>();
-
-  return (
-    <GlassSurface style={styles.demo}>
-      <AppText variant="caption" color={COLORS.text.secondary}>
-        Preview codes from your demo friends
-      </AppText>
-      <View style={styles.chips}>
-        {DEMO_CODES.map((code) => (
-          <Chip key={code} label={code} onPress={() => void setFieldValue('code', code)} />
-        ))}
-      </View>
-    </GlassSurface>
-  );
-};
-
-const styles = StyleSheet.create({
-  demo: { borderRadius: SIZES.radius.md, padding: SPACING.md, gap: SPACING.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-});
 
 export default JoinSheet;

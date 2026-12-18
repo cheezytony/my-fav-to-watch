@@ -1,13 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactElement, useMemo } from 'react';
+import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 import Transition from 'react-native-screen-transitions';
-import { applyApiError, Form, FormField, FormStatus, PosterPickerInput, RatingInput, SegmentedInput, SubmitButton, SwitchInput, TextInputField } from '@/components/form';
+import { applyApiError, Form, FormField, FormStatus, RatingInput, SegmentedInput, SubmitButton, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
+import { CatalogPickerField } from '@/components/media/catalog-picker-field';
 import { CatalogSearch } from '@/components/media/catalog-search';
-import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useSheets } from '@/context/sheet-context';
 import { useAddEntry } from '@/hooks/api/use-library';
 import { useCatalogSearch } from '@/hooks/use-catalog-search';
@@ -22,9 +21,8 @@ const AddEntrySheet = (): ReactElement => {
   const { itemId } = useLocalSearchParams<{ itemId?: string }>();
   const { notify } = useSheets();
   const width = useSheetWidth();
-  const { catalog, ...search } = useCatalogSearch();
+  const { catalog, isIdle, ...search } = useCatalogSearch();
   const add = useAddEntry();
-  const items = useMemo(() => catalog.data?.data ?? [], [catalog.data]);
 
   return (
     <Form<EntryValues>
@@ -54,12 +52,7 @@ const AddEntrySheet = (): ReactElement => {
             source={catalog.data?.meta?.source}
             attribution={catalog.data?.meta?.attribution}
           />
-          {catalog.isLoading ? <LoadingState label="Searching" /> : null}
-          {catalog.isError ? <ErrorState message={catalog.error.message} onRetry={() => void catalog.refetch()} /> : null}
-          {catalog.isSuccess && items.length === 0 ? (
-            <EmptyState illustration={<EmptyShelfIllustration size={140} />} title="Nothing matches" body="Try other words, or loosen a filter." />
-          ) : null}
-          {catalog.isSuccess ? <FormField name="itemIds" label="Title" input={<PosterPickerInput single items={items} width={width} columns={width > 480 ? 5 : 4} />} /> : null}
+          <CatalogPickerField name="itemIds" label="Title" single search={{ catalog, isIdle }} width={width} columns={width > 480 ? 5 : 4} />
           <FormField name="status" label="Status" input={<SegmentedInput options={STATUS_OPTIONS} />} />
           <FormField name="rating" label="Your rating" input={<RatingInput />} />
           <FormField name="note" label="Note" hint="Optional. Shows on your profile if the title is public." input={<TextInputField multiline maxLength={280} placeholder="Cried at the ending." />} />

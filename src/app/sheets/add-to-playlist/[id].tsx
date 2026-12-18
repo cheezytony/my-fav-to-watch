@@ -3,12 +3,11 @@ import { type ReactElement, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import Transition from 'react-native-screen-transitions';
 import * as Yup from 'yup';
-import { applyApiError, Form, FormField, FormStatus, PosterPickerInput, SubmitButton } from '@/components/form';
+import { applyApiError, Form, FormStatus, SubmitButton } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
+import { CatalogPickerField } from '@/components/media/catalog-picker-field';
 import { CatalogSearch } from '@/components/media/catalog-search';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
-import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { useSheets } from '@/context/sheet-context';
 import { useAddToPlaylist, usePlaylist } from '@/hooks/api/use-playlists';
 import { useCatalogSearch } from '@/hooks/use-catalog-search';
@@ -26,15 +25,11 @@ const AddToPlaylistSheet = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { notify } = useSheets();
   const width = useSheetWidth();
-  const { catalog, ...search } = useCatalogSearch();
+  const { catalog, isIdle, ...search } = useCatalogSearch();
   const playlist = usePlaylist(id);
   const add = useAddToPlaylist();
 
-  const items = useMemo(() => {
-    const existing = new Set(playlist.data?.data.items.map((item) => item.id) ?? []);
-
-    return (catalog.data?.data ?? []).filter((item) => !existing.has(item.id));
-  }, [catalog.data, playlist.data]);
+  const existing = useMemo(() => new Set(playlist.data?.data.items.map((item) => item.id) ?? []), [playlist.data]);
 
   return (
     <Form<PickValues>
@@ -57,14 +52,16 @@ const AddToPlaylistSheet = (): ReactElement => {
             source={catalog.data?.meta?.source}
             attribution={catalog.data?.meta?.attribution}
           />
-          {catalog.isLoading ? <LoadingState label="Searching" /> : null}
-          {catalog.isError ? <ErrorState message={catalog.error.message} onRetry={() => void catalog.refetch()} /> : null}
-          {catalog.isSuccess && items.length === 0 ? (
-            <EmptyState illustration={<EmptyShelfIllustration size={140} />} title="Nothing new to add" body="Everything that matches is already in this playlist." />
-          ) : null}
-          {catalog.isSuccess && items.length > 0 ? (
-            <FormField name="itemIds" label="Titles" input={<PosterPickerInput items={items} width={width} columns={width > 480 ? 5 : 4} />} />
-          ) : null}
+          <CatalogPickerField
+            name="itemIds"
+            label="Titles"
+            search={{ catalog, isIdle }}
+            exclude={existing}
+            width={width}
+            columns={width > 480 ? 5 : 4}
+            emptyTitle="Nothing new to add"
+            emptyBody="Everything that matches is already in this playlist, or try other words."
+          />
           <FormStatus />
           <SubmitButton label="Add to playlist" />
         </Transition.ScrollView>

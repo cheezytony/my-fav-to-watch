@@ -1,17 +1,14 @@
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import type { ApiEnvelope, ApiError } from '@/types';
-import { mockAdapter } from './mock/adapter';
-import { getTokens, notifySessionExpired, setTokens } from './token-store';
+import { getTokens, notifySessionExpired, replaceRefreshedTokens } from './token-store';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
-
-export const USES_MOCK_API = !API_URL;
+/** The API that holds accounts, libraries and search. The catalog address is the same server. */
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL || process.env.EXPO_PUBLIC_CATALOG_API_URL || '/api/v1').replace(/\/+$/, '');
 
 export const api: AxiosInstance = axios.create({
-  baseURL: API_URL || '/api/v1',
+  baseURL: API_URL,
   timeout: 15_000,
   headers: { 'Content-Type': 'application/json' },
-  adapter: USES_MOCK_API ? mockAdapter : undefined,
 });
 
 api.interceptors.request.use((config) => {
@@ -36,16 +33,19 @@ const refreshToken = async (): Promise<string | null> => {
   }
 
   try {
-    const response = await axios.post<ApiEnvelope<{ token: string }>>(
-      `${api.defaults.baseURL}/auth/refresh`,
-      { refreshToken: current },
-      { adapter: api.defaults.adapter },
-    );
-    const token = response.data.data?.token ?? null;
+    const response = await axios.post<ApiEnvelope<{ token: string; refreshToken: string }>>(`${API_URL}/auth/refresh`, {
+      refreshToken: current,
+    });
+    const pair = response.data.data;
 
-    setTokens({ token, refreshToken: current });
+    if (!pair?.token || !pair.refreshToken) {
+      return null;
+    }
 
-    return token;
+    // The server rotates the refresh token on every use, so the old one is dead from here on.
+    replaceRefreshedTokens({ token: pair.token, refreshToken: pair.refreshToken });
+
+    return pair.token;
   } catch {
     return null;
   }

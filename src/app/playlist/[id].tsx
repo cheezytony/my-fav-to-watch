@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { X } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { rememberItems } from '@/api/item-memory';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -152,7 +153,10 @@ const PlaylistScreen = (): ReactElement => {
                     accessibilityRole="button"
                     accessibilityLabel={`${item.title}. Add to my library`}
                     style={styles.itemMain}
-                    onPress={() => router.push({ pathname: '/sheets/add-entry', params: { itemId: item.id } })}
+                    onPress={() => {
+                    rememberItems([item]);
+                    router.push({ pathname: '/sheets/add-entry', params: { itemId: item.id } });
+                  }}
                   >
                     <Poster item={item} width={44} />
                     <View style={styles.flex}>

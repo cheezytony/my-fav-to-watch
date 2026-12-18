@@ -1,7 +1,7 @@
-import axios, { type AxiosInstance } from 'axios';
 import type { ApiEnvelope, MediaItem, MediaKind } from '@/types';
 import { type CatalogFilters, COUNTRY_PATTERN, filterParams } from './catalog-filters';
-import { coverStyle, stringList } from './live-catalog';
+import { api } from './client';
+import { coverStyle, stringList } from './cover-style';
 
 export const CATALOG_API = {
   /** The service refuses shorter queries, so the app doesn't send them. */
@@ -21,26 +21,6 @@ const IMAGE_PATTERN =
 export type CatalogKindQuery = MediaKind | 'all';
 
 export type CatalogApiResult = { items: MediaItem[]; attribution?: string };
-
-/** The catalog service's address, or undefined when the app should use its own catalog. */
-export const catalogApiUrl = (): string | undefined => process.env.EXPO_PUBLIC_CATALOG_API_URL || undefined;
-
-let client: AxiosInstance | null = null;
-let clientUrl: string | undefined;
-
-const getClient = (baseURL: string): AxiosInstance => {
-  if (!client || clientUrl !== baseURL) {
-    client = axios.create({ baseURL, timeout: CATALOG_API.timeoutMs });
-    clientUrl = baseURL;
-  }
-
-  return client;
-};
-
-export const resetCatalogApiForTests = (): void => {
-  client = null;
-  clientUrl = undefined;
-};
 
 const text = (value: unknown, max: number): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
@@ -80,35 +60,47 @@ export const toCatalogItem = (raw: unknown): MediaItem | null => {
   };
 };
 
+/** Keeps the first of each id, so a title the sources both return shows once. */
+const uniqueById = (items: MediaItem[]): MediaItem[] => {
+  const seen = new Set<string>();
+
+  return items.filter((item) => {
+    if (seen.has(item.id)) {
+      return false;
+    }
+
+    seen.add(item.id);
+
+    return true;
+  });
+};
+
 /**
- * Searches the catalog service. Returns null when the service isn't set up, the query is too
- * short or the call fails, so the caller can fall back to another catalog.
+ * Searches films, shows, albums and tracks through the API. A query shorter than the service
+ * accepts gives no results without a request. Errors reach the caller, so the screen can say so.
  */
 export const searchCatalogApi = async (
   query: string,
   kind: CatalogKindQuery,
   filters: CatalogFilters = {},
-): Promise<CatalogApiResult | null> => {
-  const baseURL = catalogApiUrl();
+  signal?: AbortSignal,
+): Promise<CatalogApiResult> => {
   const q = query.trim();
 
-  if (!baseURL || q.length < CATALOG_API.minQueryLength) {
-    return null;
+  if (q.length < CATALOG_API.minQueryLength) {
+    return { items: [] };
   }
 
-  try {
-    const response = await getClient(baseURL).get<ApiEnvelope<unknown[]> & { meta: { attribution?: unknown } | null }>(
-      '/catalog/search',
-      { params: { q, kind, limit: CATALOG_API.maxLimit, ...filterParams(filters) } },
-    );
-    const rows = Array.isArray(response.data.data) ? response.data.data : [];
-    const attribution = text(response.data.meta?.attribution, 200);
+  const response = await api.get<ApiEnvelope<unknown[]> & { meta: { attribution?: unknown } | null }>('/catalog/search', {
+    params: { q, kind, limit: CATALOG_API.maxLimit, ...filterParams(filters) },
+    timeout: CATALOG_API.timeoutMs,
+    signal,
+  });
+  const rows = Array.isArray(response.data.data) ? response.data.data : [];
+  const attribution = text(response.data.meta?.attribution, 200);
 
-    return {
-      items: rows.map(toCatalogItem).filter((item): item is MediaItem => item !== null),
-      ...(attribution ? { attribution } : {}),
-    };
-  } catch {
-    return null;
-  }
+  return {
+    items: uniqueById(rows.map(toCatalogItem).filter((item): item is MediaItem => item !== null)),
+    ...(attribution ? { attribution } : {}),
+  };
 };

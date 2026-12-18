@@ -1,9 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { USES_MOCK_API } from '@/api/client';
-import { resetDb } from '@/api/mock/db';
-import { setSessionExpiredHandler, setTokens } from '@/api/token-store';
+import { api } from '@/api/client';
+import { getTokens, setSessionExpiredHandler, setTokens, setTokensRefreshedHandler } from '@/api/token-store';
 import type { User } from '@/types';
 
 export type AuthStatus = 'loading' | 'guest' | 'signed-in';
@@ -19,7 +18,7 @@ type AuthContextValue = {
   user: User | null;
   startSession: (payload: SessionPayload) => Promise<void>;
   setUser: (user: User) => void;
-  signOut: (options?: { resetDemoData?: boolean }) => Promise<void>;
+  signOut: () => Promise<void>;
 };
 
 const SESSION_KEY = 'my-fav-to-watch:session';
@@ -74,27 +73,47 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactElemen
     };
   }, []);
 
-  const signOut = useCallback(
-    async (options?: { resetDemoData?: boolean }): Promise<void> => {
-      setTokens({ token: null, refreshToken: null });
-      setSession(null);
-      setStatus('guest');
-      queryClient.clear();
+  const endSession = useCallback(async (): Promise<void> => {
+    setTokens({ token: null, refreshToken: null });
+    setSession(null);
+    setStatus('guest');
+    queryClient.clear();
 
-      await writeSession(null);
+    await writeSession(null);
+  }, [queryClient]);
 
-      if (options?.resetDemoData && USES_MOCK_API) {
-        await resetDb();
-      }
-    },
-    [queryClient],
-  );
+  const signOut = useCallback(async (): Promise<void> => {
+    const { refreshToken } = getTokens();
+
+    if (refreshToken) {
+      // Best effort: the server forgets this device's refresh token. Signing out goes ahead either way.
+      await api.post('/auth/logout', { refreshToken }).catch(() => undefined);
+    }
+
+    await endSession();
+  }, [endSession]);
 
   useEffect(() => {
-    setSessionExpiredHandler(() => void signOut());
+    setSessionExpiredHandler(() => void endSession());
+    setTokensRefreshedHandler((tokens) => {
+      setSession((current) => {
+        if (!current || !tokens.token || !tokens.refreshToken) {
+          return current;
+        }
 
-    return () => setSessionExpiredHandler(null);
-  }, [signOut]);
+        const next = { ...current, token: tokens.token, refreshToken: tokens.refreshToken };
+
+        void writeSession(next);
+
+        return next;
+      });
+    });
+
+    return () => {
+      setSessionExpiredHandler(null);
+      setTokensRefreshedHandler(null);
+    };
+  }, [endSession]);
 
   const startSession = useCallback(async (payload: SessionPayload): Promise<void> => {
     setTokens({ token: payload.token, refreshToken: payload.refreshToken });

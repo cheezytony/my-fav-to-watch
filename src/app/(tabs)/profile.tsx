@@ -21,8 +21,8 @@ const ProfileTab = (): ReactElement => {
 
   const onSignOut = async (): Promise<void> => {
     const yes = await confirm({
-      title: 'Sign out and reset the demo?',
-      message: 'This preview keeps everything on this device. Signing out clears your library and playlists so you can start the onboarding again.',
+      title: 'Sign out?',
+      message: 'You can come back any time with your account.',
       confirmLabel: 'Sign out',
       cancelLabel: 'Stay signed in',
       tone: 'danger',
@@ -39,7 +39,7 @@ const ProfileTab = (): ReactElement => {
 
     router.replace('/welcome');
 
-    await signOut({ resetDemoData: true });
+    await signOut();
   };
 
   return (

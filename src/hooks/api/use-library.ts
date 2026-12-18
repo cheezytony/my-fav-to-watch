@@ -1,5 +1,8 @@
-import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
-import { type CatalogFilters, filterParams } from '@/api/catalog-filters';
+import { type UseMutationResult, type UseQueryResult, useQuery } from '@tanstack/react-query';
+import { searchCatalogApi } from '@/api/catalog-api';
+import type { CatalogFilters } from '@/api/catalog-filters';
+import { toApiError } from '@/api/client';
+import { rememberItems } from '@/api/item-memory';
 import { QUERY_KEYS } from '@/api/query-keys';
 import type { ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
@@ -13,11 +16,25 @@ export const useLibrary = (kind: KindFilter): UseQueryResult<ApiResult<LibraryEn
 export const useLibraryEntry = (id: string): UseQueryResult<ApiResult<LibraryEntry>, ApiError> =>
   useApiRequest<LibraryEntry>({ key: QUERY_KEYS.library.entry(id), url: `/library/${id}`, enabled: id.length > 0 });
 
+/** Searches the catalog. An empty or one-letter query gives no results and sends nothing. */
 export const useCatalog = (q: string, kind: KindFilter, filters: CatalogFilters = {}): UseQueryResult<ApiResult<MediaItem[]>, ApiError> =>
-  useApiRequest<MediaItem[]>({
-    key: QUERY_KEYS.catalog({ q, kind, filters }),
-    url: '/catalog',
-    params: { q, kind, pageSize: 60, ...filterParams(filters) },
+  useQuery<ApiResult<MediaItem[]>, ApiError>({
+    queryKey: QUERY_KEYS.catalog({ q: q.trim(), kind, filters }),
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
+      try {
+        const { items, attribution } = await searchCatalogApi(q, kind, filters, signal);
+
+        rememberItems(items);
+
+        return {
+          data: items,
+          meta: { page: 1, pageSize: items.length, total: items.length, totalPages: 1, source: 'api', ...(attribution ? { attribution } : {}) },
+        };
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
   });
 
 export type NewEntryInput = {

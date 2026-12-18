@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import * as Yup from 'yup';
+import { genresFor } from '@/api/catalog-filters';
 import { ChipSelectInput, Form, FormField, SubmitButton } from '@/components/form';
 import { Button } from '@/components/ui/button';
-import { ALL_GENRES } from '@/api/mock/seed-catalog';
 import { useOnboarding } from '@/context/onboarding-context';
 import { StepShell, backOr } from '@/features/onboarding/step-shell';
+
+const TASTE_GENRES = Array.from(new Set(genresFor('all')));
 
 type TasteValues = { favoriteGenres: string[] };
 
@@ -42,7 +44,7 @@ const TasteStep = (): ReactElement => {
         <FormField
           name="favoriteGenres"
           label="Genres"
-          input={<ChipSelectInput multiple max={6} options={ALL_GENRES.map((genre) => ({ value: genre, label: genre }))} />}
+          input={<ChipSelectInput multiple max={6} options={TASTE_GENRES.map((genre) => ({ value: genre, label: genre }))} />}
         />
       </StepShell>
     </Form>
