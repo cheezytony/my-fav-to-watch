@@ -66,4 +66,13 @@ export class AddPlaylistItemsDto {
   itemIds!: string[];
 }
 
+export class ReorderPlaylistItemsDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Send the titles in their new order.' })
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  @MaxLength(48, { each: true })
+  itemIds!: string[];
+}
+
 export class PlaylistsQueryDto extends PageQueryDto {}

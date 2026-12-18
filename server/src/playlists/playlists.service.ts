@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { type DataSource, type EntityManager, In, type Repository } from 'typeorm';
-import { ForbiddenException, NotFoundException } from '../common/errors/app-exceptions.js';
+import { ConflictException, ForbiddenException, NotFoundException } from '../common/errors/app-exceptions.js';
 import { type Page, type PageMeta, pageMeta } from '../common/pagination/pagination.js';
 import { GroupMemberEntity } from '../groups/group-member.entity.js';
 import { GroupEntity } from '../groups/group.entity.js';
@@ -128,7 +128,7 @@ export class PlaylistsService {
     return { id };
   }
 
-  /** Adds known titles that aren't there yet, after the ones already in it. */
+  /** Adds known titles that aren't there yet, ranked after the ones already in it. */
   async addItems(userId: string, id: string, itemIds: string[]): Promise<PlaylistView> {
     await this.findBare(id);
     await this.requireMember(id, userId);
@@ -140,14 +140,13 @@ export class PlaylistsService {
     }
 
     await this.dataSource.transaction(async (manager) => {
-      // Lock the playlist row so two people adding at once get distinct positions.
-      await manager.getRepository(PlaylistEntity).findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+      await this.lock(manager, id);
 
       const repository = manager.getRepository(PlaylistItemEntity);
       const present = await repository.find({ select: { itemId: true, position: true }, where: { playlistId: id } });
       const have = new Set(present.map((row) => row.itemId));
       const fresh = known.filter((itemId) => !have.has(itemId));
-      const start = present.reduce((highest, row) => Math.max(highest, row.position), -1) + 1;
+      const start = present.reduce((highest, row) => Math.max(highest, row.position), 0) + 1;
 
       if (fresh.length > 0) {
         await repository.insert(
@@ -160,15 +159,55 @@ export class PlaylistsService {
     return this.get(id, userId);
   }
 
+  /** Removes a title and closes the gap, so the ranks stay #1, #2, #3. */
   async removeItem(userId: string, id: string, itemId: string): Promise<PlaylistView> {
     await this.findBare(id);
     await this.requireMember(id, userId);
 
-    const { affected } = await this.items.delete({ playlistId: id, itemId });
+    await this.dataSource.transaction(async (manager) => {
+      await this.lock(manager, id);
 
-    if (affected) {
-      await this.touch(this.dataSource.manager, id);
-    }
+      const { affected } = await manager.getRepository(PlaylistItemEntity).delete({ playlistId: id, itemId });
+
+      if (affected) {
+        await this.rank(manager, id);
+        await this.touch(manager, id);
+      }
+    });
+
+    return this.get(id, userId);
+  }
+
+  /** Ranks every title in the order given. The list has to hold each title in the playlist once. */
+  async reorderItems(userId: string, id: string, itemIds: string[]): Promise<PlaylistView> {
+    await this.findBare(id);
+    await this.requireMember(id, userId);
+
+    await this.dataSource.transaction(async (manager) => {
+      await this.lock(manager, id);
+
+      const present = await manager
+        .getRepository(PlaylistItemEntity)
+        .find({ select: { itemId: true }, where: { playlistId: id } });
+      const have = new Set(present.map((row) => row.itemId));
+      const given = new Set(itemIds);
+
+      if (given.size !== itemIds.length || given.size !== have.size || itemIds.some((itemId) => !have.has(itemId))) {
+        throw new ConflictException(
+          'PLAYLIST_CHANGED',
+          'The playlist changed while you were ordering it. Refresh and try again.',
+        );
+      }
+
+      await manager.query(
+        `UPDATE "playlist_items" AS "target"
+         SET "position" = "wanted"."rank", "updated_at" = now()
+         FROM unnest($2::varchar[]) WITH ORDINALITY AS "wanted"("item_id", "rank")
+         WHERE "target"."playlist_id" = $1 AND "target"."item_id" = "wanted"."item_id"`,
+        [id, itemIds],
+      );
+      await this.touch(manager, id);
+    });
 
     return this.get(id, userId);
   }
@@ -241,6 +280,25 @@ export class PlaylistsService {
     if (!(await manager.getRepository(GroupMemberEntity).exists({ where: { groupId, userId } }))) {
       throw new ForbiddenException('Join that group with an invite code first.');
     }
+  }
+
+  /** Locks the playlist row, so two people changing its titles at once can't give two titles one rank. */
+  private async lock(manager: EntityManager, id: string): Promise<void> {
+    await manager.getRepository(PlaylistEntity).findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+  }
+
+  /** Renumbers the titles from 1 in their current order, closing any gaps. */
+  private async rank(manager: EntityManager, id: string): Promise<void> {
+    await manager.query(
+      `UPDATE "playlist_items" AS "target"
+       SET "position" = "ranked"."rank"
+       FROM (
+         SELECT "item_id", row_number() OVER (ORDER BY "position", "item_id") AS "rank"
+         FROM "playlist_items" WHERE "playlist_id" = $1
+       ) AS "ranked"
+       WHERE "target"."playlist_id" = $1 AND "target"."item_id" = "ranked"."item_id" AND "target"."position" <> "ranked"."rank"`,
+      [id],
+    );
   }
 
   /** A change to the items counts as a change to the playlist, so it moves to the top of lists. */

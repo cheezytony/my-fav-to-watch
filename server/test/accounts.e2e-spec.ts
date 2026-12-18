@@ -204,6 +204,77 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
   });
 
   describe('playlists, groups and invite codes', () => {
+    it('ranks titles #1, #2, #3 and lets members reorder them', async () => {
+      const owner = await register('rank.owner');
+      const stranger = await register('rank.stranger');
+      const created = await api()
+        .post('/api/v1/playlists')
+        .set(auth(owner))
+        .send({ title: 'Best of all time', visibility: 'public' })
+        .expect(201);
+      const id = (created.body.data as { id: string }).id;
+      const ids = (response: { body: { data: { items: { id: string }[] } } }): string[] =>
+        response.body.data.items.map((item) => item.id);
+      const order = `/api/v1/playlists/${id}/items/order`;
+
+      const added = await api()
+        .post(`/api/v1/playlists/${id}/items`)
+        .set(auth(owner))
+        .send({ itemIds: ['tmm_954', 'tmm_56292', 'mbr_made-in-lagos'] })
+        .expect(200);
+
+      expect(ids(added)).toEqual(['tmm_954', 'tmm_56292', 'mbr_made-in-lagos']);
+
+      const reordered = await api()
+        .put(order)
+        .set(auth(owner))
+        .send({ itemIds: ['mbr_made-in-lagos', 'tmm_954', 'tmm_56292'] })
+        .expect(200);
+
+      expect(ids(reordered)).toEqual(['mbr_made-in-lagos', 'tmm_954', 'tmm_56292']);
+      expect(ids(await api().get(`/api/v1/playlists/${id}`).set(auth(owner)).expect(200))).toEqual([
+        'mbr_made-in-lagos',
+        'tmm_954',
+        'tmm_56292',
+      ]);
+
+      await api()
+        .put(order)
+        .set(auth(stranger))
+        .send({ itemIds: ['tmm_954'] })
+        .expect(403);
+      await api()
+        .put(order)
+        .set(auth(owner))
+        .send({ itemIds: ['tmm_954', 'tmm_56292'] })
+        .expect(409)
+        .expect((response) => expect(response.body.error.code).toBe('PLAYLIST_CHANGED'));
+      await api()
+        .put(order)
+        .set(auth(owner))
+        .send({ itemIds: ['tmm_954', 'tmm_954', 'tmm_56292'] })
+        .expect(409);
+      await api().put(order).set(auth(owner)).send({ itemIds: [] }).expect(400);
+
+      await api().delete(`/api/v1/playlists/${id}/items/tmm_954`).set(auth(owner)).expect(200);
+
+      const swapped = await api()
+        .put(order)
+        .set(auth(owner))
+        .send({ itemIds: ['tmm_56292', 'mbr_made-in-lagos'] })
+        .expect(200);
+
+      expect(ids(swapped)).toEqual(['tmm_56292', 'mbr_made-in-lagos']);
+
+      const readded = await api()
+        .post(`/api/v1/playlists/${id}/items`)
+        .set(auth(owner))
+        .send({ itemIds: ['tmm_954'] })
+        .expect(200);
+
+      expect(ids(readded)).toEqual(['tmm_56292', 'mbr_made-in-lagos', 'tmm_954']);
+    });
+
     it('shares a private playlist through its code', async () => {
       const owner = await register('ivy');
       const friend = await register('jay');

@@ -1,10 +1,12 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryColumn, type Relation } from 'typeorm';
+import { Check, Column, Entity, JoinColumn, ManyToOne, PrimaryColumn, type Relation, Unique } from 'typeorm';
 import { TimestampedEntity } from '../database/base.entity.js';
 import { MediaItemEntity } from '../media/media-item.entity.js';
 import { PlaylistEntity } from './playlist.entity.js';
 
-/** A title in a playlist, in the order people added them. */
+/** A title in a playlist. position is its rank, from 1, with no gaps. */
 @Entity('playlist_items')
+@Unique('playlist_items_playlist_id_position_key', ['playlistId', 'position'], { deferrable: 'INITIALLY DEFERRED' })
+@Check('playlist_items_position_check', '"position" >= 1')
 export class PlaylistItemEntity extends TimestampedEntity {
   @PrimaryColumn({ type: 'uuid' })
   playlistId!: string;
