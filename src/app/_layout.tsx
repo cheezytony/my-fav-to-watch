@@ -10,6 +10,7 @@ import { queryClient } from '@/api/query-client';
 import { AuthProvider } from '@/context/auth-context';
 import { SheetProvider } from '@/context/sheet-context';
 import { pushTransition, sheetTransition } from '@/navigation/transitions';
+import { ROOT_SETTINGS } from '@/navigation/root-settings';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { COLORS } from '@/theme';
 import { FONT_ASSETS } from '@/theme/font-assets';
@@ -26,6 +27,8 @@ const loadWebFonts = (): void => {
   link.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap';
   document.head.appendChild(link);
 };
+
+export const unstable_settings = ROOT_SETTINGS;
 
 const RootStack = (): ReactElement => (
   <BlankStack screenOptions={pushTransition()}>
