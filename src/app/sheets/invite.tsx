@@ -62,7 +62,7 @@ const InviteSheet = (): ReactElement => {
         subtitle: 'Friends scan this or type the code in My Fav to Watch to join and add titles.',
         qrValue: joinLink(code),
         code,
-        shareText: `Join my playlist “${playlist.data.data.title}” on My Fav to Watch with the code ${code}`,
+        shareText: `Join my playlist “${playlist.data.data.title}” on My Fav to Watch: ${joinLink(code)} (or type the code ${code} in the app)`,
       };
     }
 
@@ -74,7 +74,7 @@ const InviteSheet = (): ReactElement => {
         subtitle: 'Friends scan this or type the code to join the group and its playlists.',
         qrValue: joinLink(code),
         code,
-        shareText: `Join my group “${group.data.data.name}” on My Fav to Watch with the code ${code}`,
+        shareText: `Join my group “${group.data.data.name}” on My Fav to Watch: ${joinLink(code)} (or type the code ${code} in the app)`,
       };
     }
 
@@ -83,7 +83,7 @@ const InviteSheet = (): ReactElement => {
       subtitle: user.isProfilePublic ? 'Anyone who scans this sees your public library.' : 'Your profile is private, so people who scan this only see your name.',
       qrValue: profileLink(user.handle),
       code: null,
-      shareText: `See what I’ve been watching and listening to on My Fav to Watch: @${user.handle}`,
+      shareText: `See what I’ve been watching and listening to on My Fav to Watch: ${profileLink(user.handle)}`,
     };
   })();
 
@@ -98,11 +98,21 @@ const InviteSheet = (): ReactElement => {
     }
   };
 
-  const onShare = async (): Promise<void> => {
+  const onCopyMessage = async (): Promise<void> => {
     try {
-      await Share.share({ message: content.shareText });
+      await Clipboard.setStringAsync(content.shareText);
+      notify({ title: 'Copied', body: 'The invite and its link are on your clipboard. Paste them anywhere.', tone: 'success' });
     } catch {
       await onCopy();
+    }
+  };
+
+  const onShare = async (): Promise<void> => {
+    try {
+      // Browsers without a share menu throw here; the message and link are copied instead.
+      await Share.share({ message: content.shareText, url: content.qrValue });
+    } catch {
+      await onCopyMessage();
     }
   };
 

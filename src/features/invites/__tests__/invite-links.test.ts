@@ -1,5 +1,12 @@
 import { joinLink, parseScan, profileLink } from '../invite-links';
 
+describe('share links', () => {
+  it('are web addresses a phone camera can open', () => {
+    expect(joinLink('FRDY-MVIE')).toBe('https://my-fav-to-watch.vercel.app/join/FRDY-MVIE');
+    expect(profileLink('ada.watches')).toBe('https://my-fav-to-watch.vercel.app/u/ada.watches');
+  });
+});
+
 describe('parseScan', () => {
   it('reads an invite code from our join link', () => {
     expect(parseScan(joinLink('FRDY-MVIE'))).toEqual({ type: 'code', code: 'FRDY-MVIE' });
@@ -12,6 +19,10 @@ describe('parseScan', () => {
   it('accepts a bare code with or without the dash, in any case', () => {
     expect(parseScan(' frdymvie ')).toEqual({ type: 'code', code: 'FRDY-MVIE' });
     expect(parseScan('afro-crcl')).toEqual({ type: 'code', code: 'AFRO-CRCL' });
+  });
+
+  it('still reads links from the older app scheme', () => {
+    expect(parseScan('my-fav-to-watch://join/FRDY-MVIE')).toEqual({ type: 'code', code: 'FRDY-MVIE' });
   });
 
   it('works with https links that end in the same paths', () => {

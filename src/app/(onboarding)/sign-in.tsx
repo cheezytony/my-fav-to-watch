@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { applyApiError, Form, FormField, FormStatus, SubmitButton, TextInputField } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/auth-context';
+import { openLibrary } from '@/features/invites/open-library';
 import { SIGN_IN_SCHEMA } from '@/features/onboarding/schemas';
 import { StepShell, backOr } from '@/features/onboarding/step-shell';
 import { useLogin } from '@/hooks/api/use-auth';
@@ -28,7 +29,7 @@ const SignInScreen = (): ReactElement => {
             router.dismissAll();
           }
 
-          router.replace('/library');
+          await openLibrary();
         } catch (error) {
           applyApiError(helpers, error as ApiError);
         }

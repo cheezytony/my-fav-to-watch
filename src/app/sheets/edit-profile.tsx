@@ -7,6 +7,7 @@ import { useAuth, useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useUpdateMe } from '@/hooks/api/use-people';
 import type { ApiError } from '@/types';
+import { APP_HOST } from '@/config/app-url';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type ProfileValues = { name: string; bio: string; isProfilePublic: boolean };
@@ -37,7 +38,7 @@ const EditProfileSheet = (): ReactElement => {
         }
       }}
     >
-      <SheetContainer title="Edit profile" subtitle={`myfavtowatch.app/u/${user.handle}`}>
+      <SheetContainer title="Edit profile" subtitle={`${APP_HOST}/u/${user.handle}`}>
         <FormField name="name" label="Name" input={<TextInputField autoCapitalize="words" autoComplete="name" />} />
         <FormField name="bio" label="Bio" hint="A line about your taste." input={<TextInputField multiline maxLength={160} placeholder="Horror in October, Afrobeats all year." />} />
         <FormField

@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { Share2, X } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { rememberItems } from '@/api/item-memory';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
@@ -24,6 +24,7 @@ import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useUpdatePlaylist
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { Visibility } from '@/types';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
+import { playlistLink } from '@/features/invites/invite-links';
 
 const PlaylistScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -82,6 +83,16 @@ const PlaylistScreen = (): ReactElement => {
     }
   };
 
+  const onShareLink = async (): Promise<void> => {
+    try {
+      const url = playlistLink(data.id);
+
+      await Share.share({ message: `“${data.title}” on My Fav to Watch: ${url}`, url });
+    } catch {
+      notify({ title: 'Couldn’t open sharing', body: playlistLink(data.id), tone: 'info' });
+    }
+  };
+
   const onVisibility = async (visibility: Visibility): Promise<void> => {
     try {
       await update.mutateAsync({ id: data.id, visibility });
@@ -113,18 +124,26 @@ const PlaylistScreen = (): ReactElement => {
         {isMember ? (
           <View style={styles.actions}>
             <View style={styles.flex}>
-              <Button label="Invite friends" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'playlist', id: data.id } })} />
+              <Button
+                label="Share & invite"
+                icon={<Share2 size={18} color={COLORS.text.inverse} />}
+                tone="positive"
+                size="md"
+                onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'playlist', id: data.id } })} />
             </View>
             <View style={styles.flex}>
               <Button label="Add titles" tone="light" size="md" onPress={() => router.push({ pathname: '/sheets/add-to-playlist/[id]', params: { id: data.id } })} />
             </View>
           </View>
         ) : (
-          <GlassSurface style={styles.note}>
-            <AppText variant="body" color={COLORS.text.secondary}>
-              This is a public playlist. Ask a member for the invite code to join and add titles.
-            </AppText>
-          </GlassSurface>
+          <View style={styles.stack}>
+            <GlassSurface style={styles.note}>
+              <AppText variant="body" color={COLORS.text.secondary}>
+                This is a public playlist. Ask a member for the invite code to join and add titles.
+              </AppText>
+            </GlassSurface>
+            <Button label="Share link" icon={<Share2 size={18} color={COLORS.text.primary} />} tone="light" size="md" onPress={() => void onShareLink()} />
+          </View>
         )}
 
         {isOwner ? (

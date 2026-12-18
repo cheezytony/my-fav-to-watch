@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +7,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { useAuth } from '@/context/auth-context';
+import { openLibrary } from '@/features/invites/open-library';
 import { COLORS, CONTAINERS, SIZES, SPACING } from '@/theme';
 
 const DoneStep = (): ReactElement => {
@@ -29,7 +29,7 @@ const DoneStep = (): ReactElement => {
           <AppText variant="body" align="center" color={COLORS.text.secondary}>
             Your library is started. There’s an invite code waiting in your notifications if you want to join a friend’s playlist.
           </AppText>
-          <Button label="Open my library" tone="positive" onPress={() => router.replace('/library')} />
+          <Button label="Open my library" tone="positive" onPress={() => void openLibrary()} />
         </GlassSurface>
       </View>
     </View>

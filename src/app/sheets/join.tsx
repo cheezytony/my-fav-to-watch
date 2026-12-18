@@ -10,6 +10,7 @@ import { useAcceptInvite, useResolveInvite } from '@/hooks/api/use-invites';
 import { COLORS } from '@/theme';
 import type { ApiError, JoinTarget } from '@/types';
 import { JOIN_SCHEMA } from '@/features/invites/schemas';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type JoinValues = { code: string };
 
@@ -85,4 +86,4 @@ const JoinSheet = (): ReactElement => {
   );
 };
 
-export default JoinSheet;
+export default withSignedInUser(JoinSheet);
