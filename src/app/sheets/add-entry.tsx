@@ -7,6 +7,7 @@ import { SheetContainer } from '@/components/layout/sheet-container';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { CatalogPickerField } from '@/components/media/catalog-picker-field';
 import { CatalogSearch } from '@/components/media/catalog-search';
+import { PickedItemLinks } from '@/components/media/picked-item-links';
 import { useSheets } from '@/context/sheet-context';
 import { useAddEntry } from '@/hooks/api/use-library';
 import { useCatalogSearch } from '@/hooks/use-catalog-search';
@@ -54,6 +55,7 @@ const AddEntrySheet = (): ReactElement => {
             attribution={catalog.data?.meta?.attribution}
           />
           <CatalogPickerField name="itemIds" label="Title" single search={{ catalog, isIdle }} width={width} columns={width > 480 ? 5 : 4} />
+          <PickedItemLinks name="itemIds" />
           <FormField name="status" label="Status" input={<SegmentedInput options={STATUS_OPTIONS} />} />
           <FormField name="rating" label="Your rating" input={<RatingInput />} />
           <FormField name="note" label="Note" hint="Optional. Shows on your profile if the title is public." input={<TextInputField multiline maxLength={280} placeholder="Cried at the ending." />} />

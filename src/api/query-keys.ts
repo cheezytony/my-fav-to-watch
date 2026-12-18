@@ -8,6 +8,8 @@ export const QUERY_KEYS = {
   me: ['me'] as const,
   suggestions: (genres: string[]) => ['catalog', 'suggestions', [...genres].sort()] as const,
   handleAvailable: (handle: string) => ['handle-available', handle] as const,
+  mediaLinks: (id: string, region: string | undefined) => ['catalog', 'links', id, region ?? 'auto'] as const,
+  watchRegion: ['watch-region'] as const,
   catalog: (params: { q: string; kind: KindFilter; filters: CatalogFilters }) => ['catalog', params] as const,
   library: {
     all: ['library'] as const,

@@ -22,7 +22,23 @@ export const PALETTE = {
   danger: '#E5372B',
 } as const;
 
+/** Music apps' own colours, for the dot beside each link. */
+const SERVICE: Record<string, string> = {
+  spotify: '#1DB954',
+  appleMusic: '#FA243C',
+  youtubeMusic: '#FF0000',
+  youtube: '#FF0000',
+  boomplay: '#1A5EFF',
+  audiomack: '#FFA200',
+  deezer: '#A238FF',
+  tidal: '#000000',
+  amazonMusic: '#25D1DA',
+  soundcloud: '#FF5500',
+  anghami: '#6B2AD6',
+};
+
 export const COLORS = {
+  service: SERVICE,
   bg: {
     base: '#FFF7F1',
     surface: PALETTE.white,
