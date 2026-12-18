@@ -39,6 +39,10 @@ export class AuthService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  async isHandleAvailable(handle: string): Promise<boolean> {
+    return !(await this.users.exists({ where: { handle: handle.toLowerCase() } }));
+  }
+
   /** Makes the person's account at the end of onboarding, with their first picks in the library. */
   async register(input: RegisterDto): Promise<Session> {
     if (await this.users.exists({ where: { handle: input.handle } })) {

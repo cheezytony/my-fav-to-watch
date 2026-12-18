@@ -44,7 +44,8 @@ export class RegisterDto {
 
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(8)
+  // People pick as many genres as they like; the cap only stops runaway payloads.
+  @ArrayMaxSize(100)
   @IsString({ each: true })
   @MaxLength(40, { each: true })
   favoriteGenres?: string[];
@@ -70,6 +71,14 @@ export class RegisterDto {
 }
 
 export class LoginDto extends Credentials {}
+
+/** A handle someone is about to choose, checked while they type. */
+export class HandleQueryDto {
+  @Transform(trimLower)
+  @IsString()
+  @Matches(HANDLE_PATTERN, { message: 'Use 3 to 24 letters, numbers, dots or underscores.' })
+  handle!: string;
+}
 
 /** Turns an account that lives on one device into one they can sign in to anywhere. */
 export class CreateAccountDto extends Credentials {}

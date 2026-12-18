@@ -13,6 +13,7 @@ import {
 } from './catalog-item.js';
 import { type CatalogFilters, filtersKey, tidyFilters } from './catalog-filters.js';
 import { dedupeItems } from './dedupe.js';
+import { DEFAULT_MUSIC_TERMS, interleave, preferGenres, SUGGESTION_SHARES } from './suggestions.js';
 import type { SearchKind } from './dto/search-catalog.query.js';
 import { ItunesClient } from './providers/itunes.client.js';
 import { MusicBrainzClient } from './providers/musicbrainz.client.js';
@@ -90,6 +91,66 @@ export class CatalogService {
     }
 
     return { items: this.rank(lists, normalized).slice(0, limit), sources };
+  }
+
+  /**
+   * Popular titles to start a library with: this week's trending films and shows, the person's
+   * screen genres first, and albums from their music genres. Cached as a whole for a few hours.
+   */
+  async suggestions(genres: string[], music: string[], limit: number): Promise<CatalogSearchResult> {
+    const screenGenres = [...new Set(genres)].sort();
+    const musicGenres = [...new Set(music)].sort();
+
+    return this.cache.getOrSet(
+      CACHE_KEYS.suggestions(screenGenres, musicGenres, limit),
+      // A page missing a source is kept briefly, so the full page comes back once it recovers.
+      (result) =>
+        result.items.length && !Object.values(result.sources).includes('unavailable')
+          ? CACHE_TTL.suggestions
+          : CACHE_TTL.emptySearch,
+      () => this.buildSuggestions(screenGenres, musicGenres, limit),
+    );
+  }
+
+  private async buildSuggestions(genres: string[], music: string[], limit: number): Promise<CatalogSearchResult> {
+    const share = (kind: keyof typeof SUGGESTION_SHARES): number =>
+      Math.max(1, Math.round(limit * SUGGESTION_SHARES[kind]));
+    const terms = (music.length ? music : DEFAULT_MUSIC_TERMS).slice(0, 4);
+    const perTerm = Math.max(1, Math.ceil(share('album') / terms.length));
+    const [movies, shows, albums] = await Promise.allSettled([
+      this.tmdb.trendingMovies(20),
+      this.tmdb.trendingShows(20),
+      Promise.all(terms.map((term) => this.itunes.searchAlbums(term, perTerm))).then((lists) => interleave(lists)),
+    ]);
+    const sources: SourceStatuses = {};
+    const lists: CatalogItem[][] = [];
+
+    const keep = (
+      source: CatalogSource,
+      kind: CatalogKind,
+      outcome: PromiseSettledResult<CatalogItem[]>,
+      pick: (items: CatalogItem[]) => CatalogItem[],
+    ): void => {
+      if (outcome.status === 'fulfilled') {
+        sources[source] = sources[source] === 'unavailable' ? 'unavailable' : 'ok';
+        lists.push(pick(outcome.value));
+
+        return;
+      }
+
+      sources[source] = 'unavailable';
+      this.logFailure(source, kind, outcome.reason);
+    };
+
+    keep('tmdb', 'movie', movies, (items) => preferGenres(items, genres).slice(0, share('movie')));
+    keep('itunes', 'album', albums, (items) => items.slice(0, share('album')));
+    keep('tmdb', 'show', shows, (items) => preferGenres(items, genres).slice(0, share('show')));
+
+    if (!lists.length) {
+      throw new UpstreamUnavailableException(Object.keys(sources));
+    }
+
+    return { items: dedupeItems(interleave(lists)).slice(0, limit), sources };
   }
 
   private async searchKind(

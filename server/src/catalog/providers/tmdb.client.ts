@@ -50,6 +50,39 @@ export class TmdbClient {
     return this.search<TmdbShowDetails>('tv', query, limit, filters, (show) => mapTmdbShow(show, imageBase));
   }
 
+  /** This week's most watched films, with their details. */
+  trendingMovies(limit: number): Promise<CatalogItem[]> {
+    const imageBase = this.config.get('TMDB_IMAGE_BASE_URL');
+
+    return this.trending<TmdbMovieDetails>('movie', limit, (movie) => mapTmdbMovie(movie, imageBase));
+  }
+
+  /** This week's most watched shows, with their details. */
+  trendingShows(limit: number): Promise<CatalogItem[]> {
+    const imageBase = this.config.get('TMDB_IMAGE_BASE_URL');
+
+    return this.trending<TmdbShowDetails>('tv', limit, (show) => mapTmdbShow(show, imageBase));
+  }
+
+  private async trending<T extends TmdbDetails>(
+    media: TmdbMedia,
+    limit: number,
+    map: (details: T) => CatalogItem | null,
+  ): Promise<CatalogItem[]> {
+    const response = await this.get<TmdbSearchResponse>(`/trending/${media}/week?language=en-US`);
+    const ids = (response.results ?? [])
+      .map((result) => result.id)
+      .filter((id): id is number => typeof id === 'number')
+      .slice(0, limit);
+    // One title whose details fail to load is left out rather than losing the whole list.
+    const settled = await Promise.allSettled(ids.map((id) => this.details<T>(media, id)));
+
+    return settled
+      .flatMap((outcome) => (outcome.status === 'fulfilled' && outcome.value ? [outcome.value] : []))
+      .map(map)
+      .filter((item): item is CatalogItem => item !== null);
+  }
+
   /**
    * Searches, reads each hit's details and keeps those that pass the filters. With filters on,
    * the whole first page is read, so enough titles are left once the rest are dropped.

@@ -53,6 +53,28 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       expect(notes.body.data).toHaveLength(1);
     });
 
+    it('says whether a handle is free before sign-up', async () => {
+      const taken = await api().get('/api/v1/auth/handle-available').query({ handle: ' ADA ' }).expect(200);
+
+      expect(taken.body.data).toEqual({ handle: 'ada', available: false });
+
+      const free = await api().get('/api/v1/auth/handle-available').query({ handle: 'grace_h' }).expect(200);
+
+      expect(free.body.data).toEqual({ handle: 'grace_h', available: true });
+
+      const invalid = await api().get('/api/v1/auth/handle-available').query({ handle: 'no spaces!' }).expect(400);
+
+      expect(invalid.body.error.details).toEqual(expect.objectContaining({ handle: expect.any(String) }));
+    });
+
+    it('keeps every favourite genre, however many are picked', async () => {
+      const genres = Array.from({ length: 20 }, (_, index) => `Genre ${index + 1}`);
+      const many = await register('many_genres', { favoriteGenres: genres });
+      const me = await api().get('/api/v1/me').set(auth(many)).expect(200);
+
+      expect(me.body.data.favoriteGenres).toEqual(genres);
+    });
+
     it('refuses a taken handle', async () => {
       const response = await api().post('/api/v1/auth/register').send({ name: 'Other', handle: 'ADA' }).expect(409);
 

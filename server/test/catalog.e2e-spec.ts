@@ -40,6 +40,29 @@ describe('Catalog API (e2e)', () => {
     );
   });
 
+  it('suggests trending films and shows and albums from the chosen music genres', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/catalog/suggestions')
+      .query({ genres: 'Thriller,Drama', music: 'Afrobeats', limit: 10 })
+      .expect(200);
+
+    expect(response.body.meta.sources).toEqual({ tmdb: 'ok', itunes: 'ok' });
+    // Thriller puts Fallout ahead of the 1996 film, and the kinds are mixed.
+    expect(response.body.data.map((item: { id: string }) => item.id).slice(0, 3)).toEqual([
+      'tmm_353081',
+      'ita_1440833098',
+      'tmt_95396',
+    ]);
+    expect(test.http.calls.some((call) => call.url.includes('/trending/movie/week'))).toBe(true);
+    expect(test.http.calls.some((call) => call.source === 'itunes' && call.url.includes('term=Afrobeats'))).toBe(true);
+  });
+
+  it('refuses a malformed genre in suggestions', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/catalog/suggestions?genres=<script>').expect(400);
+
+    expect(response.body.error.code).toBe('VALIDATION_FAILED');
+  });
+
   it('filters by kind and limit', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/catalog/search?q=essence&kind=track&limit=1')

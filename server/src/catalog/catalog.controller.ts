@@ -5,9 +5,16 @@ import type { CatalogItem } from './catalog-item.js';
 import { type CatalogFilters, tidyFilters } from './catalog-filters.js';
 import { CatalogService, type SourceStatus } from './catalog.service.js';
 import { SearchCatalogQueryDto } from './dto/search-catalog.query.js';
+import { SuggestionsQueryDto } from './dto/suggestions.query.js';
 
 export const ATTRIBUTION =
   'Film and show data from TMDB. Music data from MusicBrainz and the Cover Art Archive, or Apple iTunes when MusicBrainz is down.';
+
+type SuggestionsMeta = {
+  count: number;
+  sources: Record<string, SourceStatus>;
+  attribution: string;
+};
 
 type SearchMeta = {
   query: string;
@@ -36,5 +43,17 @@ export class CatalogController {
     await this.sink?.remember(items);
 
     return ok(items, { query: q, kind, count: items.length, sources, filters, attribution: ATTRIBUTION });
+  }
+
+  /** Popular titles to start a library with, weighted to the genres the person picked. */
+  @Get('suggestions')
+  async suggestions(
+    @Query() { genres, music, limit }: SuggestionsQueryDto,
+  ): Promise<Envelope<CatalogItem[], SuggestionsMeta>> {
+    const { items, sources } = await this.catalog.suggestions(genres, music, limit);
+
+    await this.sink?.remember(items);
+
+    return ok(items, { count: items.length, sources, attribution: ATTRIBUTION });
   }
 }

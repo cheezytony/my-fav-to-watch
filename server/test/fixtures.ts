@@ -227,6 +227,7 @@ export class FakeHttpClient {
       return (details[1] === 'movie' ? TMDB_MOVIE_DETAILS : TMDB_TV_DETAILS)[Number(details[2])];
     }
 
-    return path.endsWith('/search/movie') ? TMDB_MOVIE_SEARCH : TMDB_TV_SEARCH;
+    // Search and trending answer the same lists: /search/movie, /trending/movie/week.
+    return /\/movie(\/|$)/.test(path) ? TMDB_MOVIE_SEARCH : TMDB_TV_SEARCH;
   }
 }

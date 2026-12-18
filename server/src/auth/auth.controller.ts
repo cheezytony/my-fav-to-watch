@@ -1,14 +1,22 @@
-import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, UseGuards } from '@nestjs/common';
 import { type Envelope, ok } from '../common/envelope.js';
 import type { UserView } from '../users/user.view.js';
 import { AuthGuard, UserId } from './auth.guard.js';
 import { type Session, AuthService } from './auth.service.js';
-import { CreateAccountDto, LoginDto, RefreshDto, RegisterDto } from './dto/auth.dto.js';
+import { CreateAccountDto, HandleQueryDto, LoginDto, RefreshDto, RegisterDto } from './dto/auth.dto.js';
 import type { TokenPair } from './tokens.service.js';
 
 @Controller()
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
+
+  /** Lets onboarding say a handle is taken before the person reaches the last step. */
+  @Get('auth/handle-available')
+  async handleAvailable(
+    @Query() { handle }: HandleQueryDto,
+  ): Promise<Envelope<{ handle: string; available: boolean }, null>> {
+    return ok({ handle, available: await this.auth.isHandleAvailable(handle) }, null);
+  }
 
   @Post('auth/register')
   async register(@Body() body: RegisterDto): Promise<Envelope<Session, null>> {
