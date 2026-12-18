@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Share2, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Share2, X } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { rememberItems } from '@/api/item-memory';
@@ -20,7 +20,8 @@ import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
-import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
+import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useReorderPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
+import { moveItem, rankLabel } from '@/features/playlists/move-item';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { Visibility } from '@/types';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
@@ -34,6 +35,7 @@ const PlaylistScreen = (): ReactElement => {
   const update = useUpdatePlaylist();
   const removeItem = useRemoveFromPlaylist();
   const leave = useLeavePlaylist();
+  const reorder = useReorderPlaylist();
 
   if (playlist.isLoading) {
     return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading playlist" />}</Screen>;
@@ -91,6 +93,19 @@ const PlaylistScreen = (): ReactElement => {
     } catch {
       notify({ title: 'Couldn’t open sharing', body: playlistLink(data.id), tone: 'info' });
     }
+  };
+
+  const onMove = (from: number, to: number): void => {
+    const itemIds = moveItem(
+      data.items.map((item) => item.id),
+      from,
+      to,
+    );
+
+    reorder.mutate(
+      { id: data.id, itemIds },
+      { onError: (error) => notify({ title: 'Couldn’t save the new order', body: error.message, tone: 'error' }) },
+    );
   };
 
   const onVisibility = async (visibility: Visibility): Promise<void> => {
@@ -168,6 +183,9 @@ const PlaylistScreen = (): ReactElement => {
 
               return (
                 <View key={item.id} style={[styles.itemRow, index > 0 && styles.divider]}>
+                  <AppText variant="bodyStrong" color={index < 3 ? COLORS.text.primary : COLORS.text.muted} style={styles.rank} accessibilityLabel={`Number ${index + 1}`}>
+                    {rankLabel(index)}
+                  </AppText>
                   <PressableScale
                     pressScale={MOTION.press.scale.card}
                     accessibilityRole="button"
@@ -191,6 +209,34 @@ const PlaylistScreen = (): ReactElement => {
                       </AppText>
                     </View>
                   </PressableScale>
+                  {isMember && data.items.length > 1 ? (
+                    <View style={styles.moves}>
+                      <PressableScale
+                        pressScale={MOTION.press.scale.card}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Move ${item.title} up to number ${index}`}
+                        accessibilityState={{ disabled: index === 0 }}
+                        disabled={index === 0}
+                        hitSlop={6}
+                        onPress={() => onMove(index, index - 1)}
+                        style={[styles.move, index === 0 && styles.moveOff]}
+                      >
+                        <ChevronUp size={16} color={COLORS.text.secondary} />
+                      </PressableScale>
+                      <PressableScale
+                        pressScale={MOTION.press.scale.card}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Move ${item.title} down to number ${index + 2}`}
+                        accessibilityState={{ disabled: index === data.items.length - 1 }}
+                        disabled={index === data.items.length - 1}
+                        hitSlop={6}
+                        onPress={() => onMove(index, index + 1)}
+                        style={[styles.move, index === data.items.length - 1 && styles.moveOff]}
+                      >
+                        <ChevronDown size={16} color={COLORS.text.secondary} />
+                      </PressableScale>
+                    </View>
+                  ) : null}
                   {isMember ? (
                     <PressableScale
                       pressScale={MOTION.press.scale.card}
@@ -228,6 +274,10 @@ const styles = StyleSheet.create({
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm },
   itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border.subtle },
+  rank: { minWidth: 30, textAlign: 'center' },
+  moves: { gap: 4 },
+  move: { width: 28, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
+  moveOff: { opacity: 0.35 },
   remove: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
 });
 

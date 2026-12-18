@@ -1,6 +1,7 @@
-import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
+import { type UseMutationResult, type UseQueryResult, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api, toApiError } from '@/api/client';
 import { QUERY_KEYS } from '@/api/query-keys';
-import type { ApiError, Playlist, Visibility } from '@/types';
+import type { ApiEnvelope, ApiError, Playlist, Visibility } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
 
@@ -63,3 +64,60 @@ export const useResetPlaylistCode = (): UseMutationResult<Playlist, ApiError, st
     body: () => ({}),
     invalidates: [QUERY_KEYS.playlists.all],
   });
+
+type ReorderInput = { id: string; itemIds: string[] };
+type ReorderContext = { previous: ApiResult<Playlist> | undefined };
+
+/**
+ * Saves a new order for a playlist's titles: the first id becomes #1. The list moves at once on screen
+ * and goes back if the server refuses, for example when someone else changed the playlist meanwhile.
+ */
+export const useReorderPlaylist = (): UseMutationResult<Playlist, ApiError, ReorderInput, ReorderContext> => {
+  const queryClient = useQueryClient();
+
+  return useMutation<Playlist, ApiError, ReorderInput, ReorderContext>({
+    mutationFn: async ({ id, itemIds }) => {
+      try {
+        const response = await api.put<ApiEnvelope<Playlist>>(`/playlists/${id}/items/order`, { itemIds });
+
+        return response.data.data as Playlist;
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
+    onMutate: async ({ id, itemIds }) => {
+      const key = QUERY_KEYS.playlists.detail(id);
+
+      await queryClient.cancelQueries({ queryKey: key });
+
+      const previous = queryClient.getQueryData<ApiResult<Playlist>>(key);
+
+      if (previous) {
+        const byId = new Map(previous.data.items.map((item) => [item.id, item]));
+        const items = itemIds.flatMap((itemId) => {
+          const item = byId.get(itemId);
+
+          return item ? [item] : [];
+        });
+
+        queryClient.setQueryData<ApiResult<Playlist>>(key, { ...previous, data: { ...previous.data, items } });
+      }
+
+      return { previous };
+    },
+    onError: (_error, { id }, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(QUERY_KEYS.playlists.detail(id), context.previous);
+      }
+    },
+    onSuccess: (playlist, { id }) => {
+      const key = QUERY_KEYS.playlists.detail(id);
+      const current = queryClient.getQueryData<ApiResult<Playlist>>(key);
+
+      queryClient.setQueryData<ApiResult<Playlist>>(key, { data: playlist, meta: current?.meta ?? null });
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.playlists.list });
+    },
+  });
+};
