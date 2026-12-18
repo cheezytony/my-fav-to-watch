@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { X } from 'lucide-react-native';
 import type { ReactElement, ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { sheetHeightLimit } from '@/navigation/sheet-snaps';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 
 type SheetContainerProps = {
@@ -16,19 +17,26 @@ type SheetContainerProps = {
   dismissible?: boolean;
   onClose?: () => void;
   illustration?: ReactNode;
+  /** The snap points the sheet opens at (from SHEET_SNAPS). Leave out for a sheet that sizes itself to its content. */
+  snapPoints?: readonly number[];
 };
 
 /**
  * The surface every bottom sheet sits on: liquid glass where available, a grab handle, and a title row.
  * The sheet route itself (snap points, gestures, backdrop) is set up in the root stack.
+ * A fixed sheet fills its tallest snap point and a content-sized one stops short of the top of the screen;
+ * either way a scrolling child gets the room that is left, so long content scrolls instead of running off screen.
  */
-export const SheetContainer = ({ title, subtitle, children, dismissible = true, onClose, illustration }: SheetContainerProps): ReactElement => {
+export const SheetContainer = ({ title, subtitle, children, dismissible = true, onClose, illustration, snapPoints }: SheetContainerProps): ReactElement => {
   const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
+  const limit = sheetHeightLimit(screenHeight, insets.top, snapPoints);
+  const isFixed = snapPoints !== undefined && snapPoints.length > 0;
   const close = onClose ?? ((): void => router.back());
 
   return (
-    <View style={styles.outer}>
-      <GlassSurface strong intensity={60} style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.xl }]}>
+    <View style={[styles.outer, isFixed ? { height: limit } : { maxHeight: limit }]}>
+      <GlassSurface strong intensity={60} style={[styles.sheet, isFixed && styles.sheetFixed, { paddingBottom: insets.bottom + SPACING.xl }]}>
         <View style={styles.handle} accessibilityElementsHidden importantForAccessibility="no" />
         {illustration ? <View style={styles.illustration}>{illustration}</View> : null}
         {title ? (
@@ -69,8 +77,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xl,
     paddingTop: SPACING.sm,
     gap: SPACING.lg,
+    flexShrink: 1,
+    minHeight: 0,
     ...Platform.select({ web: { boxShadow: '0 -12px 40px rgba(29,20,36,0.18)' }, default: {} }),
   },
+  sheetFixed: { flexGrow: 1 },
   handle: {
     alignSelf: 'center',
     width: 44,

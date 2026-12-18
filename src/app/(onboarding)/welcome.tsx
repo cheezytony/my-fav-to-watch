@@ -8,6 +8,7 @@ import { MeshBackground } from '@/components/layout/mesh-background';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
+import { pageForOffset } from '@/features/onboarding/carousel';
 import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
 
 type Slide = {
@@ -71,12 +72,13 @@ const WelcomeScreen = (): ReactElement => {
   const artSize = Math.min(width - SPACING.huge, height * 0.42, 360);
   const isLast = index === SLIDES.length - 1;
 
+  // The card follows the page as soon as the swipe passes halfway: the web never sends onMomentumScrollEnd.
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
-    position.value = event.nativeEvent.contentOffset.x;
-  };
+    const offsetX = event.nativeEvent.contentOffset.x;
+    const page = pageForOffset(offsetX, width, SLIDES.length);
 
-  const onSettle = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
-    setIndex(Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1)));
+    position.value = offsetX;
+    setIndex((current) => (current === page ? current : page));
   };
 
   const goTo = (next: number): void => {
@@ -96,7 +98,6 @@ const WelcomeScreen = (): ReactElement => {
         showsHorizontalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        onMomentumScrollEnd={onSettle}
         style={styles.fill}
       >
         {SLIDES.map((slide) => (

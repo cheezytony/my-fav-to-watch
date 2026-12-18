@@ -10,6 +10,7 @@ import { queryClient } from '@/api/query-client';
 import { AuthProvider } from '@/context/auth-context';
 import { SheetProvider } from '@/context/sheet-context';
 import { pushTransition, sheetTransition } from '@/navigation/transitions';
+import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { COLORS } from '@/theme';
 import { FONT_ASSETS } from '@/theme/font-assets';
 
@@ -35,15 +36,15 @@ const RootStack = (): ReactElement => (
     <BlankStack.Screen name="group/[id]" />
     <BlankStack.Screen name="u/[handle]" />
     <BlankStack.Screen name="join/[code]" />
-    <BlankStack.Screen name="sheets/add-entry" options={sheetTransition({ snapPoints: [0.88] })} />
+    <BlankStack.Screen name="sheets/add-entry" options={sheetTransition({ snapPoints: SHEET_SNAPS.addEntry })} />
     <BlankStack.Screen name="sheets/entry/[id]" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/create-playlist" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/create-group" options={sheetTransition()} />
-    <BlankStack.Screen name="sheets/add-to-playlist/[id]" options={sheetTransition({ snapPoints: [0.8] })} />
+    <BlankStack.Screen name="sheets/add-to-playlist/[id]" options={sheetTransition({ snapPoints: SHEET_SNAPS.addToPlaylist })} />
     <BlankStack.Screen name="sheets/join" options={sheetTransition()} />
-    <BlankStack.Screen name="sheets/scan" options={sheetTransition({ snapPoints: [0.9] })} />
+    <BlankStack.Screen name="sheets/scan" options={sheetTransition({ snapPoints: SHEET_SNAPS.scan })} />
     <BlankStack.Screen name="sheets/invite" options={sheetTransition()} />
-    <BlankStack.Screen name="sheets/notifications" options={sheetTransition({ snapPoints: [0.6, 0.92] })} />
+    <BlankStack.Screen name="sheets/notifications" options={sheetTransition({ snapPoints: SHEET_SNAPS.notifications })} />
     <BlankStack.Screen name="sheets/edit-profile" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/confirm" options={sheetTransition({ blocking: true })} />
     <BlankStack.Screen name="sheets/notice" options={sheetTransition({ passthrough: true })} />

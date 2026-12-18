@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactElement, useMemo } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+import Transition from 'react-native-screen-transitions';
 import * as Yup from 'yup';
 import { applyApiError, Form, FormField, FormStatus, PosterPickerInput, SubmitButton } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
+import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { CatalogSearch } from '@/components/media/catalog-search';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
@@ -48,8 +50,8 @@ const AddToPlaylistSheet = (): ReactElement => {
         }
       }}
     >
-      <SheetContainer title={playlist.data ? `Add to “${playlist.data.data.title}”` : 'Add titles'} subtitle="Pick as many as you like.">
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <SheetContainer snapPoints={SHEET_SNAPS.addToPlaylist} title={playlist.data ? `Add to “${playlist.data.data.title}”` : 'Add titles'} subtitle="Pick as many as you like.">
+        <Transition.ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <CatalogSearch
             {...search}
             source={catalog.data?.meta?.source}
@@ -65,14 +67,14 @@ const AddToPlaylistSheet = (): ReactElement => {
           ) : null}
           <FormStatus />
           <SubmitButton label="Add to playlist" />
-        </ScrollView>
+        </Transition.ScrollView>
       </SheetContainer>
     </Form>
   );
 };
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 0 },
+  scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   content: { gap: SPACING.lg, paddingBottom: SPACING.md },
 });
 

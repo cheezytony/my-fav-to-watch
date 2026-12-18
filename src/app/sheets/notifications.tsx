@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { type ReactElement, useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Transition from 'react-native-screen-transitions';
 import { BouquetIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
+import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { AppText } from '@/components/ui/app-text';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
@@ -47,13 +49,13 @@ const NotificationsSheet = (): ReactElement => {
   };
 
   return (
-    <SheetContainer title="Notifications">
+    <SheetContainer snapPoints={SHEET_SNAPS.notifications} title="Notifications">
       {notifications.isLoading ? <LoadingState /> : null}
       {notifications.isError ? <ErrorState message={notifications.error.message} onRetry={() => void notifications.refetch()} /> : null}
       {notifications.isSuccess && rows.length === 0 ? (
         <EmptyState illustration={<BouquetIllustration size={150} />} title="All quiet" body="When friends join your playlists you’ll hear about it here." />
       ) : null}
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+      <Transition.ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {rows.map((row) => (
           <PressableScale
             pressScale={MOTION.press.scale.card}
@@ -75,13 +77,13 @@ const NotificationsSheet = (): ReactElement => {
             </View>
           </PressableScale>
         ))}
-      </ScrollView>
+      </Transition.ScrollView>
     </SheetContainer>
   );
 };
 
 const styles = StyleSheet.create({
-  list: { flexGrow: 0 },
+  list: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   listContent: { gap: SPACING.sm },
   row: { flexDirection: 'row', gap: SPACING.md, padding: SPACING.md, borderRadius: SIZES.radius.md, backgroundColor: COLORS.bg.surfaceSoft },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 6, backgroundColor: 'transparent' },
