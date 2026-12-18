@@ -14,6 +14,7 @@ import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { SPACING } from '@/theme';
 import type { ApiError, EntryStatus } from '@/types';
 import { ENTRY_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type EntryValues = { itemIds: string[]; status: EntryStatus; rating: number; note: string; isPublic: boolean };
 
@@ -70,4 +71,4 @@ const styles = StyleSheet.create({
   content: { gap: SPACING.lg, paddingBottom: SPACING.md },
 });
 
-export default AddEntrySheet;
+export default withSignedInUser(AddEntrySheet);

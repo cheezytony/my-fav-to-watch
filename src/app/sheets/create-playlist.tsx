@@ -7,6 +7,7 @@ import { useSheets } from '@/context/sheet-context';
 import { useCreatePlaylist } from '@/hooks/api/use-playlists';
 import type { ApiError, Visibility } from '@/types';
 import { PLAYLIST_SCHEMA } from '@/features/playlists/schemas';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type PlaylistValues = { title: string; description: string; visibility: Visibility };
 
@@ -55,4 +56,4 @@ const CreatePlaylistSheet = (): ReactElement => {
   );
 };
 
-export default CreatePlaylistSheet;
+export default withSignedInUser(CreatePlaylistSheet);

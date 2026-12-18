@@ -23,6 +23,7 @@ import { useSheets } from '@/context/sheet-context';
 import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { Visibility } from '@/types';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 const PlaylistScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -211,4 +212,4 @@ const styles = StyleSheet.create({
   remove: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
 });
 
-export default PlaylistScreen;
+export default withSignedInUser(PlaylistScreen);

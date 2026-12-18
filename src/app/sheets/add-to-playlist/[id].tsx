@@ -14,6 +14,7 @@ import { useCatalogSearch } from '@/hooks/use-catalog-search';
 import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { SPACING } from '@/theme';
 import type { ApiError } from '@/types';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type PickValues = { itemIds: string[] };
 
@@ -75,4 +76,4 @@ const styles = StyleSheet.create({
   content: { gap: SPACING.lg, paddingBottom: SPACING.md },
 });
 
-export default AddToPlaylistSheet;
+export default withSignedInUser(AddToPlaylistSheet);

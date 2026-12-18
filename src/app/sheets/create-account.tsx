@@ -7,6 +7,7 @@ import { useSheets } from '@/context/sheet-context';
 import { ACCOUNT_SCHEMA, PASSWORD_MIN } from '@/features/onboarding/schemas';
 import { useCreateAccount } from '@/hooks/api/use-auth';
 import type { ApiError } from '@/types';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type AccountValues = { email: string; password: string; confirmPassword: string };
 
@@ -56,4 +57,4 @@ const CreateAccountSheet = (): ReactElement => {
   );
 };
 
-export default CreateAccountSheet;
+export default withSignedInUser(CreateAccountSheet);

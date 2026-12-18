@@ -14,6 +14,7 @@ import { joinLink, profileLink } from '@/features/invites/invite-links';
 import { useGroup } from '@/hooks/api/use-groups';
 import { usePlaylist, useResetPlaylistCode } from '@/hooks/api/use-playlists';
 import { COLORS, PALETTE, SIZES, SPACING } from '@/theme';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type InviteType = 'playlist' | 'group' | 'profile';
 
@@ -150,4 +151,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
 });
 
-export default InviteSheet;
+export default withSignedInUser(InviteSheet);

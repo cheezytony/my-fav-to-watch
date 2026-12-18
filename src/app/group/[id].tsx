@@ -19,6 +19,7 @@ import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useGroup, useLeaveGroup } from '@/hooks/api/use-groups';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 const GroupScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -153,4 +154,4 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
 });
 
-export default GroupScreen;
+export default withSignedInUser(GroupScreen);

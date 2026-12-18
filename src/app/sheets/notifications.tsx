@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-view
 import { useMarkNotificationsRead, useNotifications } from '@/hooks/api/use-people';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { AppNotification } from '@/types';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 const timeAgo = (iso: string): string => {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -92,4 +93,4 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
 });
 
-export default NotificationsSheet;
+export default withSignedInUser(NotificationsSheet);

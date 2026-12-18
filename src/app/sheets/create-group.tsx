@@ -7,6 +7,7 @@ import { SheetContainer } from '@/components/layout/sheet-container';
 import { useSheets } from '@/context/sheet-context';
 import { useCreateGroup } from '@/hooks/api/use-groups';
 import type { ApiError, Visibility } from '@/types';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type GroupValues = { name: string; description: string; visibility: Visibility };
 
@@ -57,4 +58,4 @@ const CreateGroupSheet = (): ReactElement => {
   );
 };
 
-export default CreateGroupSheet;
+export default withSignedInUser(CreateGroupSheet);

@@ -7,6 +7,7 @@ import { useAuth, useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useUpdateMe } from '@/hooks/api/use-people';
 import type { ApiError } from '@/types';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type ProfileValues = { name: string; bio: string; isProfilePublic: boolean };
 
@@ -51,4 +52,4 @@ const EditProfileSheet = (): ReactElement => {
   );
 };
 
-export default EditProfileSheet;
+export default withSignedInUser(EditProfileSheet);

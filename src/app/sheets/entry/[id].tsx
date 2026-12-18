@@ -13,6 +13,7 @@ import { useLibraryEntry, useRemoveEntry, useUpdateEntry } from '@/hooks/api/use
 import { COLORS, SPACING } from '@/theme';
 import type { ApiError, EntryStatus } from '@/types';
 import { ENTRY_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
+import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type EditValues = { itemIds: string[]; status: EntryStatus; rating: number; note: string; isPublic: boolean };
 
@@ -106,4 +107,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
 });
 
-export default EntrySheet;
+export default withSignedInUser(EntrySheet);
