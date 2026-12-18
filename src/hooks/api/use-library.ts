@@ -1,5 +1,5 @@
 import { type UseMutationResult, type UseQueryResult, useQuery } from '@tanstack/react-query';
-import { searchCatalogApi } from '@/api/catalog-api';
+import { fetchSuggestions, searchCatalogApi } from '@/api/catalog-api';
 import type { CatalogFilters } from '@/api/catalog-filters';
 import { toApiError } from '@/api/client';
 import { rememberItems } from '@/api/item-memory';
@@ -24,6 +24,27 @@ export const useCatalog = (q: string, kind: KindFilter, filters: CatalogFilters 
     queryFn: async ({ signal }) => {
       try {
         const { items, attribution } = await searchCatalogApi(q, kind, filters, signal);
+
+        rememberItems(items);
+
+        return {
+          data: items,
+          meta: { page: 1, pageSize: items.length, total: items.length, totalPages: 1, source: 'api', ...(attribution ? { attribution } : {}) },
+        };
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
+  });
+
+/** Trending titles and music for the starter step, from the person's genres. */
+export const useSuggestions = (genres: string[]): UseQueryResult<ApiResult<MediaItem[]>, ApiError> =>
+  useQuery<ApiResult<MediaItem[]>, ApiError>({
+    queryKey: QUERY_KEYS.suggestions(genres),
+    staleTime: 30 * 60_000,
+    queryFn: async ({ signal }) => {
+      try {
+        const { items, attribution } = await fetchSuggestions(genres, signal);
 
         rememberItems(items);
 

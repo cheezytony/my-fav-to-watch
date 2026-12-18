@@ -10,6 +10,7 @@ import { useAuth } from '@/context/auth-context';
 import { useOnboarding } from '@/context/onboarding-context';
 import { StepShell, backOr } from '@/features/onboarding/step-shell';
 import { useRegister } from '@/hooks/api/use-auth';
+import { useSuggestions } from '@/hooks/api/use-library';
 import { useCatalogSearch } from '@/hooks/use-catalog-search';
 import { SIZES, SPACING } from '@/theme';
 import type { ApiError } from '@/types';
@@ -26,6 +27,9 @@ const StartersStep = (): ReactElement => {
   const { startSession } = useAuth();
   const register = useRegister();
   const { catalog, isIdle, ...search } = useCatalogSearch();
+  const suggestions = useSuggestions(draft.favoriteGenres);
+  // Until they type, the grid shows popular titles shaped by the genres they picked.
+  const picker = isIdle ? { catalog: suggestions, isIdle: false } : { catalog, isIdle };
   const cardWidth = Math.min(width, SIZES.maxContentWidth) - SPACING.lg * 2 - SPACING.xl * 2;
 
   return (
@@ -51,7 +55,7 @@ const StartersStep = (): ReactElement => {
         mesh="sunrise"
         base="sunrise"
         title="Start your shelves"
-        body="Search for a few things you’ve watched or listened to and tick them. Your picks stay ticked while you search for more."
+        body="Tick a few things you’ve watched or listened to, or search for more. Your picks stay ticked while you search."
         footer={
           <>
             <SubmitButton label="Create my library" />
@@ -60,7 +64,10 @@ const StartersStep = (): ReactElement => {
         }
       >
         <CatalogSearch {...search} source={catalog.data?.meta?.source} attribution={catalog.data?.meta?.attribution} />
-        <CatalogPickerField name="starterItemIds" label="Your picks" search={{ catalog, isIdle }} width={cardWidth} columns={width > 520 ? 4 : 3} />
+        <CatalogPickerField
+          name="starterItemIds"
+          label={isIdle ? 'Popular right now' : 'Your picks'}
+          search={picker} width={cardWidth} columns={width > 520 ? 4 : 3} />
         <FormStatus />
       </StepShell>
     </Form>

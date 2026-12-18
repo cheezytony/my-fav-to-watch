@@ -1,5 +1,5 @@
 import type { ApiEnvelope, MediaItem, MediaKind } from '@/types';
-import { type CatalogFilters, COUNTRY_PATTERN, filterParams } from './catalog-filters';
+import { type CatalogFilters, COUNTRY_PATTERN, filterParams, MUSIC_GENRES, SCREEN_GENRES } from './catalog-filters';
 import { api } from './client';
 import { coverStyle, stringList } from './cover-style';
 
@@ -93,6 +93,24 @@ export const searchCatalogApi = async (
 
   const response = await api.get<ApiEnvelope<unknown[]> & { meta: { attribution?: unknown } | null }>('/catalog/search', {
     params: { q, kind, limit: CATALOG_API.maxLimit, ...filterParams(filters) },
+    timeout: CATALOG_API.timeoutMs,
+    signal,
+  });
+  const rows = Array.isArray(response.data.data) ? response.data.data : [];
+  const attribution = text(response.data.meta?.attribution, 200);
+
+  return {
+    items: uniqueById(rows.map(toCatalogItem).filter((item): item is MediaItem => item !== null)),
+    ...(attribution ? { attribution } : {}),
+  };
+};
+
+/** Popular titles to start a library with, weighted to the person's film, show and music genres. */
+export const fetchSuggestions = async (genres: string[], signal?: AbortSignal): Promise<CatalogApiResult> => {
+  const screen = genres.filter((genre) => SCREEN_GENRES.includes(genre));
+  const music = genres.filter((genre) => MUSIC_GENRES.includes(genre));
+  const response = await api.get<ApiEnvelope<unknown[]> & { meta: { attribution?: unknown } | null }>('/catalog/suggestions', {
+    params: { genres: screen.join(',') || undefined, music: music.join(',') || undefined, limit: 24 },
     timeout: CATALOG_API.timeoutMs,
     signal,
   });
