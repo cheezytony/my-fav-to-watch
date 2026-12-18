@@ -1,18 +1,16 @@
-import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import type { OnModuleDestroy } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { AppLogger } from '../common/logging/app-logger.js';
-import { AppConfigService } from '../config/app-config.service.js';
 import type { CacheStore } from './cache-store.js';
 
-@Injectable()
 export class RedisCacheStore implements CacheStore, OnModuleDestroy {
   private readonly client: Redis;
 
   private reachable = true;
 
-  constructor(config: AppConfigService, logger: AppLogger) {
+  constructor(url: string, logger: AppLogger) {
     // Fail a command quickly when Redis is down, so a request falls back to the source instead of hanging.
-    this.client = new Redis(config.get('REDIS_URL'), { maxRetriesPerRequest: 1, enableOfflineQueue: false });
+    this.client = new Redis(url, { maxRetriesPerRequest: 1, enableOfflineQueue: false });
     // ioredis repeats its error on every reconnect attempt: log once when Redis goes away and once when it is back.
     this.client.on('error', (error: Error) => {
       if (this.reachable) {

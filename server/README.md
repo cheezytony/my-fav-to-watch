@@ -16,7 +16,7 @@ You need Node 22.12 or newer and a Redis server.
 
    - `TMDB_READ_ACCESS_TOKEN`: the token from step 1. It stays in `.env`, which git ignores.
    - `MUSICBRAINZ_USER_AGENT`: MusicBrainz asks every app to name itself and give a contact, like `MyFavToWatch/0.1 ( you@example.com )`. Put your own contact in place of the placeholder.
-   - `REDIS_URL`: for example `redis://localhost:6379`.
+   - `REDIS_URL`: for example `redis://localhost:6379`, or a hosted `rediss://` URL such as Upstash. Optional: without it each instance caches in memory.
    - `CORS_ORIGINS`: where the web app runs, comma separated. `http://localhost:8081` is Expo's web dev server.
 
 3. Run it:
@@ -27,6 +27,12 @@ You need Node 22.12 or newer and a Redis server.
    ```
 
 The server checks every setting when it starts and stops with a clear message if one is missing or wrong.
+
+## Deploy on Vercel
+
+Make a Vercel project from this repo with **Root Directory** `server`. `server/vercel.json` sets the rest: it runs `npm run build`, serves the app through the function in `api/index.js` (which boots Nest once per instance from `dist/serverless.js`) and sends every path to it, so the routes stay under `/api/v1`.
+
+Set `TMDB_READ_ACCESS_TOKEN`, `MUSICBRAINZ_USER_AGENT` and `CORS_ORIGINS` (the frontend's URL) in the project's environment variables. Add `REDIS_URL` for a shared cache.
 
 ## Endpoints
 

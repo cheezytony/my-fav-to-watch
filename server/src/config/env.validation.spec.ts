@@ -27,4 +27,11 @@ describe('validateEnv', () => {
   it('wants a MusicBrainz user agent with a contact', () => {
     expect(() => validateEnv({ ...VALID, MUSICBRAINZ_USER_AGENT: 'curl' })).toThrow(/AppName\/1.0/);
   });
+
+  it('treats Redis as optional and accepts a TLS URL', () => {
+    expect(validateEnv({ ...VALID, REDIS_URL: '' }).REDIS_URL).toBeUndefined();
+    expect(validateEnv({ ...VALID, REDIS_URL: 'rediss://default:pw@eu1.upstash.io:6379' }).REDIS_URL).toBe(
+      'rediss://default:pw@eu1.upstash.io:6379',
+    );
+  });
 });

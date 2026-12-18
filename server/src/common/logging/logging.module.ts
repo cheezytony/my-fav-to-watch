@@ -10,7 +10,7 @@ import { createRootLogger } from './logger.js';
       provide: ROOT_LOGGER,
       inject: [AppConfigService],
       useFactory: (config: AppConfigService) =>
-        createRootLogger(config.get('LOG_LEVEL'), config.get('NODE_ENV') === 'development'),
+        createRootLogger(config.get('LOG_LEVEL'), config.get('NODE_ENV') === 'development' && !process.env.VERCEL),
     },
     AppLogger,
   ],
