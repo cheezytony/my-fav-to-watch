@@ -174,6 +174,18 @@ describe('mock API', () => {
     search.mockRestore();
   });
 
+  it('lists a title once when two service results match the same built-in title', async () => {
+    const edition = (id: string) =>
+      catalogApi.toCatalogItem({ id, kind: 'movie', title: 'Arrival', creator: 'Denis Villeneuve', year: 2016, genres: ['Sci-fi'], detail: '1h 56m' });
+    const items = [edition('tmm_329865'), edition('tmm_999001')].filter((item): item is MediaItem => item !== null);
+    const search = jest.spyOn(catalogApi, 'searchCatalogApi').mockResolvedValue({ items });
+
+    const found = await api.get<ApiEnvelope<MediaItem[]>>('/catalog', { params: { q: 'arrival', kind: 'movie' } });
+
+    expect(found.data.data?.filter((item) => item.title === 'Arrival')).toHaveLength(1);
+    search.mockRestore();
+  });
+
   it('falls back to the built-in catalog when the live one fails', async () => {
     (globalThis as { claude?: unknown }).claude = { use: async () => ({ collection: () => { throw new Error('offline'); } }) };
     await register('ada.offline');

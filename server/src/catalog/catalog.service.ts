@@ -12,6 +12,7 @@ import {
   SOURCE_BY_KIND,
 } from './catalog-item.js';
 import { type CatalogFilters, filtersKey, tidyFilters } from './catalog-filters.js';
+import { dedupeItems } from './dedupe.js';
 import type { SearchKind } from './dto/search-catalog.query.js';
 import { ItunesClient } from './providers/itunes.client.js';
 import { MusicBrainzClient } from './providers/musicbrainz.client.js';
@@ -143,12 +144,14 @@ export class CatalogService {
     });
   }
 
-  /** Keeps each source's own order, lifting close title matches to the top across sources. */
+  /** Keeps each source's own order, lifting close title matches to the top across sources, and lists each title once. */
   private rank(lists: CatalogItem[][], query: string): CatalogItem[] {
-    return lists
-      .flatMap((items) => items.map((item, position) => ({ item, position, score: titleScore(item, query) })))
-      .sort((a, b) => b.score - a.score || a.position - b.position)
-      .map(({ item }) => item);
+    return dedupeItems(
+      lists
+        .flatMap((items) => items.map((item, position) => ({ item, position, score: titleScore(item, query) })))
+        .sort((a, b) => b.score - a.score || a.position - b.position)
+        .map(({ item }) => item),
+    );
   }
 
   private logFailure(source: CatalogSource, kind: CatalogKind, reason: unknown): void {

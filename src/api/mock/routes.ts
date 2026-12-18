@@ -233,7 +233,8 @@ const rememberLiveItems = async (db: DbState, found: MediaItem[]): Promise<Media
 
   await persistDb();
 
-  return kept;
+  // Two results can land on the same local title (an album's clean and explicit editions): list it once.
+  return kept.filter((item, index) => kept.findIndex((other) => other.id === item.id) === index);
 };
 
 /** Searches the live catalog when the page host provides one; null means use the built-in catalog. */
