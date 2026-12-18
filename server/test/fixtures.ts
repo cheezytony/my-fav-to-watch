@@ -144,10 +144,53 @@ export const MB_RECORDING_SEARCH = {
 export type FakeRoute = (request: JsonRequest) => unknown;
 
 /** Answers outbound calls from fixtures; set tmdbDown or musicBrainzDown to make a source fail. */
+export const ITUNES_ALBUM_SEARCH = {
+  resultCount: 2,
+  results: [
+    {
+      wrapperType: 'collection',
+      collectionType: 'Album',
+      collectionId: 1440833098,
+      artistName: 'Wizkid',
+      collectionName: 'Made in Lagos',
+      artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/Music/ab/cd/ef/source/100x100bb.jpg',
+      trackCount: 14,
+      releaseDate: '2020-10-30T07:00:00Z',
+      primaryGenreName: 'Afrobeats',
+    },
+    {
+      wrapperType: 'collection',
+      collectionType: 'Compilation',
+      collectionId: 1,
+      collectionName: 'Hits',
+      releaseDate: '2020-01-01',
+    },
+  ],
+};
+
+export const ITUNES_SONG_SEARCH = {
+  resultCount: 1,
+  results: [
+    {
+      wrapperType: 'track',
+      kind: 'song',
+      trackId: 1440833265,
+      artistName: 'Wizkid',
+      collectionName: 'Made in Lagos',
+      trackName: 'Essence (feat. Tems)',
+      artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/Music/ab/cd/ef/source/100x100bb.jpg',
+      releaseDate: '2020-10-30T07:00:00Z',
+      primaryGenreName: 'Afrobeats',
+      trackTimeMillis: 248_000,
+    },
+  ],
+};
+
 export class FakeHttpClient {
   readonly calls: JsonRequest[] = [];
   tmdbDown = false;
   musicBrainzDown = false;
+  itunesDown = false;
 
   async getJson<T>(request: JsonRequest): Promise<T> {
     this.calls.push(request);
@@ -162,8 +205,16 @@ export class FakeHttpClient {
       return this.tmdb(url.pathname) as T;
     }
 
+    if (request.source === 'itunes') {
+      if (this.itunesDown) {
+        throw new UpstreamError('itunes', 503, 'itunes answered 503');
+      }
+
+      return (url.searchParams.get('entity') === 'album' ? ITUNES_ALBUM_SEARCH : ITUNES_SONG_SEARCH) as T;
+    }
+
     if (this.musicBrainzDown) {
-      throw new UpstreamError('musicbrainz', 503, 'musicbrainz answered 503');
+      throw new UpstreamError('musicbrainz', 502, 'musicbrainz answered 502');
     }
 
     return (url.pathname.endsWith('/release') ? MB_RELEASE_SEARCH : MB_RECORDING_SEARCH) as T;

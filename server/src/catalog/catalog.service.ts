@@ -13,13 +13,18 @@ import {
 } from './catalog-item.js';
 import { type CatalogFilters, filtersKey, tidyFilters } from './catalog-filters.js';
 import type { SearchKind } from './dto/search-catalog.query.js';
+import { ItunesClient } from './providers/itunes.client.js';
 import { MusicBrainzClient } from './providers/musicbrainz.client.js';
 import { TmdbClient } from './providers/tmdb.client.js';
 import { normalize } from './text.js';
 
 export type SourceStatus = 'ok' | 'unavailable';
 
-export type CatalogSearchResult = { items: CatalogItem[]; sources: Partial<Record<CatalogSource, SourceStatus>> };
+type SourceStatuses = Partial<Record<CatalogSource, SourceStatus>>;
+
+export type CatalogSearchResult = { items: CatalogItem[]; sources: SourceStatuses };
+
+type KindResult = { items: CatalogItem[]; sources: SourceStatuses };
 
 /** How well a title matches the query: the same title, then titles that start with it, then the rest. */
 const titleScore = (item: CatalogItem, query: string): number => {
@@ -37,6 +42,7 @@ export class CatalogService {
   constructor(
     private readonly tmdb: TmdbClient,
     private readonly musicBrainz: MusicBrainzClient,
+    private readonly itunes: ItunesClient,
     private readonly cache: CacheService,
     private readonly logger: AppLogger,
   ) {}
@@ -53,20 +59,28 @@ export class CatalogService {
     const perKind = kind === 'all' ? Math.ceil(limit / 2) : limit;
     const normalized = normalize(query);
     const settled = await Promise.allSettled(kinds.map((each) => this.searchKind(each, normalized, perKind, filters)));
-    const sources: Partial<Record<CatalogSource, SourceStatus>> = {};
+    const sources: SourceStatuses = {};
     const lists: CatalogItem[][] = [];
 
-    settled.forEach((outcome, index) => {
-      const source = SOURCE_BY_KIND[kinds[index]];
+    // A source that failed for one kind stays reported as unavailable.
+    const mark = (source: CatalogSource, status: SourceStatus): void => {
+      sources[source] = sources[source] === 'unavailable' ? 'unavailable' : status;
+    };
 
+    settled.forEach((outcome, index) => {
       if (outcome.status === 'fulfilled') {
-        sources[source] = sources[source] ?? 'ok';
-        lists.push(outcome.value);
+        Object.entries(outcome.value.sources).forEach(([source, status]) => mark(source as CatalogSource, status));
+        lists.push(outcome.value.items);
 
         return;
       }
 
-      sources[source] = 'unavailable';
+      const source =
+        outcome.reason instanceof UpstreamError
+          ? (outcome.reason.source as CatalogSource)
+          : SOURCE_BY_KIND[kinds[index]];
+
+      mark(source, 'unavailable');
       this.logFailure(source, kinds[index], outcome.reason);
     });
 
@@ -77,8 +91,38 @@ export class CatalogService {
     return { items: this.rank(lists, normalized).slice(0, limit), sources };
   }
 
-  private searchKind(kind: CatalogKind, query: string, limit: number, filters: CatalogFilters): Promise<CatalogItem[]> {
-    const key = CACHE_KEYS.search(SOURCE_BY_KIND[kind], kind, query, limit, filtersKey(filters));
+  private async searchKind(
+    kind: CatalogKind,
+    query: string,
+    limit: number,
+    filters: CatalogFilters,
+  ): Promise<KindResult> {
+    const primary = SOURCE_BY_KIND[kind];
+
+    try {
+      return { items: await this.searchSource(primary, kind, query, limit, filters), sources: { [primary]: 'ok' } };
+    } catch (error) {
+      // iTunes can't filter by country of origin, so a country search has no fallback.
+      if (primary !== 'musicbrainz' || filters.country) {
+        throw error;
+      }
+
+      this.logFailure(primary, kind, error);
+
+      const items = await this.searchSource('itunes', kind, query, limit, filters);
+
+      return { items, sources: { musicbrainz: 'unavailable', itunes: 'ok' } };
+    }
+  }
+
+  private searchSource(
+    source: CatalogSource,
+    kind: CatalogKind,
+    query: string,
+    limit: number,
+    filters: CatalogFilters,
+  ): Promise<CatalogItem[]> {
+    const key = CACHE_KEYS.search(source, kind, query, limit, filtersKey(filters));
     const ttl = (items: CatalogItem[]): number => (items.length ? CACHE_TTL.search : CACHE_TTL.emptySearch);
 
     return this.cache.getOrSet(key, ttl, () => {
@@ -88,9 +132,13 @@ export class CatalogService {
         case 'show':
           return this.tmdb.searchShows(query, limit, filters);
         case 'album':
-          return this.musicBrainz.searchAlbums(query, limit, filters);
+          return source === 'itunes'
+            ? this.itunes.searchAlbums(query, limit, filters)
+            : this.musicBrainz.searchAlbums(query, limit, filters);
         case 'track':
-          return this.musicBrainz.searchTracks(query, limit, filters);
+          return source === 'itunes'
+            ? this.itunes.searchTracks(query, limit, filters)
+            : this.musicBrainz.searchTracks(query, limit, filters);
       }
     });
   }

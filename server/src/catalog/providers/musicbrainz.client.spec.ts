@@ -1,5 +1,5 @@
 import type { AppConfigService } from '../../config/app-config.service.js';
-import type { HttpClient, JsonRequest } from '../../common/http/http-client.js';
+import { type HttpClient, type JsonRequest, UpstreamError } from '../../common/http/http-client.js';
 import { MUSICBRAINZ_MAX_QUEUED, MusicBrainzClient } from './musicbrainz.client.js';
 
 const GAP_MS = 60;
@@ -61,6 +61,56 @@ describe('MusicBrainzClient', () => {
 
     await expect(client.searchTracks('a song', 5)).rejects.toThrow('boom');
     await expect(client.searchTracks('a song', 5)).resolves.toEqual([]);
+  });
+
+  it('tries once more when MusicBrainz is busy', async () => {
+    let calls = 0;
+    const http = {
+      getJson: async (): Promise<unknown> => {
+        calls += 1;
+
+        if (calls === 1) {
+          throw new UpstreamError('musicbrainz', 502, 'musicbrainz answered 502');
+        }
+
+        return { recordings: [] };
+      },
+    } as unknown as HttpClient;
+    const client = new MusicBrainzClient(http, config, 0);
+
+    await expect(client.searchTracks('essence', 5)).resolves.toEqual([]);
+    expect(calls).toBe(2);
+  });
+
+  it('skips MusicBrainz for a while after it fails twice in a row', async () => {
+    let calls = 0;
+    const http = {
+      getJson: async (): Promise<unknown> => {
+        calls += 1;
+
+        throw new UpstreamError('musicbrainz', 503, 'musicbrainz answered 503');
+      },
+    } as unknown as HttpClient;
+    const client = new MusicBrainzClient(http, config, 0);
+
+    await expect(client.searchTracks('essence', 5)).rejects.toThrow('answered 503');
+    await expect(client.searchTracks('essence', 5)).rejects.toThrow('skipped');
+    expect(calls).toBe(2);
+  });
+
+  it('does not retry an answer that a second try would not change', async () => {
+    let calls = 0;
+    const http = {
+      getJson: async (): Promise<unknown> => {
+        calls += 1;
+
+        throw new UpstreamError('musicbrainz', 400, 'musicbrainz answered 400');
+      },
+    } as unknown as HttpClient;
+    const client = new MusicBrainzClient(http, config, 0);
+
+    await expect(client.searchTracks('essence', 5)).rejects.toThrow('answered 400');
+    expect(calls).toBe(1);
   });
 
   it('reports MusicBrainz as busy instead of queueing searches for seconds', async () => {

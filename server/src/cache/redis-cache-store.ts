@@ -4,6 +4,8 @@ import { AppLogger } from '../common/logging/app-logger.js';
 import type { CacheStore } from './cache-store.js';
 
 export class RedisCacheStore implements CacheStore, OnModuleDestroy {
+  readonly kind = 'redis' as const;
+
   private readonly client: Redis;
 
   private reachable = true;

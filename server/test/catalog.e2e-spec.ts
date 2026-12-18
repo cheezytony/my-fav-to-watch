@@ -124,6 +124,7 @@ describe('Catalog API (e2e)', () => {
   it('answers 502 when every source is down', async () => {
     test.http.tmdbDown = true;
     test.http.musicBrainzDown = true;
+    test.http.itunesDown = true;
 
     const response = await request(app.getHttpServer()).get('/api/v1/catalog/search?q=essence').expect(502);
 
@@ -145,7 +146,11 @@ describe('Catalog API (e2e)', () => {
   it('reports health with the cache state', async () => {
     const response = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
 
-    expect(response.body).toEqual({ data: { status: 'ok', cache: 'up' }, meta: null, error: null });
+    expect(response.body).toEqual({
+      data: { status: 'ok', cache: 'up', cacheStore: 'memory' },
+      meta: null,
+      error: null,
+    });
   });
 
   it('answers unknown routes in the envelope', async () => {

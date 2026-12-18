@@ -7,6 +7,7 @@ import {
   MUSICBRAINZ_MIN_INTERVAL_MS,
   MusicBrainzClient,
 } from './providers/musicbrainz.client.js';
+import { ItunesClient } from './providers/itunes.client.js';
 import { TmdbClient } from './providers/tmdb.client.js';
 
 @Module({
@@ -16,6 +17,7 @@ import { TmdbClient } from './providers/tmdb.client.js';
     TmdbClient,
     { provide: MUSICBRAINZ_INTERVAL, useValue: MUSICBRAINZ_MIN_INTERVAL_MS },
     MusicBrainzClient,
+    ItunesClient,
     CatalogService,
   ],
 })

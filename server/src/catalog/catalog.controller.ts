@@ -5,7 +5,8 @@ import { type CatalogFilters, tidyFilters } from './catalog-filters.js';
 import { CatalogService, type SourceStatus } from './catalog.service.js';
 import { SearchCatalogQueryDto } from './dto/search-catalog.query.js';
 
-export const ATTRIBUTION = 'Film and show data from TMDB. Music data from MusicBrainz and the Cover Art Archive.';
+export const ATTRIBUTION =
+  'Film and show data from TMDB. Music data from MusicBrainz and the Cover Art Archive, or Apple iTunes when MusicBrainz is down.';
 
 type SearchMeta = {
   query: string;

@@ -1,6 +1,6 @@
 # My Fav to Watch catalog API
 
-A small NestJS service that searches real catalogs for the app: films and shows from TMDB, albums and tracks from MusicBrainz, with cover art from the Cover Art Archive. Results are cached in Redis.
+A small NestJS service that searches real catalogs for the app: films and shows from TMDB, albums and tracks from MusicBrainz, with cover art from the Cover Art Archive, and from Apple's iTunes Search API when MusicBrainz is down. Results are cached in Redis.
 
 ## Set it up
 
@@ -46,16 +46,16 @@ All answers use the `{ data, meta, error }` envelope.
   - `genre`: optional, 2 to 40 letters, digits, spaces and `&+'-`. Matches whole words, so `drama` finds `Drama` and `sci fi` finds `Science Fiction` and `Sci-Fi & Fantasy`.
   - `country`: optional ISO 3166 two-letter code, such as `NG`. Films and shows match their TMDB origin country (production countries when none is given). Albums and tracks match the MusicBrainz release country. Worldwide releases (`XW`) name no country, so many recent albums can't be found this way.
   - `meta.filters` echoes the filters that were applied.
-  - `meta.sources` says whether TMDB and MusicBrainz answered (`ok` or `unavailable`). When one source is down you still get the other's results. When every source is down the answer is 502 `UPSTREAM_UNAVAILABLE`.
+  - `meta.sources` says whether TMDB, MusicBrainz and, when it stood in, iTunes answered (`ok` or `unavailable`). When MusicBrainz fails, albums and tracks come from iTunes instead, except for a `country` search, since iTunes doesn't know where music comes from. When one source is down you still get the other's results. When every source is down the answer is 502 `UPSTREAM_UNAVAILABLE`.
   - `meta.attribution` is the credit line to show with the results.
-- `GET /api/v1/health`: `{ status: 'ok', cache: 'up' | 'down' }`.
+- `GET /api/v1/health`: `{ status: 'ok', cache: 'up' | 'down', cacheStore: 'redis' | 'memory' }`. `cacheStore` is `memory` when no `REDIS_URL` is set.
 
 Ids fit the app's 40-character limit: `tmm_` and `tmt_` with a TMDB id for films and shows, `mba_` with a release group id for albums, `mbt_` with a recording id for tracks.
 
 ## How it behaves
 
 - **Caching:** searches are kept for 6 hours (10 minutes when nothing was found) and TMDB title details for 7 days, under keys like `search:tmdb:movie:<hash>` and `tmdb:movie:<id>:details`. If Redis is down, searches still work, just without the cache, and the server logs it once.
-- **MusicBrainz limits:** MusicBrainz allows one request a second. The service keeps to that, and when more than a few calls are waiting it reports MusicBrainz as busy for that search instead of making people wait.
+- **MusicBrainz limits:** MusicBrainz allows one request a second. The service keeps to that, and when more than a few calls are waiting it reports MusicBrainz as busy for that search instead of making people wait. When MusicBrainz answers 502, 503 or 504 it tries once more a second later; if that fails too, searches skip MusicBrainz for a minute and use iTunes.
 - **Logging:** JSON lines with a request id. A safe `x-request-id` header is reused and echoed back; otherwise one is made. The TMDB token and auth headers are redacted.
 - **Errors:** validation problems are 400 `VALIDATION_FAILED` with the messages in `details`. Unknown errors are 500 `INTERNAL_ERROR`, logged with their stack and not shown to callers.
 

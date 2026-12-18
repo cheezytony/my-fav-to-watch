@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppLogger } from '../common/logging/app-logger.js';
-import { CACHE_STORE, type CacheStore } from './cache-store.js';
+import { CACHE_STORE, type CacheStore, type CacheStoreKind } from './cache-store.js';
 
 /**
  * Read-through cache over Redis. A cache that fails never fails the request: the value is
@@ -25,6 +25,11 @@ export class CacheService {
     await this.write(key, value, typeof ttlSeconds === 'function' ? ttlSeconds(value) : ttlSeconds);
 
     return value;
+  }
+
+  /** Which store serves the cache: Redis, or memory when no REDIS_URL is set. */
+  get storeKind(): CacheStoreKind {
+    return this.store.kind;
   }
 
   isHealthy(): Promise<boolean> {

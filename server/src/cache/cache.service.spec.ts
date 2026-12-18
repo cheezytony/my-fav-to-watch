@@ -18,6 +18,7 @@ const quietLogger = (): AppLogger => {
 };
 
 const brokenStore: CacheStore = {
+  kind: 'redis',
   get: () => Promise.reject(new Error('connection refused')),
   set: () => Promise.reject(new Error('connection refused')),
   ping: () => Promise.resolve(false),

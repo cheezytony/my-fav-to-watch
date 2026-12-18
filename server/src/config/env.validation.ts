@@ -10,6 +10,7 @@ export type Env = {
   MUSICBRAINZ_USER_AGENT: string;
   MUSICBRAINZ_BASE_URL: string;
   COVER_ART_BASE_URL: string;
+  ITUNES_BASE_URL: string;
   REDIS_URL?: string;
   CORS_ORIGINS: string;
   UPSTREAM_TIMEOUT_MS: number;
@@ -36,6 +37,10 @@ export const ENV_SCHEMA = Joi.object<Env, true>({
   COVER_ART_BASE_URL: Joi.string()
     .uri({ scheme: ['https'] })
     .default('https://coverartarchive.org'),
+  // Albums and tracks come from here when MusicBrainz is down. No key needed.
+  ITUNES_BASE_URL: Joi.string()
+    .uri({ scheme: ['https', 'http'] })
+    .default('https://itunes.apple.com'),
   // Optional: without it each instance caches in memory. Hosted Redis such as Upstash uses rediss://.
   REDIS_URL: Joi.string()
     .uri({ scheme: ['redis', 'rediss'] })

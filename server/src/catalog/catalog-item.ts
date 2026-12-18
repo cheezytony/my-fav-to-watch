@@ -2,11 +2,11 @@ export const CATALOG_KINDS = ['movie', 'show', 'album', 'track'] as const;
 
 export type CatalogKind = (typeof CATALOG_KINDS)[number];
 
-export type CatalogSource = 'tmdb' | 'musicbrainz';
+export type CatalogSource = 'tmdb' | 'musicbrainz' | 'itunes';
 
 /** One searchable title, shaped like the app's MediaItem minus its generated cover colours. */
 export type CatalogItem = {
-  /** Source-prefixed and at most 40 characters: tmm_ / tmt_ for TMDB, mba_ / mbt_ for MusicBrainz. */
+  /** Source-prefixed and at most 40 characters: tmm_ / tmt_ for TMDB, mba_ / mbt_ for MusicBrainz, ita_ / itt_ for iTunes. */
   id: string;
   kind: CatalogKind;
   title: string;
@@ -23,6 +23,7 @@ export type CatalogItem = {
   source: CatalogSource;
 };
 
+/** The first source each kind asks. Albums and tracks fall back to iTunes when MusicBrainz fails. */
 export const SOURCE_BY_KIND: Record<CatalogKind, CatalogSource> = {
   movie: 'tmdb',
   show: 'tmdb',

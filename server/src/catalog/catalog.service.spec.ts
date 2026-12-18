@@ -41,8 +41,32 @@ describe('CatalogService', () => {
   it('fails only when every source is down', async () => {
     app.http.tmdbDown = true;
     app.http.musicBrainzDown = true;
+    app.http.itunesDown = true;
 
     await expect(service.search('essence', 'all', 12)).rejects.toBeInstanceOf(UpstreamUnavailableException);
+  });
+
+  it('falls back to iTunes for music when MusicBrainz is down', async () => {
+    app.http.musicBrainzDown = true;
+
+    const { items, sources } = await service.search('made in lagos', 'all', 12);
+
+    expect(sources).toEqual({ tmdb: 'ok', musicbrainz: 'unavailable', itunes: 'ok' });
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'ita_1440833098', kind: 'album', title: 'Made in Lagos', source: 'itunes' }),
+        expect.objectContaining({ id: 'itt_1440833265', kind: 'track', album: 'Made in Lagos', detail: '4:08' }),
+      ]),
+    );
+  });
+
+  it('skips the iTunes fallback for a country search, since iTunes has no country of origin', async () => {
+    app.http.musicBrainzDown = true;
+
+    await expect(service.search('made in lagos', 'album', 5, { country: 'NG' })).rejects.toBeInstanceOf(
+      UpstreamUnavailableException,
+    );
+    expect(app.http.calls.some((call) => call.source === 'itunes')).toBe(false);
   });
 
   it('answers a repeated search from the cache', async () => {
