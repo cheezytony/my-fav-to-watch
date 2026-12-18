@@ -5,13 +5,15 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { ProfileView } from '@/components/profile/profile-view';
+import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { GlassSurface } from '@/components/ui/glass-surface';
 import { IconButton } from '@/components/ui/icon-button';
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useAuth, useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useProfile } from '@/hooks/api/use-people';
-import { COLORS } from '@/theme';
+import { COLORS, SIZES, SPACING } from '@/theme';
 
 const ProfileTab = (): ReactElement => {
   const user = useCurrentUser();
@@ -20,13 +22,23 @@ const ProfileTab = (): ReactElement => {
   const profile = useProfile(user.handle);
 
   const onSignOut = async (): Promise<void> => {
-    const yes = await confirm({
-      title: 'Sign out?',
-      message: 'You can come back any time with your account.',
-      confirmLabel: 'Sign out',
-      cancelLabel: 'Stay signed in',
-      tone: 'danger',
-    });
+    const yes = await confirm(
+      user.hasAccount
+        ? {
+            title: 'Sign out?',
+            message: `You can sign back in any time with ${user.email ?? 'your email'} and your password.`,
+            confirmLabel: 'Sign out',
+            cancelLabel: 'Stay signed in',
+            tone: 'positive',
+          }
+        : {
+            title: 'Sign out and lose this profile?',
+            message: 'Your profile only lives on this device. Without an email and password there is no way back in after you sign out. Create an account first to keep it.',
+            confirmLabel: 'Sign out anyway',
+            cancelLabel: 'Keep my profile',
+            tone: 'danger',
+          },
+    );
 
     if (!yes) {
       return;
@@ -55,6 +67,15 @@ const ProfileTab = (): ReactElement => {
         />
       }
     >
+      {user.hasAccount ? null : (
+        <GlassSurface style={styles.account}>
+          <AppText variant="heading">Keep your profile safe</AppText>
+          <AppText variant="body" color={COLORS.text.secondary}>
+            Right now your library lives on this device only. Add an email and password to sign in on your other devices.
+          </AppText>
+          <Button label="Create an account" tone="positive" size="md" onPress={() => router.push('/sheets/create-account')} />
+        </GlassSurface>
+      )}
       {profile.isLoading ? <LoadingState label="Loading your profile" /> : null}
       {profile.isError ? <ErrorState message={profile.error.message} onRetry={() => void profile.refetch()} /> : null}
       {profile.data ? (
@@ -77,6 +98,7 @@ const ProfileTab = (): ReactElement => {
 };
 
 const styles = StyleSheet.create({
+  account: { borderRadius: SIZES.radius.lg, padding: SPACING.lg, gap: SPACING.sm, marginBottom: SPACING.lg },
   actions: { flex: 1, flexDirection: 'row', gap: 8 },
   flex: { flex: 1 },
 });

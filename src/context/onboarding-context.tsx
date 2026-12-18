@@ -3,7 +3,6 @@ import { createContext, type ReactElement, type ReactNode, useCallback, useConte
 export type OnboardingDraft = {
   name: string;
   handle: string;
-  email: string;
   favoriteGenres: string[];
   starterItemIds: string[];
 };
@@ -13,7 +12,7 @@ type OnboardingContextValue = {
   update: (patch: Partial<OnboardingDraft>) => void;
 };
 
-const EMPTY_DRAFT: OnboardingDraft = { name: '', handle: '', email: '', favoriteGenres: [], starterItemIds: [] };
+const EMPTY_DRAFT: OnboardingDraft = { name: '', handle: '', favoriteGenres: [], starterItemIds: [] };
 
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
 

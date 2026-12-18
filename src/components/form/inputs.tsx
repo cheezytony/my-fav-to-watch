@@ -8,7 +8,7 @@ import { COLORS, PALETTE, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
 import type { FieldInputProps } from './form-field';
 
 type TextInputFieldProps = FieldInputProps<string> &
-  Pick<TextInputProps, 'placeholder' | 'autoCapitalize' | 'keyboardType' | 'autoComplete' | 'multiline' | 'maxLength' | 'autoCorrect'> & {
+  Pick<TextInputProps, 'placeholder' | 'autoCapitalize' | 'keyboardType' | 'autoComplete' | 'multiline' | 'maxLength' | 'autoCorrect' | 'secureTextEntry' | 'textContentType'> & {
     prefix?: string;
   };
 

@@ -10,6 +10,7 @@ const OnboardingLayout = (): ReactElement => (
       <BlankStack.Screen name="about-you" />
       <BlankStack.Screen name="taste" />
       <BlankStack.Screen name="starters" />
+      <BlankStack.Screen name="sign-in" />
       <BlankStack.Screen name="done" options={{ ...riseTransition(), gestureEnabled: false }} />
     </BlankStack>
   </OnboardingProvider>

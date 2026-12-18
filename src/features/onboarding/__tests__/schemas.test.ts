@@ -1,8 +1,8 @@
-import { PROFILE_SCHEMA } from '../schemas';
+import { ACCOUNT_SCHEMA, PROFILE_SCHEMA, SIGN_IN_SCHEMA } from '../schemas';
 import { JOIN_SCHEMA } from '@/features/invites/schemas';
 
 describe('onboarding profile schema', () => {
-  const valid = { name: 'Ada Obi', handle: 'ada.watches', email: 'ada@example.com' };
+  const valid = { name: 'Ada Obi', handle: 'ada.watches' };
 
   it('accepts a normal profile', () => {
     expect(PROFILE_SCHEMA.isValidSync(valid)).toBe(true);
@@ -14,8 +14,27 @@ describe('onboarding profile schema', () => {
     });
   });
 
-  it('needs a real email', () => {
-    expect(PROFILE_SCHEMA.isValidSync({ ...valid, email: 'ada' })).toBe(false);
+  it('needs no email', () => {
+    expect(PROFILE_SCHEMA.isValidSync({ name: 'Ada', handle: 'ada.watches' })).toBe(true);
+  });
+});
+
+describe('account schemas', () => {
+  const account = { email: 'ada@example.com', password: 'long enough', confirmPassword: 'long enough' };
+
+  it('accepts a real email and matching passwords', () => {
+    expect(ACCOUNT_SCHEMA.isValidSync(account)).toBe(true);
+  });
+
+  it('rejects a short password, a mismatch and a bad email', () => {
+    expect(ACCOUNT_SCHEMA.isValidSync({ ...account, password: 'short', confirmPassword: 'short' })).toBe(false);
+    expect(ACCOUNT_SCHEMA.isValidSync({ ...account, confirmPassword: 'different one' })).toBe(false);
+    expect(ACCOUNT_SCHEMA.isValidSync({ ...account, email: 'ada' })).toBe(false);
+  });
+
+  it('signs in with any non-empty password', () => {
+    expect(SIGN_IN_SCHEMA.isValidSync({ email: 'ada@example.com', password: 'x' })).toBe(true);
+    expect(SIGN_IN_SCHEMA.isValidSync({ email: 'ada@example.com', password: '' })).toBe(false);
   });
 });
 

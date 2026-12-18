@@ -35,6 +35,8 @@ export type User = {
   name: string;
   bio: string;
   email?: string;
+  /** False while the profile lives only on this device, with no email and password yet. */
+  hasAccount: boolean;
   favoriteGenres: string[];
   avatarPalette: [string, string];
   isProfilePublic: boolean;

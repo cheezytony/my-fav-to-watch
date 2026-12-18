@@ -123,7 +123,11 @@ const WelcomeScreen = (): ReactElement => {
             ))}
           </View>
           <Button label={isLast ? 'Create my profile' : 'Next'} tone="positive" onPress={() => (isLast ? router.push('/about-you') : goTo(index + 1))} />
-          {isLast ? null : <Button label="Skip intro" tone="negative" onPress={() => router.push('/about-you')} />}
+          {isLast ? (
+            <Button label="I already have an account" tone="negative" onPress={() => router.push('/sign-in')} />
+          ) : (
+            <Button label="Skip intro" tone="negative" onPress={() => goTo(SLIDES.length - 1)} />
+          )}
         </GlassSurface>
       </View>
     </View>

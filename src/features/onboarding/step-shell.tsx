@@ -8,8 +8,9 @@ import { GlassSurface } from '@/components/ui/glass-surface';
 import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
 
 type StepShellProps = {
-  step: number;
-  total: number;
+  /** Leave both out for a screen outside the numbered steps, such as signing in. */
+  step?: number;
+  total?: number;
   title: string;
   body: string;
   mesh: MeshName;
@@ -30,11 +31,13 @@ export const StepShell = ({ step, total, title, body, mesh, base, children, foot
           contentContainerStyle={[CONTAINERS.content, styles.scroll, { paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.xl }]}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.pips} accessibilityLabel={`Step ${step} of ${total}`}>
-            {Array.from({ length: total }, (_, index) => (
-              <View key={index} style={[styles.pip, index < step && styles.pipDone]} />
-            ))}
-          </View>
+          {step && total ? (
+            <View style={styles.pips} accessibilityLabel={`Step ${step} of ${total}`}>
+              {Array.from({ length: total }, (_, index) => (
+                <View key={index} style={[styles.pip, index < step && styles.pipDone]} />
+              ))}
+            </View>
+          ) : null}
           <View style={styles.titles}>
             <AppText variant="title" accessibilityRole="header">
               {title}
