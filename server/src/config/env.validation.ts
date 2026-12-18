@@ -11,7 +11,11 @@ export type Env = {
   MUSICBRAINZ_BASE_URL: string;
   COVER_ART_BASE_URL: string;
   ITUNES_BASE_URL: string;
-  ODESLI_BASE_URL: string;
+  DEEZER_BASE_URL: string;
+  SPOTIFY_CLIENT_ID?: string;
+  SPOTIFY_CLIENT_SECRET?: string;
+  SPOTIFY_API_BASE_URL: string;
+  SPOTIFY_TOKEN_URL: string;
   REDIS_URL?: string;
   CORS_ORIGINS: string;
   UPSTREAM_TIMEOUT_MS: number;
@@ -48,10 +52,23 @@ export const ENV_SCHEMA = Joi.object<Env, true>({
   ITUNES_BASE_URL: Joi.string()
     .uri({ scheme: ['https', 'http'] })
     .default('https://itunes.apple.com'),
-  // Matches an album or song across Spotify, YouTube Music, Boomplay and more. No key needed.
-  ODESLI_BASE_URL: Joi.string()
+  // Finds an album or track's Deezer page. No key needed.
+  DEEZER_BASE_URL: Joi.string()
     .uri({ scheme: ['https', 'http'] })
-    .default('https://api.song.link/v1-alpha.1'),
+    .default('https://api.deezer.com'),
+  // Optional: a Spotify app's client id and secret (developer.spotify.com). With them, music opens the
+  // exact Spotify album or track; without them, a Spotify search for it.
+  SPOTIFY_CLIENT_ID: Joi.string().empty('').optional(),
+  SPOTIFY_CLIENT_SECRET: Joi.string()
+    .empty('')
+    .when('SPOTIFY_CLIENT_ID', { is: Joi.exist(), then: Joi.required(), otherwise: Joi.optional() })
+    .messages({ 'any.required': 'SPOTIFY_CLIENT_SECRET is required when SPOTIFY_CLIENT_ID is set' }),
+  SPOTIFY_API_BASE_URL: Joi.string()
+    .uri({ scheme: ['https', 'http'] })
+    .default('https://api.spotify.com/v1'),
+  SPOTIFY_TOKEN_URL: Joi.string()
+    .uri({ scheme: ['https', 'http'] })
+    .default('https://accounts.spotify.com/api/token'),
   // Optional: without it each instance caches in memory. Hosted Redis such as Upstash uses rediss://.
   REDIS_URL: Joi.string()
     .uri({ scheme: ['redis', 'rediss'] })

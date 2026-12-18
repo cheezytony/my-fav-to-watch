@@ -9,7 +9,7 @@ export const CACHE_TTL = {
   genres: 7 * 24 * 60 * 60,
   /** Which services carry a film changes weekly at most. */
   watchProviders: 12 * 60 * 60,
-  /** Music links rarely change, and Odesli allows only a few calls a minute. */
+  /** Music links rarely change. */
   listenLinks: 7 * 24 * 60 * 60,
   /** Links built only from searches, kept briefly so an exact match is tried again soon. */
   searchLinks: 60 * 60,
@@ -28,8 +28,6 @@ export const CACHE_KEYS = {
   tmdbDetails: (media: 'movie' | 'tv', id: number): string => `tmdb:${media}:${id}:details`,
   tmdbGenres: (media: 'movie' | 'tv'): string => `tmdb:genres:${media}`,
   tmdbWatchProviders: (media: 'movie' | 'tv', id: number): string => `tmdb:${media}:${id}:providers`,
-  odesliLinks: (type: string, itunesId: string, region: string): string =>
-    `odesli:itunes:${type}:${itunesId}:${region}`,
-  itunesMatch: (kind: string, query: string): string => `itunes:match:${kind}:${digest(query)}`,
+  serviceMatch: (service: string, kind: string, query: string): string => `${service}:match:${kind}:${digest(query)}`,
   mediaLinks: (id: string, region: string): string => `links:${id}:${region}`,
 } as const;

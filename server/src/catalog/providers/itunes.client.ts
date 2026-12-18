@@ -7,14 +7,7 @@ import { type CatalogFilters, genreMatches, yearInRange } from '../catalog-filte
 import type { CatalogItem } from '../catalog-item.js';
 import { mapItunesAlbums, mapItunesTracks } from './itunes.mapper.js';
 import type { ItunesSearch } from './itunes.types.js';
-import { normalize } from '../text.js';
-
-/** Same words, or one inside the other: "Essence" matches "Essence (feat. Tems)". */
-const close = (a: string, b: string): boolean => {
-  const [x, y] = [normalize(a), normalize(b)];
-
-  return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x));
-};
+import { closeMatch, normalize } from '../text.js';
 
 /**
  * Albums and tracks from the iTunes Search API, the stand-in when MusicBrainz is down. It has no
@@ -34,12 +27,12 @@ export class ItunesClient {
    */
   async matchId(kind: 'album' | 'track', title: string, creator: string): Promise<string | null> {
     const { id } = await this.cache.getOrSet(
-      CACHE_KEYS.itunesMatch(kind, `${normalize(title)}|${normalize(creator)}`),
+      CACHE_KEYS.serviceMatch('itunes', kind, `${normalize(title)}|${normalize(creator)}`),
       CACHE_TTL.listenLinks,
       async () => {
         const term = `${title} ${creator}`.slice(0, 200);
         const items = kind === 'album' ? await this.searchAlbums(term, 5) : await this.searchTracks(term, 5);
-        const match = items.find((item) => close(item.title, title) && close(item.creator, creator));
+        const match = items.find((item) => closeMatch(item.title, title) && closeMatch(item.creator, creator));
 
         return { id: match ? match.id.slice(4) : null };
       },

@@ -70,7 +70,7 @@ describe('Title links (e2e)', () => {
     expect(test.http.calls.filter((call) => call.url.endsWith('/watch/providers'))).toHaveLength(providerCalls);
   });
 
-  it('gives exact music links from Odesli for an iTunes track, and searches on the main apps it missed', async () => {
+  it('opens the exact Apple Music and Deezer pages for an iTunes track, and searches on the other apps', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/catalog/items/itt_1440833265/links')
       .query({ region: 'NG', title: 'Essence (feat. Tems)', creator: 'Wizkid' })
@@ -78,23 +78,13 @@ describe('Title links (e2e)', () => {
 
     expect(response.body.data.type).toBe('listen');
     expect(response.body.data.links).toEqual([
-      {
-        service: 'spotify',
-        label: 'Spotify',
-        url: 'https://open.spotify.com/track/0vjeOZ3Ft5jvAi9SBFJm1j',
-        exact: true,
-      },
-      {
-        service: 'appleMusic',
-        label: 'Apple Music',
-        url: 'https://geo.music.apple.com/ng/album/_/1440833098?i=1440833265',
-        exact: true,
-      },
+      { service: 'spotify', label: 'Spotify', url: 'https://open.spotify.com/search/Essence%20Wizkid', exact: false },
+      { service: 'appleMusic', label: 'Apple Music', url: 'https://music.apple.com/ng/song/1440833265', exact: true },
       {
         service: 'youtubeMusic',
         label: 'YouTube Music',
-        url: 'https://music.youtube.com/watch?v=jipQpjUA_o8',
-        exact: true,
+        url: 'https://music.youtube.com/search?q=Essence%20Wizkid',
+        exact: false,
       },
       {
         service: 'youtube',
@@ -102,27 +92,39 @@ describe('Title links (e2e)', () => {
         url: 'https://www.youtube.com/results?search_query=Essence%20Wizkid',
         exact: false,
       },
-      { service: 'boomplay', label: 'Boomplay', url: 'https://www.boomplay.com/songs/30110330', exact: true },
+      { service: 'deezer', label: 'Deezer', url: 'https://www.deezer.com/track/1102672222', exact: true },
+      {
+        service: 'audiomack',
+        label: 'Audiomack',
+        url: 'https://audiomack.com/search?q=Essence%20Wizkid',
+        exact: false,
+      },
     ]);
-    const odesli = test.http.calls.find((call) => call.source === 'odesli');
-
-    expect(odesli?.url).toContain('platform=itunes&type=song&id=1440833265&userCountry=NG');
+    // No Spotify keys in tests, so Spotify is never called.
+    expect(test.http.calls.some((call) => call.source === 'spotify')).toBe(false);
+    expect(test.http.calls.find((call) => call.source === 'deezer')?.url).toContain('/search?q=Essence+Wizkid');
   });
 
-  it('matches a MusicBrainz album on iTunes first, then asks Odesli', async () => {
+  it('matches a MusicBrainz album on iTunes for its Apple Music page, and ignores a bad Deezer link', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/catalog/items/mba_0b1f/links?region=NG&title=Made in Lagos&creator=Wizkid')
       .expect(200);
+    const links = response.body.data.links as { service: string; url: string; exact: boolean }[];
 
-    expect(response.body.data.links[0]).toEqual(expect.objectContaining({ service: 'spotify', exact: true }));
-    expect(test.http.calls.find((call) => call.source === 'odesli')?.url).toContain('type=album&id=1440833098');
+    expect(links.find((link) => link.service === 'appleMusic')).toEqual(
+      expect.objectContaining({ url: 'https://music.apple.com/ng/album/1440833098', exact: true }),
+    );
+    expect(links.find((link) => link.service === 'deezer')).toEqual(
+      expect.objectContaining({ url: 'https://www.deezer.com/search/Made%20in%20Lagos%20Wizkid', exact: false }),
+    );
   });
 
-  it('falls back to searches on the main music apps when Odesli is down', async () => {
-    test.http.odesliDown = true;
+  it('still gives every app a search when iTunes and Deezer are down', async () => {
+    test.http.itunesDown = true;
+    test.http.deezerDown = true;
 
     const response = await request(app.getHttpServer())
-      .get('/api/v1/catalog/items/itt_1440833265/links?region=NG&title=Essence&creator=Wizkid')
+      .get('/api/v1/catalog/items/mbt_50693c40/links?region=NG&title=Essence&creator=Wizkid')
       .expect(200);
 
     expect(
@@ -132,8 +134,41 @@ describe('Title links (e2e)', () => {
       ['appleMusic', false],
       ['youtubeMusic', false],
       ['youtube', false],
+      ['deezer', false],
+      ['audiomack', false],
     ]);
     expect(response.body.data.links[1].url).toBe('https://music.apple.com/ng/search?term=Essence%20Wizkid');
+    // Searches only, so the answer is kept for an hour, not a week.
+    expect(response.body.meta.cached).toBe(false);
+  });
+
+  it('opens the exact Spotify page when Spotify keys are set', async () => {
+    await app.close();
+    process.env.SPOTIFY_CLIENT_ID = 'test-client';
+    process.env.SPOTIFY_CLIENT_SECRET = 'test-secret';
+
+    try {
+      test = await createTestModule();
+      app = test.module.createNestApplication({ logger: false });
+      configureApp(app);
+      await app.init();
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/catalog/items/itt_1440833265/links?region=NG&title=Essence (feat. Tems)&creator=Wizkid')
+        .expect(200);
+
+      expect(response.body.data.links[0]).toEqual(
+        expect.objectContaining({ url: 'https://open.spotify.com/track/5FG7Tl93LdH117jEKYl3Cm', exact: true }),
+      );
+      expect(test.http.posts).toHaveLength(1);
+      expect(test.http.posts[0].headers?.Authorization).toMatch(/^Basic /);
+      expect(test.http.calls.find((call) => call.source === 'spotify')?.headers?.Authorization).toBe(
+        'Bearer spotify-app-token',
+      );
+    } finally {
+      delete process.env.SPOTIFY_CLIENT_ID;
+      delete process.env.SPOTIFY_CLIENT_SECRET;
+    }
   });
 
   it('says a title is unknown when there is nothing to name it by', async () => {

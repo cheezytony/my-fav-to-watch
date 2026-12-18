@@ -1,4 +1,4 @@
-import type { JsonRequest } from '../src/common/http/http-client.js';
+import type { FormRequest, JsonRequest } from '../src/common/http/http-client.js';
 import { UpstreamError } from '../src/common/http/http-client.js';
 
 export const RG_FALLOUT_OST = '0a1b2c3d-1111-4222-8333-444455556666';
@@ -205,14 +205,30 @@ export const TMDB_WATCH_PROVIDERS = {
   },
 };
 
-export const ODESLI_LINKS = {
-  pageUrl: 'https://song.link/i/1440833265',
-  linksByPlatform: {
-    spotify: { url: 'https://open.spotify.com/track/0vjeOZ3Ft5jvAi9SBFJm1j' },
-    appleMusic: { url: 'https://geo.music.apple.com/ng/album/_/1440833098?i=1440833265' },
-    youtubeMusic: { url: 'https://music.youtube.com/watch?v=jipQpjUA_o8' },
-    boomplay: { url: 'https://www.boomplay.com/songs/30110330' },
-    deezer: { url: 'javascript:alert(1)' },
+export const DEEZER_TRACK_SEARCH = {
+  data: [
+    { title: 'Essence (feat. Tems)', link: 'https://www.deezer.com/track/1102672222', artist: { name: 'Wizkid' } },
+  ],
+};
+
+export const DEEZER_ALBUM_SEARCH = {
+  data: [{ title: 'Made In Lagos', link: 'javascript:alert(1)', artist: { name: 'Wizkid' } }],
+};
+
+export const SPOTIFY_TRACK_SEARCH = {
+  tracks: {
+    items: [
+      {
+        name: 'Essence',
+        artists: [{ name: 'Someone Else' }],
+        external_urls: { spotify: 'https://open.spotify.com/track/wrong' },
+      },
+      {
+        name: 'Essence (feat. Tems)',
+        artists: [{ name: 'Wizkid' }, { name: 'Tems' }],
+        external_urls: { spotify: 'https://open.spotify.com/track/5FG7Tl93LdH117jEKYl3Cm' },
+      },
+    ],
   },
 };
 
@@ -221,7 +237,14 @@ export class FakeHttpClient {
   tmdbDown = false;
   musicBrainzDown = false;
   itunesDown = false;
-  odesliDown = false;
+  deezerDown = false;
+  readonly posts: FormRequest[] = [];
+
+  async postForm<T>(request: FormRequest): Promise<T> {
+    this.posts.push(request);
+
+    return { access_token: 'spotify-app-token', expires_in: 3600 } as T;
+  }
 
   async getJson<T>(request: JsonRequest): Promise<T> {
     this.calls.push(request);
@@ -236,12 +259,16 @@ export class FakeHttpClient {
       return this.tmdb(url.pathname) as T;
     }
 
-    if (request.source === 'odesli') {
-      if (this.odesliDown) {
-        throw new UpstreamError('odesli', 429, 'odesli answered 429');
+    if (request.source === 'deezer') {
+      if (this.deezerDown) {
+        throw new UpstreamError('deezer', 503, 'deezer answered 503');
       }
 
-      return ODESLI_LINKS as T;
+      return (url.pathname.endsWith('/album') ? DEEZER_ALBUM_SEARCH : DEEZER_TRACK_SEARCH) as T;
+    }
+
+    if (request.source === 'spotify') {
+      return SPOTIFY_TRACK_SEARCH as T;
     }
 
     if (request.source === 'itunes') {

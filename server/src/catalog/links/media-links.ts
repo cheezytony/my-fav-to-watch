@@ -47,4 +47,5 @@ export const DEFAULT_REGION = 'US';
 
 export const REGION_PATTERN = /^[A-Z]{2}$/;
 
-export const LINKS_ATTRIBUTION = 'Where to watch from JustWatch, through TMDB. Music links from Odesli (song.link).';
+export const LINKS_ATTRIBUTION =
+  'Where to watch from JustWatch, through TMDB. Music links from Apple Music, Deezer and Spotify searches.';

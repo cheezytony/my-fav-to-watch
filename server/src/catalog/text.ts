@@ -41,3 +41,14 @@ export const plural = (count: number, word: string): string => `${count} ${word}
 
 /** "hip hop" → "Hip Hop", for tags that come in lower case. */
 export const titleCase = (text: string): string => text.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+
+/** Same words, or one inside the other: "Essence" matches "Essence (feat. Tems)", "Wizkid" matches "WizKid". */
+export const closeMatch = (a: string, b: string): boolean => {
+  const [x, y] = [normalize(a), normalize(b)];
+
+  return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x));
+};
+
+/** "Essence (feat. Tems)" → "Essence": the title without featured artists, as people search for it. */
+export const withoutFeatures = (title: string): string =>
+  title.replace(/\s*[([](feat|ft|with)\.?\s[^)\]]*[)\]]/gi, '').trim() || title;

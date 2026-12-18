@@ -9,7 +9,8 @@ import {
 } from './providers/musicbrainz.client.js';
 import { LinksService } from './links/links.service.js';
 import { ItunesClient } from './providers/itunes.client.js';
-import { OdesliClient } from './providers/odesli.client.js';
+import { DeezerClient } from './providers/deezer.client.js';
+import { SpotifyClient } from './providers/spotify.client.js';
 import { TmdbClient } from './providers/tmdb.client.js';
 
 @Module({
@@ -20,7 +21,8 @@ import { TmdbClient } from './providers/tmdb.client.js';
     { provide: MUSICBRAINZ_INTERVAL, useValue: MUSICBRAINZ_MIN_INTERVAL_MS },
     MusicBrainzClient,
     ItunesClient,
-    OdesliClient,
+    DeezerClient,
+    SpotifyClient,
     CatalogService,
     LinksService,
   ],

@@ -6,10 +6,10 @@ import { AppLogger } from '../../common/logging/app-logger.js';
 import { CATALOG_ITEM_SINK, type CatalogItemSink } from '../../media/media-items.service.js';
 import type { CatalogKind } from '../catalog-item.js';
 import { ItunesClient } from '../providers/itunes.client.js';
-import { OdesliClient } from '../providers/odesli.client.js';
-import type { OdesliLinks } from '../providers/odesli.types.js';
+import { DeezerClient } from '../providers/deezer.client.js';
+import { SpotifyClient } from '../providers/spotify.client.js';
 import { TmdbClient } from '../providers/tmdb.client.js';
-import { buildListenLinks } from './listen-links.js';
+import { appleMusicUrl, buildListenLinks, type ExactLinks } from './listen-links.js';
 import type { LinkSubject, ListenLinks, MediaLinks, WatchLinks } from './media-links.js';
 import { buildWhereToWatch } from './where-to-watch.js';
 
@@ -39,7 +39,8 @@ export class LinksService {
   constructor(
     private readonly tmdb: TmdbClient,
     private readonly itunes: ItunesClient,
-    private readonly odesli: OdesliClient,
+    private readonly deezer: DeezerClient,
+    private readonly spotify: SpotifyClient,
     private readonly cache: CacheService,
     private readonly logger: AppLogger,
     /** Saved titles. Missing when there is no database, and then the app's title and artist are used. */
@@ -94,23 +95,38 @@ export class LinksService {
     }
   }
 
-  /** Odesli needs an iTunes id: iTunes titles have one, MusicBrainz titles are matched by name first. */
+  /**
+   * Exact pages where a service can be matched: Apple Music from the iTunes id (MusicBrainz titles are
+   * matched by name first), Deezer from its public search, Spotify when its keys are set. Each lookup
+   * stands alone, so one service failing still leaves the others, and every app gets a search link.
+   */
   private async listen(subject: LinkSubject, region: string): Promise<ListenLinks> {
-    const type = subject.kind === 'album' ? 'album' : 'song';
-    let odesli: OdesliLinks | null = null;
+    const kind = subject.kind === 'album' ? 'album' : 'track';
+    const exact: ExactLinks = {};
 
-    try {
-      const itunesId = /^it[at]_/.test(subject.id)
-        ? subject.id.slice(4)
-        : await this.itunes.matchId(subject.kind === 'album' ? 'album' : 'track', subject.title, subject.creator);
+    const find = async (service: keyof ExactLinks, lookup: () => Promise<string | null>): Promise<void> => {
+      try {
+        exact[service] = (await lookup()) ?? undefined;
+      } catch (error) {
+        this.logFailure(service, subject.id, error);
+      }
+    };
 
-      odesli = itunesId ? await this.odesli.links(type, itunesId, region) : null;
-    } catch (error) {
-      // Searches on the main services still work, so the answer goes out without exact links.
-      this.logFailure('odesli', subject.id, error);
-    }
+    await Promise.all([
+      find('appleMusic', async () => {
+        const itunesId = /^it[at]_/.test(subject.id)
+          ? subject.id.slice(4)
+          : await this.itunes.matchId(kind, subject.title, subject.creator);
 
-    return { type: 'listen', region, links: buildListenLinks(subject, region, odesli) };
+        return itunesId ? appleMusicUrl(kind, itunesId, region) : null;
+      }),
+      subject.creator ? find('deezer', () => this.deezer.findUrl(kind, subject.title, subject.creator)) : null,
+      subject.creator
+        ? find('spotify', () => this.spotify.findUrl(kind, subject.title, subject.creator, region))
+        : null,
+    ]);
+
+    return { type: 'listen', region, links: buildListenLinks(subject, region, exact) };
   }
 
   private logFailure(source: string, id: string, error: unknown): void {
