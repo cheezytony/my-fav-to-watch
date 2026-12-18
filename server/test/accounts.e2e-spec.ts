@@ -1,0 +1,340 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { configureApp } from '../src/bootstrap.js';
+import { resetDatabase, TEST_DATABASE_URL } from './database.js';
+import { createTestModule } from './testing-module.js';
+
+const describeWithDatabase = TEST_DATABASE_URL ? describe : describe.skip;
+
+type Session = { token: string; refreshToken: string; user: { id: string; handle: string; hasAccount: boolean } };
+
+describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
+  let app: INestApplication;
+  const api = (): ReturnType<typeof request> => request(app.getHttpServer());
+  const auth = (session: Session): { Authorization: string } => ({ Authorization: `Bearer ${session.token}` });
+
+  const register = async (handle: string, extra: Record<string, unknown> = {}): Promise<Session> => {
+    const response = await api()
+      .post('/api/v1/auth/register')
+      .send({ name: `${handle} Test`, handle, favoriteGenres: ['Action'], starterItemIds: ['tmm_954'], ...extra })
+      .expect(201);
+
+    return response.body.data as Session;
+  };
+
+  beforeAll(async () => {
+    await resetDatabase();
+
+    const test = await createTestModule({ accounts: true });
+
+    app = test.module.createNestApplication({ logger: false });
+    configureApp(app);
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('sign-up and sign-in', () => {
+    it('makes a device-only account with the starter titles and a welcome note', async () => {
+      const ada = await register('ada');
+
+      expect(ada.user).toEqual(expect.objectContaining({ handle: 'ada', hasAccount: false }));
+      expect(ada.user).not.toHaveProperty('passwordHash');
+
+      const library = await api().get('/api/v1/library').set(auth(ada)).expect(200);
+
+      expect(library.body.data.map((entry: { item: { id: string } }) => entry.item.id)).toEqual(['tmm_954']);
+      expect(library.body.meta).toEqual(expect.objectContaining({ page: 1, total: 1 }));
+
+      const notes = await api().get('/api/v1/notifications').set(auth(ada)).expect(200);
+
+      expect(notes.body.data).toHaveLength(1);
+    });
+
+    it('refuses a taken handle', async () => {
+      const response = await api().post('/api/v1/auth/register').send({ name: 'Other', handle: 'ADA' }).expect(409);
+
+      expect(response.body.error).toEqual(expect.objectContaining({ code: 'HANDLE_TAKEN' }));
+    });
+
+    it('explains bad fields field by field', async () => {
+      const response = await api().post('/api/v1/auth/register').send({ name: '', handle: 'no spaces!' }).expect(400);
+
+      expect(response.body.error.code).toBe('VALIDATION_FAILED');
+      expect(response.body.error.details).toEqual(
+        expect.objectContaining({ name: expect.any(String), handle: expect.any(String) }),
+      );
+    });
+
+    it('signs up with email and password, then signs in with them', async () => {
+      const bea = await register('bea', { email: 'Bea@Example.com', password: 'correct horse battery' });
+
+      expect(bea.user.hasAccount).toBe(true);
+
+      const login = await api()
+        .post('/api/v1/auth/login')
+        .send({ email: 'bea@example.com', password: 'correct horse battery' })
+        .expect(200);
+
+      expect(login.body.data.user.id).toBe(bea.user.id);
+
+      const wrong = await api()
+        .post('/api/v1/auth/login')
+        .send({ email: 'bea@example.com', password: 'wrong password' })
+        .expect(401);
+
+      expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS');
+    });
+
+    it('turns a device-only account into a full one', async () => {
+      const cal = await register('cal');
+
+      const made = await api()
+        .post('/api/v1/me/account')
+        .set(auth(cal))
+        .send({ email: 'cal@example.com', password: 'another good one' })
+        .expect(200);
+
+      expect(made.body.data).toEqual(expect.objectContaining({ hasAccount: true, email: 'cal@example.com' }));
+
+      const again = await api()
+        .post('/api/v1/me/account')
+        .set(auth(cal))
+        .send({ email: 'cal2@example.com', password: 'another good one' })
+        .expect(409);
+
+      expect(again.body.error.code).toBe('ACCOUNT_EXISTS');
+
+      const taken = await register('dee');
+
+      await api()
+        .post('/api/v1/me/account')
+        .set(auth(taken))
+        .send({ email: 'CAL@example.com', password: 'another good one' })
+        .expect(409)
+        .expect((response) => expect(response.body.error.code).toBe('EMAIL_TAKEN'));
+    });
+
+    it('rotates refresh tokens and ends every session when an old one is reused', async () => {
+      const eve = await register('eve');
+
+      const first = await api().post('/api/v1/auth/refresh').send({ refreshToken: eve.refreshToken }).expect(200);
+
+      expect(first.body.data.refreshToken).not.toBe(eve.refreshToken);
+
+      await api().post('/api/v1/auth/refresh').send({ refreshToken: eve.refreshToken }).expect(401);
+      await api().post('/api/v1/auth/refresh').send({ refreshToken: first.body.data.refreshToken }).expect(401);
+    });
+
+    it('refuses requests without a valid token', async () => {
+      await api().get('/api/v1/me').expect(401);
+      await api().get('/api/v1/me').set({ Authorization: 'Bearer nonsense' }).expect(401);
+    });
+
+    it('signs out by revoking the refresh token', async () => {
+      const fay = await register('fay');
+
+      await api().post('/api/v1/auth/logout').send({ refreshToken: fay.refreshToken }).expect(200);
+      await api().post('/api/v1/auth/refresh').send({ refreshToken: fay.refreshToken }).expect(401);
+    });
+  });
+
+  describe('library', () => {
+    it('adds, changes and removes entries, and only known titles', async () => {
+      const gus = await register('gus', { starterItemIds: [] });
+
+      await api().post('/api/v1/library').set(auth(gus)).send({ itemId: 'tmm_unknown' }).expect(404);
+
+      const added = await api()
+        .post('/api/v1/library')
+        .set(auth(gus))
+        .send({ itemId: 'mbr_made-in-lagos', status: 'on-repeat', rating: 5 })
+        .expect(201);
+
+      expect(added.body.data).toEqual(
+        expect.objectContaining({
+          status: 'on-repeat',
+          rating: 5,
+          item: expect.objectContaining({ title: 'Made in Lagos', motif: expect.any(Number) }),
+        }),
+      );
+
+      await api().post('/api/v1/library').set(auth(gus)).send({ itemId: 'mbr_made-in-lagos' }).expect(409);
+
+      const id = added.body.data.id as string;
+
+      await api()
+        .patch(`/api/v1/library/${id}`)
+        .set(auth(gus))
+        .send({ rating: 3 })
+        .expect(200)
+        .expect((response) => expect(response.body.data.rating).toBe(3));
+
+      const other = await register('hal');
+
+      await api().get(`/api/v1/library/${id}`).set(auth(other)).expect(404);
+      await api().delete(`/api/v1/library/${id}`).set(auth(gus)).expect(200);
+      await api().get(`/api/v1/library/${id}`).set(auth(gus)).expect(404);
+      await api().get('/api/v1/library/not-a-uuid').set(auth(gus)).expect(404);
+    });
+  });
+
+  describe('playlists, groups and invite codes', () => {
+    it('shares a private playlist through its code', async () => {
+      const owner = await register('ivy');
+      const friend = await register('jay');
+
+      const created = await api()
+        .post('/api/v1/playlists')
+        .set(auth(owner))
+        .send({ title: 'Friday movies', visibility: 'private' })
+        .expect(201);
+      const playlist = created.body.data as { id: string; inviteCode: string };
+
+      expect(playlist.inviteCode).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+
+      await api().get(`/api/v1/playlists/${playlist.id}`).expect(403);
+      await api().get(`/api/v1/playlists/${playlist.id}`).set(auth(friend)).expect(403);
+      await api()
+        .post(`/api/v1/playlists/${playlist.id}/items`)
+        .set(auth(friend))
+        .send({ itemIds: ['tmm_954'] })
+        .expect(403);
+
+      const code = playlist.inviteCode.toLowerCase().replace('-', ' ');
+      const resolved = await api().post('/api/v1/invites/resolve').set(auth(friend)).send({ code }).expect(200);
+
+      expect(resolved.body.data).toEqual({
+        type: 'playlist',
+        id: playlist.id,
+        name: 'Friday movies',
+        alreadyMember: false,
+      });
+
+      await api().post('/api/v1/invites/accept').set(auth(friend)).send({ code }).expect(200);
+      await api().post('/api/v1/invites/accept').set(auth(friend)).send({ code }).expect(200);
+
+      const ownerNotes = await api().get('/api/v1/notifications').set(auth(owner)).expect(200);
+
+      expect(ownerNotes.body.data.filter((note: { title: string }) => note.title.includes('joined'))).toHaveLength(1);
+
+      const withItems = await api()
+        .post(`/api/v1/playlists/${playlist.id}/items`)
+        .set(auth(friend))
+        .send({ itemIds: ['tmm_56292', 'tmm_954', 'tmm_56292', 'nope'] })
+        .expect(200);
+
+      expect(withItems.body.data.items.map((item: { id: string }) => item.id)).toEqual(['tmm_56292', 'tmm_954']);
+      expect(withItems.body.data.members).toHaveLength(2);
+
+      await api().patch(`/api/v1/playlists/${playlist.id}`).set(auth(friend)).send({ title: 'Mine now' }).expect(403);
+
+      const reset = await api().post(`/api/v1/playlists/${playlist.id}/invite`).set(auth(owner)).expect(200);
+
+      expect(reset.body.data.inviteCode).not.toBe(playlist.inviteCode);
+      await api()
+        .post('/api/v1/invites/resolve')
+        .set(auth(friend))
+        .send({ code })
+        .expect(404)
+        .expect((response) => expect(response.body.error.code).toBe('INVALID_CODE'));
+
+      const friendList = await api().get('/api/v1/playlists').set(auth(friend)).expect(200);
+
+      expect(friendList.body.data.map((row: { id: string }) => row.id)).toEqual([playlist.id]);
+
+      await api().delete(`/api/v1/playlists/${playlist.id}`).set(auth(friend)).expect(200);
+      await api()
+        .get(`/api/v1/playlists/${playlist.id}`)
+        .set(auth(owner))
+        .expect(200)
+        .expect((response) => expect(response.body.data.members).toHaveLength(1));
+      await api().delete(`/api/v1/playlists/${playlist.id}`).set(auth(owner)).expect(200);
+      await api().get(`/api/v1/playlists/${playlist.id}`).set(auth(owner)).expect(404);
+    });
+
+    it('lets group members file playlists under the group', async () => {
+      const owner = await register('kai');
+      const friend = await register('lou');
+      const group = (
+        await api()
+          .post('/api/v1/groups')
+          .set(auth(owner))
+          .send({ name: 'Afro circle', visibility: 'public' })
+          .expect(201)
+      ).body.data as { id: string; inviteCode: string };
+
+      await api().post('/api/v1/playlists').set(auth(friend)).send({ title: 'Ours', groupId: group.id }).expect(403);
+      await api().post('/api/v1/invites/accept').set(auth(friend)).send({ code: group.inviteCode }).expect(200);
+      await api()
+        .post('/api/v1/playlists')
+        .set(auth(friend))
+        .send({ title: 'Ours', groupId: group.id, visibility: 'public' })
+        .expect(201);
+
+      const seen = await api().get(`/api/v1/groups/${group.id}`).expect(200);
+
+      expect(seen.body.data).toEqual(
+        expect.objectContaining({ inviteCode: '', playlists: [expect.objectContaining({ title: 'Ours' })] }),
+      );
+      expect(seen.body.data.members).toHaveLength(2);
+
+      await api().delete(`/api/v1/groups/${group.id}`).set(auth(owner)).expect(200);
+      await api().get(`/api/v1/groups/${group.id}`).expect(404);
+
+      const playlists = await api().get('/api/v1/playlists').set(auth(friend)).expect(200);
+
+      expect(playlists.body.data[0]).toEqual(expect.objectContaining({ title: 'Ours', groupId: null }));
+    });
+  });
+
+  describe('people', () => {
+    it('shows public profiles and hides private ones', async () => {
+      const max = await register('max');
+
+      await api().patch('/api/v1/me').set(auth(max)).send({ isProfilePublic: false }).expect(200);
+
+      const self = await api().get('/api/v1/users/max').set(auth(max)).expect(200);
+
+      expect(self.body.data).toEqual(
+        expect.objectContaining({ isPrivate: false, stats: expect.objectContaining({ movie: 1 }) }),
+      );
+
+      const visitor = await api().get('/api/v1/users/max').expect(200);
+
+      expect(visitor.body.data).toEqual(expect.objectContaining({ isPrivate: true, library: [] }));
+
+      const people = await api().get('/api/v1/people').set(auth(max)).expect(200);
+
+      expect(people.body.data.map((person: { handle: string }) => person.handle)).not.toContain('max');
+      await api().get('/api/v1/users/nobody-here').expect(404);
+    });
+  });
+
+  it('saves search results so they can be added by id', async () => {
+    const nia = await register('nia', { starterItemIds: [] });
+    const search = await api()
+      .get('/api/v1/catalog/search')
+      .query({ q: 'essence', kind: 'track', limit: 1 })
+      .expect(200);
+    const itemId = search.body.data[0].id as string;
+
+    await api()
+      .post('/api/v1/library')
+      .set(auth(nia))
+      .send({ itemId })
+      .expect(201)
+      .expect((response) =>
+        expect(response.body.data.item).toEqual(expect.objectContaining({ id: itemId, album: 'Made in Lagos' })),
+      );
+  });
+
+  it('reports the database in health', async () => {
+    await api()
+      .get('/api/v1/health')
+      .expect(200)
+      .expect((response) => expect(response.body.data.database).toBe('up'));
+  });
+});

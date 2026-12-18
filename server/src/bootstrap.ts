@@ -1,5 +1,6 @@
-import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import type { Logger } from 'pino';
+import { createValidationPipe } from './common/validation/validation-pipe.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { AppLogger, ROOT_LOGGER } from './common/logging/app-logger.js';
 import { requestLogging } from './common/logging/request-logging.middleware.js';
@@ -14,8 +15,13 @@ export const configureApp = (app: INestApplication): void => {
   app.useLogger(app.get(AppLogger));
   app.use(requestLogging(app.get<Logger>(ROOT_LOGGER)));
   app.setGlobalPrefix(API_PREFIX);
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new AllExceptionsFilter(app.get(AppLogger), config));
-  app.enableCors({ origin: config.corsOrigins, methods: ['GET'], exposedHeaders: ['x-request-id'] });
+  app.enableCors({
+    origin: config.corsOrigins,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    exposedHeaders: ['x-request-id'],
+  });
   app.enableShutdownHooks();
 };

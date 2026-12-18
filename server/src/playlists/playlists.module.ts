@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { PlaylistItemEntity } from './playlist-item.entity.js';
+import { PlaylistMemberEntity } from './playlist-member.entity.js';
+import { PlaylistEntity } from './playlist.entity.js';
+import { PlaylistsController } from './playlists.controller.js';
+import { PlaylistsService } from './playlists.service.js';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([PlaylistEntity, PlaylistMemberEntity, PlaylistItemEntity])],
+  controllers: [PlaylistsController],
+  providers: [PlaylistsService],
+  exports: [PlaylistsService],
+})
+export class PlaylistsModule {}

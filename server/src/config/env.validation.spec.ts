@@ -34,4 +34,29 @@ describe('validateEnv', () => {
       'rediss://default:pw@eu1.upstash.io:6379',
     );
   });
+
+  it('leaves the database out by default and wants a signing secret with it', () => {
+    expect(validateEnv(VALID).DATABASE_URL).toBeUndefined();
+    expect(() => validateEnv({ ...VALID, DATABASE_URL: 'postgres://u:p@db.example.com/app' })).toThrow(
+      /JWT_ACCESS_SECRET is required/,
+    );
+    expect(() =>
+      validateEnv({ ...VALID, DATABASE_URL: 'postgres://u:p@db.example.com/app', JWT_ACCESS_SECRET: 'short' }),
+    ).toThrow(/JWT_ACCESS_SECRET/);
+
+    const env = validateEnv({
+      ...VALID,
+      DATABASE_URL: 'postgresql://u:p@db.example.com/app?sslmode=require',
+      JWT_ACCESS_SECRET: 's'.repeat(40),
+    });
+
+    expect(env).toEqual(
+      expect.objectContaining({
+        DATABASE_SSL: 'auto',
+        DATABASE_POOL_MAX: 3,
+        JWT_ACCESS_TTL_SECONDS: 900,
+        REFRESH_TOKEN_TTL_DAYS: 60,
+      }),
+    );
+  });
 });

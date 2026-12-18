@@ -9,6 +9,9 @@ export const REDACTED_PATHS = [
   'authorization',
   '*.token',
   '*.accessToken',
+  '*.refreshToken',
+  '*.password',
+  '*.passwordHash',
 ];
 
 export const createRootLogger = (level: string, pretty: boolean): Logger =>

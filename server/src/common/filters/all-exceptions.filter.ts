@@ -36,7 +36,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         body: {
           code: exception.code,
           message: exception.message,
-          ...(showDetails && exception.details ? { details: exception.details } : {}),
+          ...((showDetails || exception.exposeDetails) && exception.details ? { details: exception.details } : {}),
         },
       };
     }

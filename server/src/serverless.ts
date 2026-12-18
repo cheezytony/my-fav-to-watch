@@ -8,7 +8,7 @@ import { configureApp } from './bootstrap.js';
 let server: Promise<Express> | undefined;
 
 const createServer = async (): Promise<Express> => {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule.forRoot(), { bufferLogs: true });
 
   configureApp(app);
   await app.init();

@@ -27,6 +27,16 @@ export class CacheService {
     return value;
   }
 
+  /** A cached value, or undefined when it is missing or the cache is down. */
+  get<T>(key: string): Promise<T | undefined> {
+    return this.read<T>(key);
+  }
+
+  /** Writes a value; a cache that is down only logs. */
+  set(key: string, value: unknown, ttlSeconds: number): Promise<void> {
+    return this.write(key, value, ttlSeconds);
+  }
+
   /** Which store serves the cache: Redis, or memory when no REDIS_URL is set. */
   get storeKind(): CacheStoreKind {
     return this.store.kind;

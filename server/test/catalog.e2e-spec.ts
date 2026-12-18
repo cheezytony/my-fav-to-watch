@@ -69,7 +69,10 @@ describe('Catalog API (e2e)', () => {
       meta: null,
       error: expect.objectContaining({ code: 'VALIDATION_FAILED' }),
     });
-    expect(Array.isArray(response.body.error.details)).toBe(true);
+    expect(response.body.error.details).toEqual(expect.any(Object));
+    expect(Object.values(response.body.error.details as Record<string, unknown>)).toEqual(
+      expect.arrayContaining([expect.any(String)]),
+    );
   });
 
   it('filters films by genre, country and years, and asks TMDB for an exact year', async () => {
@@ -147,7 +150,7 @@ describe('Catalog API (e2e)', () => {
     const response = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
 
     expect(response.body).toEqual({
-      data: { status: 'ok', cache: 'up', cacheStore: 'memory' },
+      data: { status: 'ok', cache: 'up', cacheStore: 'memory', database: 'off' },
       meta: null,
       error: null,
     });
@@ -157,5 +160,15 @@ describe('Catalog API (e2e)', () => {
     const response = await request(app.getHttpServer()).get('/api/v1/nope').expect(404);
 
     expect(response.body.error.code).toBe('NOT_FOUND');
+  });
+
+  it('answers account routes with 503 when there is no database', async () => {
+    const response = await request(app.getHttpServer()).post('/api/v1/auth/login').send({}).expect(503);
+
+    expect(response.body).toEqual({
+      data: null,
+      meta: null,
+      error: expect.objectContaining({ code: 'ACCOUNTS_UNAVAILABLE' }),
+    });
   });
 });

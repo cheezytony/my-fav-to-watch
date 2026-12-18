@@ -1,5 +1,6 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Inject, Optional, Query } from '@nestjs/common';
 import { type Envelope, ok } from '../common/envelope.js';
+import { CATALOG_ITEM_SINK, type CatalogItemSink } from '../media/media-items.service.js';
 import type { CatalogItem } from './catalog-item.js';
 import { type CatalogFilters, tidyFilters } from './catalog-filters.js';
 import { CatalogService, type SourceStatus } from './catalog.service.js';
@@ -19,7 +20,11 @@ type SearchMeta = {
 
 @Controller('catalog')
 export class CatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(
+    private readonly catalog: CatalogService,
+    /** Saves results so people can add them by id. Missing when there is no database. */
+    @Optional() @Inject(CATALOG_ITEM_SINK) private readonly sink?: CatalogItemSink,
+  ) {}
 
   @Get('search')
   async search(
@@ -27,6 +32,8 @@ export class CatalogController {
   ): Promise<Envelope<CatalogItem[], SearchMeta>> {
     const filters = tidyFilters({ yearFrom, yearTo, genre, country });
     const { items, sources } = await this.catalog.search(q, kind, limit, filters);
+
+    await this.sink?.remember(items);
 
     return ok(items, { query: q, kind, count: items.length, sources, filters, attribution: ATTRIBUTION });
   }

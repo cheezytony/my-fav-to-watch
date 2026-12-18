@@ -1,0 +1,250 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { type DataSource, type EntityManager, In, type Repository } from 'typeorm';
+import { ForbiddenException, NotFoundException } from '../common/errors/app-exceptions.js';
+import { type Page, type PageMeta, pageMeta } from '../common/pagination/pagination.js';
+import { GroupMemberEntity } from '../groups/group-member.entity.js';
+import { GroupEntity } from '../groups/group.entity.js';
+import { InviteCodesService } from '../invites/invite-codes.service.js';
+import { pickPalette } from '../media/cover-style.js';
+import { MediaItemsService } from '../media/media-items.service.js';
+import type { CreatePlaylistDto, UpdatePlaylistDto } from './dto/playlist.dto.js';
+import { PlaylistItemEntity } from './playlist-item.entity.js';
+import { PlaylistMemberEntity } from './playlist-member.entity.js';
+import { PlaylistEntity } from './playlist.entity.js';
+import { type PlaylistView, toPlaylistView } from './playlist.view.js';
+
+const FULL = { owner: true, members: { user: true }, items: { item: true } } as const;
+
+@Injectable()
+export class PlaylistsService {
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @InjectRepository(PlaylistEntity) private readonly playlists: Repository<PlaylistEntity>,
+    @InjectRepository(PlaylistMemberEntity) private readonly members: Repository<PlaylistMemberEntity>,
+    @InjectRepository(PlaylistItemEntity) private readonly items: Repository<PlaylistItemEntity>,
+    private readonly media: MediaItemsService,
+    private readonly codes: InviteCodesService,
+  ) {}
+
+  /** Playlists the person belongs to, most recently changed first. */
+  async list(userId: string, page: Page): Promise<{ items: PlaylistView[]; meta: PageMeta }> {
+    const [ids, total] = await this.playlists
+      .createQueryBuilder('playlist')
+      .select(['playlist.id', 'playlist.updatedAt'])
+      .innerJoin('playlist.members', 'member', 'member.user_id = :userId', { userId })
+      .orderBy('playlist.updatedAt', 'DESC')
+      .skip(page.skip)
+      .take(page.pageSize)
+      .getManyAndCount();
+
+    return {
+      items: await this.loadMany(
+        ids.map((row) => row.id),
+        userId,
+      ),
+      meta: pageMeta(page, total),
+    };
+  }
+
+  /** A person's public playlists, for their profile. */
+  async listPublicOwnedBy(ownerId: string, viewerId: string | null): Promise<PlaylistView[]> {
+    const rows = await this.playlists.find({
+      select: { id: true },
+      where: { ownerId, visibility: 'public' },
+      order: { updatedAt: 'DESC' },
+      take: 50,
+    });
+
+    return this.loadMany(
+      rows.map((row) => row.id),
+      viewerId,
+    );
+  }
+
+  async get(id: string, viewerId: string | null): Promise<PlaylistView> {
+    const playlist = await this.findFull(id);
+
+    if (playlist.visibility === 'private' && !this.isMember(playlist, viewerId)) {
+      throw new ForbiddenException('This playlist is private. Ask for an invite code.');
+    }
+
+    return toPlaylistView(playlist, viewerId);
+  }
+
+  async create(userId: string, input: CreatePlaylistDto): Promise<PlaylistView> {
+    const groupId = input.groupId || null;
+
+    if (groupId) {
+      await this.requireGroupMember(groupId, userId);
+    }
+
+    const id = await this.dataSource.transaction(async (manager) => {
+      const playlist = await manager.getRepository(PlaylistEntity).save(
+        manager.getRepository(PlaylistEntity).create({
+          title: input.title,
+          description: input.description ?? '',
+          visibility: input.visibility ?? 'private',
+          ownerId: userId,
+          inviteCode: await this.codes.unused(manager),
+          palette: pickPalette(input.title),
+          groupId,
+        }),
+      );
+
+      await manager.getRepository(PlaylistMemberEntity).insert({ playlistId: playlist.id, userId });
+
+      return playlist.id;
+    });
+
+    return this.get(id, userId);
+  }
+
+  async update(userId: string, id: string, changes: UpdatePlaylistDto): Promise<PlaylistView> {
+    const playlist = await this.findBare(id);
+
+    if (playlist.ownerId !== userId) {
+      throw new ForbiddenException('Only the person who made this playlist can change it.');
+    }
+
+    Object.assign(playlist, Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)));
+    await this.playlists.save(playlist);
+
+    return this.get(id, userId);
+  }
+
+  /** The owner deletes the playlist; anyone else leaves it. */
+  async remove(userId: string, id: string): Promise<{ id: string }> {
+    const playlist = await this.findBare(id);
+
+    await this.requireMember(id, userId);
+
+    if (playlist.ownerId === userId) {
+      await this.playlists.softRemove(playlist);
+    } else {
+      await this.members.delete({ playlistId: id, userId });
+    }
+
+    return { id };
+  }
+
+  /** Adds known titles that aren't there yet, after the ones already in it. */
+  async addItems(userId: string, id: string, itemIds: string[]): Promise<PlaylistView> {
+    await this.findBare(id);
+    await this.requireMember(id, userId);
+
+    const known = await this.media.knownIds([...new Set(itemIds)]);
+
+    if (known.length === 0) {
+      throw new NotFoundException('Those titles', 'UNKNOWN_TITLE');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      // Lock the playlist row so two people adding at once get distinct positions.
+      await manager.getRepository(PlaylistEntity).findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+
+      const repository = manager.getRepository(PlaylistItemEntity);
+      const present = await repository.find({ select: { itemId: true, position: true }, where: { playlistId: id } });
+      const have = new Set(present.map((row) => row.itemId));
+      const fresh = known.filter((itemId) => !have.has(itemId));
+      const start = present.reduce((highest, row) => Math.max(highest, row.position), -1) + 1;
+
+      if (fresh.length > 0) {
+        await repository.insert(
+          fresh.map((itemId, index) => ({ playlistId: id, itemId, position: start + index, addedById: userId })),
+        );
+        await this.touch(manager, id);
+      }
+    });
+
+    return this.get(id, userId);
+  }
+
+  async removeItem(userId: string, id: string, itemId: string): Promise<PlaylistView> {
+    await this.findBare(id);
+    await this.requireMember(id, userId);
+
+    const { affected } = await this.items.delete({ playlistId: id, itemId });
+
+    if (affected) {
+      await this.touch(this.dataSource.manager, id);
+    }
+
+    return this.get(id, userId);
+  }
+
+  async resetCode(userId: string, id: string): Promise<PlaylistView> {
+    const playlist = await this.findBare(id);
+
+    if (playlist.ownerId !== userId) {
+      throw new ForbiddenException('Only the person who made this playlist can reset its code.');
+    }
+
+    playlist.inviteCode = await this.codes.unused();
+    await this.playlists.save(playlist);
+
+    return this.get(id, userId);
+  }
+
+  private async loadMany(ids: string[], viewerId: string | null): Promise<PlaylistView[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const rows = await this.playlists.find({ where: { id: In(ids) }, relations: FULL });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+
+    return ids.flatMap((id) => {
+      const row = byId.get(id);
+
+      return row ? [toPlaylistView(row, viewerId)] : [];
+    });
+  }
+
+  private async findFull(id: string): Promise<PlaylistEntity> {
+    const playlist = await this.playlists.findOne({ where: { id }, relations: FULL });
+
+    if (!playlist) {
+      throw new NotFoundException('That playlist');
+    }
+
+    return playlist;
+  }
+
+  private async findBare(id: string): Promise<PlaylistEntity> {
+    const playlist = await this.playlists.findOne({ where: { id } });
+
+    if (!playlist) {
+      throw new NotFoundException('That playlist');
+    }
+
+    return playlist;
+  }
+
+  private isMember(playlist: PlaylistEntity, viewerId: string | null): boolean {
+    return viewerId !== null && (playlist.members ?? []).some((member) => member.userId === viewerId);
+  }
+
+  private async requireMember(playlistId: string, userId: string): Promise<void> {
+    if (!(await this.members.exists({ where: { playlistId, userId } }))) {
+      throw new ForbiddenException('Join with an invite code first.');
+    }
+  }
+
+  private async requireGroupMember(groupId: string, userId: string): Promise<void> {
+    const manager = this.dataSource.manager;
+
+    if (!(await manager.getRepository(GroupEntity).exists({ where: { id: groupId } }))) {
+      throw new NotFoundException('That group');
+    }
+
+    if (!(await manager.getRepository(GroupMemberEntity).exists({ where: { groupId, userId } }))) {
+      throw new ForbiddenException('Join that group with an invite code first.');
+    }
+  }
+
+  /** A change to the items counts as a change to the playlist, so it moves to the top of lists. */
+  private async touch(manager: EntityManager, id: string): Promise<void> {
+    await manager.getRepository(PlaylistEntity).update({ id }, { updatedAt: new Date() });
+  }
+}

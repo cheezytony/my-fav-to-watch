@@ -15,6 +15,11 @@ export class AppConfigService {
     return this.get('NODE_ENV') === 'production';
   }
 
+  /** True when Postgres is set up, so accounts and libraries are served. */
+  get hasDatabase(): boolean {
+    return Boolean(this.get('DATABASE_URL'));
+  }
+
   get corsOrigins(): string[] | '*' {
     const raw = this.get('CORS_ORIGINS').trim();
 

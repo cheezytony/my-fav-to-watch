@@ -1,0 +1,31 @@
+import { type MediaItemView, toMediaItemView } from '../media/media-item.js';
+import type { EntryStatus, LibraryEntryEntity } from './library-entry.entity.js';
+
+export type LibraryEntryView = {
+  id: string;
+  userId: string;
+  item: MediaItemView;
+  status: EntryStatus;
+  rating: number;
+  note: string;
+  isPublic: boolean;
+  addedAt: string;
+};
+
+/** Needs the entry loaded with its item. */
+export const toLibraryEntryView = (row: LibraryEntryEntity): LibraryEntryView => {
+  if (!row.item) {
+    throw new Error(`Library entry ${row.id} was loaded without its item`);
+  }
+
+  return {
+    id: row.id,
+    userId: row.userId,
+    item: toMediaItemView(row.item),
+    status: row.status,
+    rating: row.rating,
+    note: row.note,
+    isPublic: row.isPublic,
+    addedAt: row.createdAt.toISOString(),
+  };
+};

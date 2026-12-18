@@ -14,6 +14,12 @@ export type Env = {
   REDIS_URL?: string;
   CORS_ORIGINS: string;
   UPSTREAM_TIMEOUT_MS: number;
+  DATABASE_URL?: string;
+  DATABASE_SSL: 'auto' | 'require' | 'off';
+  DATABASE_POOL_MAX: number;
+  JWT_ACCESS_SECRET?: string;
+  JWT_ACCESS_TTL_SECONDS: number;
+  REFRESH_TOKEN_TTL_DAYS: number;
 };
 
 export const ENV_SCHEMA = Joi.object<Env, true>({
@@ -48,6 +54,23 @@ export const ENV_SCHEMA = Joi.object<Env, true>({
     .optional(),
   CORS_ORIGINS: Joi.string().default('*'),
   UPSTREAM_TIMEOUT_MS: Joi.number().integer().min(500).max(30_000).default(8_000),
+  // Accounts, libraries, playlists and groups live in Postgres. Without it only catalog search runs.
+  DATABASE_URL: Joi.string()
+    .uri({ scheme: ['postgres', 'postgresql'] })
+    .empty('')
+    .optional(),
+  // auto: TLS for any host but localhost, which is what hosted Postgres (Neon, Supabase) needs.
+  DATABASE_SSL: Joi.string().valid('auto', 'require', 'off').default('auto'),
+  // Serverless instances each hold their own pool, so keep it small.
+  DATABASE_POOL_MAX: Joi.number().integer().min(1).max(50).default(3),
+  // Signs access tokens. Needed whenever DATABASE_URL is set; use 32+ random characters.
+  JWT_ACCESS_SECRET: Joi.string()
+    .min(32)
+    .empty('')
+    .when('DATABASE_URL', { is: Joi.exist(), then: Joi.required(), otherwise: Joi.optional() })
+    .messages({ 'any.required': 'JWT_ACCESS_SECRET is required when DATABASE_URL is set' }),
+  JWT_ACCESS_TTL_SECONDS: Joi.number().integer().min(60).max(86_400).default(900),
+  REFRESH_TOKEN_TTL_DAYS: Joi.number().integer().min(1).max(365).default(60),
 });
 
 /** Validates the environment once at boot and stops the process on the first bad value. */
