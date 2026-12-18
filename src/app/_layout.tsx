@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactElement, useEffect } from 'react';
@@ -6,7 +6,8 @@ import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BlankStack } from 'react-native-screen-transitions/expo-router';
-import { queryClient } from '@/api/query-client';
+import { watchAppFocus } from '@/api/app-focus';
+import { CACHE_BUSTER, CACHE_MAX_AGE, queryClient, queryPersister, shouldKeepOnDevice } from '@/api/query-client';
 import { AuthProvider } from '@/context/auth-context';
 import { SheetProvider } from '@/context/sheet-context';
 import { pushTransition, sheetTransition } from '@/navigation/transitions';
@@ -60,6 +61,7 @@ const RootLayout = (): ReactElement | null => {
   const [fontsLoaded] = useFonts(FONT_ASSETS);
 
   useEffect(loadWebFonts, []);
+  useEffect(watchAppFocus, []);
 
   if (!fontsLoaded && Platform.OS !== 'web') {
     return <View style={{ flex: 1, backgroundColor: COLORS.bg.base }} />;
@@ -68,14 +70,24 @@ const RootLayout = (): ReactElement | null => {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: COLORS.bg.base }}>
       <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={{
+            persister: queryPersister,
+            maxAge: CACHE_MAX_AGE,
+            buster: CACHE_BUSTER,
+            dehydrateOptions: { shouldDehydrateQuery: shouldKeepOnDevice },
+          }}
+          // The device copy shows at once; then everything is fetched again so it matches the server.
+          onSuccess={() => queryClient.invalidateQueries()}
+        >
           <AuthProvider>
             <SheetProvider>
               <StatusBar style="dark" />
               <RootStack />
             </SheetProvider>
           </AuthProvider>
-        </QueryClientProvider>
+        </PersistQueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

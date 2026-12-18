@@ -2,8 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '@/api/client';
+import { queryPersister } from '@/api/query-client';
 import { getTokens, setSessionExpiredHandler, setTokens, setTokensRefreshedHandler } from '@/api/token-store';
-import type { User } from '@/types';
+import type { ApiEnvelope, User } from '@/types';
 
 export type AuthStatus = 'loading' | 'guest' | 'signed-in';
 
@@ -66,6 +67,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactElemen
       }
 
       setStatus(stored ? 'signed-in' : 'guest');
+
+      if (stored) {
+        // The stored profile shows at once; the server's copy replaces it when it arrives.
+        void api
+          .get<ApiEnvelope<User>>('/me')
+          .then(({ data }) => {
+            if (active && data.data) {
+              setSession((current) => {
+                const next = current ? { ...current, user: data.data as User } : current;
+
+                if (next) {
+                  void writeSession(next);
+                }
+
+                return next;
+              });
+            }
+          })
+          .catch(() => undefined);
+      }
     });
 
     return () => {
@@ -79,7 +100,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactElemen
     setStatus('guest');
     queryClient.clear();
 
-    await writeSession(null);
+    await Promise.all([writeSession(null), queryPersister.removeClient()]);
   }, [queryClient]);
 
   const signOut = useCallback(async (): Promise<void> => {
