@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Optional, Query, Res } from '@nestjs/common';
+import { Controller, Get, Headers, Inject, Optional, Param, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { type Envelope, ok } from '../common/envelope.js';
 import { CATALOG_ITEM_SINK, type CatalogItemSink } from '../media/media-items.service.js';
@@ -7,6 +7,9 @@ import { type CatalogFilters, tidyFilters } from './catalog-filters.js';
 import { CatalogService, type SourceStatus } from './catalog.service.js';
 import { SearchCatalogQueryDto } from './dto/search-catalog.query.js';
 import { SuggestionsQueryDto } from './dto/suggestions.query.js';
+import { LinksQueryDto } from './dto/links.query.js';
+import { LinksService } from './links/links.service.js';
+import { DEFAULT_REGION, LINKS_ATTRIBUTION, type MediaLinks, REGION_PATTERN } from './links/media-links.js';
 
 export const ATTRIBUTION =
   'Film and show data from TMDB. Music data from MusicBrainz and the Cover Art Archive, or Apple iTunes when MusicBrainz is down.';
@@ -17,6 +20,8 @@ type SuggestionsMeta = {
   sources: Record<string, SourceStatus>;
   attribution: string;
 };
+
+type LinksMeta = { cached: boolean; attribution: string };
 
 type SearchMeta = {
   query: string;
@@ -32,6 +37,7 @@ type SearchMeta = {
 export class CatalogController {
   constructor(
     private readonly catalog: CatalogService,
+    private readonly links: LinksService,
     /** Saves results so people can add them by id. Missing when there is no database. */
     @Optional() @Inject(CATALOG_ITEM_SINK) private readonly sink?: CatalogItemSink,
   ) {}
@@ -62,5 +68,26 @@ export class CatalogController {
     response.setHeader('X-Cache', cached ? 'HIT' : 'MISS');
 
     return ok(items, { count: items.length, cached, sources, attribution: ATTRIBUTION });
+  }
+
+  /**
+   * Where a title can be played: music apps for an album or track, streaming services, rentals and
+   * shops for a film or show. The country is the one asked for, else the one Vercel sees the
+   * request come from.
+   */
+  @Get('items/:id/links')
+  async itemLinks(
+    @Param('id') id: string,
+    @Query() { region, title, creator }: LinksQueryDto,
+    @Headers('x-vercel-ip-country') seenCountry: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<Envelope<MediaLinks, LinksMeta>> {
+    const country = region ?? (REGION_PATTERN.test(seenCountry ?? '') ? (seenCountry as string) : DEFAULT_REGION);
+    const subject = await this.links.subject(id, { title, creator });
+    const { value, cached } = await this.links.linksFor(subject, country);
+
+    response.setHeader('X-Cache', cached ? 'HIT' : 'MISS');
+
+    return ok(value, { cached, attribution: LINKS_ATTRIBUTION });
   }
 }

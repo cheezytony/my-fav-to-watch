@@ -432,6 +432,14 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       );
   });
 
+  it('names a saved title from the database when the app sends no title for its links', async () => {
+    const response = await api().get('/api/v1/catalog/items/tmm_954/links?region=NG').expect(200);
+
+    expect(response.body.data.offers.stream[1]).toEqual(
+      expect.objectContaining({ name: 'Netflix', url: 'https://www.netflix.com/search?q=Mission%3A%20Impossible' }),
+    );
+  });
+
   it('reports the database in health', async () => {
     await api()
       .get('/api/v1/health')

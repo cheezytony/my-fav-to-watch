@@ -7,9 +7,10 @@ import { type CatalogFilters, exactYear, genreMatches, hasFilters, yearInRange }
 import type { CatalogItem } from '../catalog-item.js';
 import { yearOf } from '../text.js';
 import { mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
+import type { TmdbWatchProviders } from './tmdb-watch.types.js';
 import type { TmdbMovieDetails, TmdbSearchResponse, TmdbShowDetails } from './tmdb.types.js';
 
-type TmdbMedia = 'movie' | 'tv';
+export type TmdbMedia = 'movie' | 'tv';
 
 type TmdbDetails = TmdbMovieDetails | TmdbShowDetails;
 
@@ -62,6 +63,18 @@ export class TmdbClient {
     const imageBase = this.config.get('TMDB_IMAGE_BASE_URL');
 
     return this.trending<TmdbShowDetails>('tv', limit, (show) => mapTmdbShow(show, imageBase));
+  }
+
+  /** Where a film or show can be streamed, rented or bought, in every country JustWatch covers. */
+  watchProviders(media: TmdbMedia, id: number): Promise<TmdbWatchProviders> {
+    return this.cache.getOrSet(CACHE_KEYS.tmdbWatchProviders(media, id), CACHE_TTL.watchProviders, () =>
+      this.get<TmdbWatchProviders>(`/${media}/${id}/watch/providers`),
+    );
+  }
+
+  /** Small logos for the watch providers, from the same image host as posters. */
+  logoBase(): string {
+    return this.config.get('TMDB_IMAGE_BASE_URL').replace(/\/w\d+$/, '/w92');
   }
 
   private async trending<T extends TmdbDetails>(

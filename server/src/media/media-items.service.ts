@@ -9,7 +9,11 @@ import { fromCatalogItem } from './media-item.js';
 /** Hands catalog search results to the database. Catalog search uses it only when one is set up. */
 export const CATALOG_ITEM_SINK = Symbol('CATALOG_ITEM_SINK');
 
-export type CatalogItemSink = { remember(items: CatalogItem[]): Promise<void> };
+export type CatalogItemSink = {
+  remember(items: CatalogItem[]): Promise<void>;
+  /** The saved title with this id, or null. */
+  find(id: string): Promise<Pick<CatalogItem, 'id' | 'kind' | 'title' | 'creator'> | null>;
+};
 
 /**
  * Titles people can add. Search results are saved as they are shown, so adding one later needs
@@ -36,6 +40,15 @@ export class MediaItemsService implements CatalogItemSink {
         MediaItemsService.name,
       );
     }
+  }
+
+  async find(id: string): Promise<Pick<CatalogItem, 'id' | 'kind' | 'title' | 'creator'> | null> {
+    const row = await this.items.findOne({
+      select: { id: true, kind: true, title: true, creator: true },
+      where: { id },
+    });
+
+    return row ? { id: row.id, kind: row.kind as CatalogItem['kind'], title: row.title, creator: row.creator } : null;
   }
 
   /** The ids, in the order given, that are known titles. */

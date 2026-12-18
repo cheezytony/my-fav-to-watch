@@ -11,6 +11,7 @@ export type Env = {
   MUSICBRAINZ_BASE_URL: string;
   COVER_ART_BASE_URL: string;
   ITUNES_BASE_URL: string;
+  ODESLI_BASE_URL: string;
   REDIS_URL?: string;
   CORS_ORIGINS: string;
   UPSTREAM_TIMEOUT_MS: number;
@@ -47,6 +48,10 @@ export const ENV_SCHEMA = Joi.object<Env, true>({
   ITUNES_BASE_URL: Joi.string()
     .uri({ scheme: ['https', 'http'] })
     .default('https://itunes.apple.com'),
+  // Matches an album or song across Spotify, YouTube Music, Boomplay and more. No key needed.
+  ODESLI_BASE_URL: Joi.string()
+    .uri({ scheme: ['https', 'http'] })
+    .default('https://api.song.link/v1-alpha.1'),
   // Optional: without it each instance caches in memory. Hosted Redis such as Upstash uses rediss://.
   REDIS_URL: Joi.string()
     .uri({ scheme: ['redis', 'rediss'] })

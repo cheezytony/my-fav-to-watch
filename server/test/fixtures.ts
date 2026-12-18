@@ -186,11 +186,42 @@ export const ITUNES_SONG_SEARCH = {
   ],
 };
 
+export const TMDB_WATCH_PROVIDERS = {
+  id: 954,
+  results: {
+    NG: {
+      link: 'https://www.themoviedb.org/movie/954-mission-impossible/watch?locale=NG',
+      flatrate: [
+        { provider_id: 8, provider_name: 'Netflix', logo_path: '/netflix.jpg', display_priority: 2 },
+        { provider_id: 55, provider_name: 'Showmax', logo_path: '/showmax.jpg', display_priority: 1 },
+      ],
+      rent: [{ provider_id: 2, provider_name: 'Apple TV', logo_path: '/apple.jpg', display_priority: 3 }],
+      ads: [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/netflix.jpg', display_priority: 2 }],
+    },
+    US: {
+      link: 'https://www.themoviedb.org/movie/954-mission-impossible/watch?locale=US',
+      flatrate: [{ provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: '/prime.jpg', display_priority: 1 }],
+    },
+  },
+};
+
+export const ODESLI_LINKS = {
+  pageUrl: 'https://song.link/i/1440833265',
+  linksByPlatform: {
+    spotify: { url: 'https://open.spotify.com/track/0vjeOZ3Ft5jvAi9SBFJm1j' },
+    appleMusic: { url: 'https://geo.music.apple.com/ng/album/_/1440833098?i=1440833265' },
+    youtubeMusic: { url: 'https://music.youtube.com/watch?v=jipQpjUA_o8' },
+    boomplay: { url: 'https://www.boomplay.com/songs/30110330' },
+    deezer: { url: 'javascript:alert(1)' },
+  },
+};
+
 export class FakeHttpClient {
   readonly calls: JsonRequest[] = [];
   tmdbDown = false;
   musicBrainzDown = false;
   itunesDown = false;
+  odesliDown = false;
 
   async getJson<T>(request: JsonRequest): Promise<T> {
     this.calls.push(request);
@@ -203,6 +234,14 @@ export class FakeHttpClient {
       }
 
       return this.tmdb(url.pathname) as T;
+    }
+
+    if (request.source === 'odesli') {
+      if (this.odesliDown) {
+        throw new UpstreamError('odesli', 429, 'odesli answered 429');
+      }
+
+      return ODESLI_LINKS as T;
     }
 
     if (request.source === 'itunes') {
@@ -221,6 +260,10 @@ export class FakeHttpClient {
   }
 
   private tmdb(path: string): unknown {
+    if (path.endsWith('/watch/providers')) {
+      return TMDB_WATCH_PROVIDERS;
+    }
+
     const details = /\/(movie|tv)\/(\d+)$/.exec(path);
 
     if (details) {
