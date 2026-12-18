@@ -19,7 +19,7 @@ export const configureApp = (app: INestApplication): void => {
   app.useGlobalFilters(new AllExceptionsFilter(app.get(AppLogger), config));
   app.enableCors({
     origin: config.corsOrigins,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     exposedHeaders: ['x-request-id', 'x-cache'],
   });

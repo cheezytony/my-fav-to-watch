@@ -225,6 +225,14 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
 
       expect(ids(added)).toEqual(['tmm_954', 'tmm_56292', 'mbr_made-in-lagos']);
 
+      // The web app sends a preflight before the PUT, so the browser has to be told PUT is allowed.
+      await api()
+        .options(order)
+        .set('Origin', 'http://localhost:8081')
+        .set('Access-Control-Request-Method', 'PUT')
+        .expect(204)
+        .expect((response) => expect(response.headers['access-control-allow-methods']).toContain('PUT'));
+
       const reordered = await api()
         .put(order)
         .set(auth(owner))

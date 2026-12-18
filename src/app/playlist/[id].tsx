@@ -214,7 +214,7 @@ const PlaylistScreen = (): ReactElement => {
                       <PressableScale
                         pressScale={MOTION.press.scale.card}
                         accessibilityRole="button"
-                        accessibilityLabel={`Move ${item.title} up to number ${index}`}
+                        accessibilityLabel={index > 0 ? `Move ${item.title} up to number ${index}` : `${item.title} is number 1`}
                         accessibilityState={{ disabled: index === 0 }}
                         disabled={index === 0}
                         hitSlop={6}
@@ -226,7 +226,7 @@ const PlaylistScreen = (): ReactElement => {
                       <PressableScale
                         pressScale={MOTION.press.scale.card}
                         accessibilityRole="button"
-                        accessibilityLabel={`Move ${item.title} down to number ${index + 2}`}
+                        accessibilityLabel={index < data.items.length - 1 ? `Move ${item.title} down to number ${index + 2}` : `${item.title} is last`}
                         accessibilityState={{ disabled: index === data.items.length - 1 }}
                         disabled={index === data.items.length - 1}
                         hitSlop={6}
