@@ -25,6 +25,31 @@ const brokenStore: CacheStore = {
 };
 
 describe('CacheService', () => {
+  it('shares one load between identical lookups that arrive together', async () => {
+    const cache = new CacheService(new MemoryCacheStore(), quietLogger());
+    let loads = 0;
+    let finish: (value: string[]) => void = () => undefined;
+
+    const load = (): Promise<string[]> => {
+      loads += 1;
+
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    };
+
+    const first = cache.lookup('burst', 60, load);
+    const second = cache.lookup('burst', 60, load);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finish(['x']);
+
+    expect(await first).toEqual({ value: ['x'], hit: false });
+    expect(await second).toEqual({ value: ['x'], hit: true });
+    expect(loads).toBe(1);
+    expect(await cache.lookup('burst', 60, load)).toEqual({ value: ['x'], hit: true });
+  });
+
   it('loads once, then serves from the store', async () => {
     const cache = new CacheService(new MemoryCacheStore(), quietLogger());
     let loads = 0;

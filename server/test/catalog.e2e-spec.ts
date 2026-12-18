@@ -63,6 +63,18 @@ describe('Catalog API (e2e)', () => {
     expect(response.body.error.code).toBe('VALIDATION_FAILED');
   });
 
+  it('answers a repeat search from the cache without calling the providers again', async () => {
+    const first = await request(app.getHttpServer()).get('/api/v1/catalog/search?q=mission').expect(200);
+    const callsAfterFirst = test.http.calls.length;
+    const second = await request(app.getHttpServer()).get('/api/v1/catalog/search?q=MISSION ').expect(200);
+
+    expect(first.headers['x-cache']).toBe('MISS');
+    expect(second.headers['x-cache']).toBe('HIT');
+    expect(second.body.meta.cached).toBe(true);
+    expect(second.body.data).toEqual(first.body.data);
+    expect(test.http.calls).toHaveLength(callsAfterFirst);
+  });
+
   it('filters by kind and limit', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/catalog/search?q=essence&kind=track&limit=1')

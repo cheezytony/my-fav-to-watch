@@ -24,7 +24,7 @@ export type SourceStatus = 'ok' | 'unavailable';
 
 type SourceStatuses = Partial<Record<CatalogSource, SourceStatus>>;
 
-export type CatalogSearchResult = { items: CatalogItem[]; sources: SourceStatuses };
+export type CatalogSearchResult = { items: CatalogItem[]; sources: SourceStatuses; cached?: boolean };
 
 type KindResult = { items: CatalogItem[]; sources: SourceStatuses };
 
@@ -56,10 +56,31 @@ export class CatalogService {
     rawFilters: CatalogFilters = {},
   ): Promise<CatalogSearchResult> {
     const filters = tidyFilters(rawFilters);
+    const normalized = normalize(query);
+    // The whole answer is cached too, so a repeat search is one Redis read and no provider call.
+    const { value, hit } = await this.cache.lookup(
+      CACHE_KEYS.searchResult(kind, normalized, limit, filtersKey(filters)),
+      (result: CatalogSearchResult) => this.resultTtl(result, CACHE_TTL.search),
+      () => this.searchUncached(normalized, kind, limit, filters),
+    );
+
+    return { ...value, cached: hit };
+  }
+
+  /** Full answers keep for the usual time; empty ones or ones missing a source only briefly. */
+  private resultTtl(result: CatalogSearchResult, full: number): number {
+    return result.items.length && !Object.values(result.sources).includes('unavailable') ? full : CACHE_TTL.emptySearch;
+  }
+
+  private async searchUncached(
+    normalized: string,
+    kind: SearchKind,
+    limit: number,
+    filters: CatalogFilters,
+  ): Promise<CatalogSearchResult> {
     const kinds: CatalogKind[] = kind === 'all' ? [...CATALOG_KINDS] : [kind];
     // Searching everything asks each kind for half the page, then keeps the best matches.
     const perKind = kind === 'all' ? Math.ceil(limit / 2) : limit;
-    const normalized = normalize(query);
     const settled = await Promise.allSettled(kinds.map((each) => this.searchKind(each, normalized, perKind, filters)));
     const sources: SourceStatuses = {};
     const lists: CatalogItem[][] = [];
@@ -101,15 +122,13 @@ export class CatalogService {
     const screenGenres = [...new Set(genres)].sort();
     const musicGenres = [...new Set(music)].sort();
 
-    return this.cache.getOrSet(
+    const { value, hit } = await this.cache.lookup(
       CACHE_KEYS.suggestions(screenGenres, musicGenres, limit),
-      // A page missing a source is kept briefly, so the full page comes back once it recovers.
-      (result) =>
-        result.items.length && !Object.values(result.sources).includes('unavailable')
-          ? CACHE_TTL.suggestions
-          : CACHE_TTL.emptySearch,
+      (result: CatalogSearchResult) => this.resultTtl(result, CACHE_TTL.suggestions),
       () => this.buildSuggestions(screenGenres, musicGenres, limit),
     );
+
+    return { ...value, cached: hit };
   }
 
   private async buildSuggestions(genres: string[], music: string[], limit: number): Promise<CatalogSearchResult> {

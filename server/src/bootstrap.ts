@@ -21,7 +21,7 @@ export const configureApp = (app: INestApplication): void => {
     origin: config.corsOrigins,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
-    exposedHeaders: ['x-request-id'],
+    exposedHeaders: ['x-request-id', 'x-cache'],
   });
   app.enableShutdownHooks();
 };

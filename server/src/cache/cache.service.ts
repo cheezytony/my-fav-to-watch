@@ -8,23 +8,54 @@ import { CACHE_STORE, type CacheStore, type CacheStoreKind } from './cache-store
  */
 @Injectable()
 export class CacheService {
+  /** Loads under way on this instance, by key. */
+  private readonly inFlight = new Map<string, Promise<unknown>>();
+
   constructor(
     @Inject(CACHE_STORE) private readonly store: CacheStore,
     private readonly logger: AppLogger,
   ) {}
 
   async getOrSet<T>(key: string, ttlSeconds: number | ((value: T) => number), load: () => Promise<T>): Promise<T> {
+    return (await this.lookup(key, ttlSeconds, load)).value;
+  }
+
+  /**
+   * Like getOrSet, and says whether the value came from the cache. Identical lookups that arrive
+   * while one is loading share that load, so a burst of the same search makes one upstream call.
+   */
+  async lookup<T>(
+    key: string,
+    ttlSeconds: number | ((value: T) => number),
+    load: () => Promise<T>,
+  ): Promise<{ value: T; hit: boolean }> {
     const cached = await this.read<T>(key);
 
     if (cached !== undefined) {
-      return cached;
+      return { value: cached, hit: true };
     }
 
-    const value = await load();
+    const running = this.inFlight.get(key) as Promise<T> | undefined;
 
-    await this.write(key, value, typeof ttlSeconds === 'function' ? ttlSeconds(value) : ttlSeconds);
+    if (running) {
+      return { value: await running, hit: true };
+    }
 
-    return value;
+    const loading = (async (): Promise<T> => {
+      const value = await load();
+
+      await this.write(key, value, typeof ttlSeconds === 'function' ? ttlSeconds(value) : ttlSeconds);
+
+      return value;
+    })();
+
+    this.inFlight.set(key, loading);
+
+    try {
+      return { value: await loading, hit: false };
+    } finally {
+      this.inFlight.delete(key);
+    }
   }
 
   /** A cached value, or undefined when it is missing or the cache is down. */

@@ -15,6 +15,8 @@ const digest = (text: string): string => createHash('sha256').update(text).diges
 export const CACHE_KEYS = {
   search: (source: string, kind: string, query: string, limit: number, filters = ''): string =>
     `search:${source}:${kind}:${digest(`${query}|${limit}|${filters}`)}`,
+  searchResult: (kind: string, query: string, limit: number, filters = ''): string =>
+    `search:result:${kind}:${digest(`${query}|${limit}|${filters}`)}`,
   suggestions: (genres: string[], music: string[], limit: number): string =>
     `suggestions:${digest(`${genres.join(',')}|${music.join(',')}|${limit}`)}`,
   tmdbDetails: (media: 'movie' | 'tv', id: number): string => `tmdb:${media}:${id}:details`,
