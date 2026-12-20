@@ -54,6 +54,14 @@ describe('mapTmdbShow', () => {
   });
 });
 
+describe('X-rated titles', () => {
+  it('maps neither a film nor a show that TMDB flags adult', () => {
+    expect(mapTmdbMovie({ id: 5, adult: true, title: 'Flagged', release_date: '2020-01-01' }, IMAGES)).toBeNull();
+    expect(mapTmdbShow({ id: 6, adult: true, name: 'Flagged', first_air_date: '2020-01-01' }, IMAGES)).toBeNull();
+    expect(mapTmdbMovie({ id: 7, adult: false, title: 'Fine', release_date: '2020-01-01' }, IMAGES)).not.toBeNull();
+  });
+});
+
 describe('tmdbCountries', () => {
   it('prefers origin countries, then production countries, and drops bad codes', () => {
     expect(tmdbCountries({ origin_country: ['KR'], production_countries: [{ iso_3166_1: 'US' }] })).toEqual(['KR']);

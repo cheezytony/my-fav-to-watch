@@ -69,6 +69,25 @@ describe('CatalogService', () => {
     expect(app.http.calls.some((call) => call.source === 'itunes')).toBe(false);
   });
 
+  it('leaves X-rated titles out of search, without reading the details of ones the search already flags', async () => {
+    const { items } = await service.search('mission', 'all', 20);
+    const paths = app.http.calls.map((call) => new URL(call.url).pathname);
+
+    expect(items.map((item) => item.id)).not.toContain('tmm_777001');
+    expect(items.map((item) => item.id)).not.toContain('tmm_777002');
+    expect(paths).not.toContain('/3/movie/777001');
+    expect(paths).toContain('/3/movie/777002');
+  });
+
+  it('leaves X-rated titles out of suggestions', async () => {
+    const { items } = await service.suggestions([], [], 20);
+    const ids = items.map((item) => item.id);
+
+    expect(ids).toContain('tmm_353081');
+    expect(ids).not.toContain('tmm_777001');
+    expect(ids).not.toContain('tmm_777002');
+  });
+
   it('answers a repeated search from the cache', async () => {
     await service.search('severance', 'show', 5);
 

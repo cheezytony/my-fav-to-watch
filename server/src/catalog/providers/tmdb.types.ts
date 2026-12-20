@@ -1,7 +1,15 @@
 /** The parts of TMDB's v3 responses that the catalog reads. Everything is optional: upstream data is untrusted. */
 export type TmdbSearchResponse = {
   total_pages?: number;
-  results?: { id?: number; title?: string; name?: string; release_date?: string; first_air_date?: string }[];
+  results?: {
+    id?: number;
+    title?: string;
+    name?: string;
+    release_date?: string;
+    first_air_date?: string;
+    /** TMDB's flag for X-rated titles. */
+    adult?: boolean;
+  }[];
 };
 
 type TmdbCredits = {
@@ -11,6 +19,8 @@ type TmdbCredits = {
 
 export type TmdbMovieDetails = {
   id?: number;
+  /** TMDB's flag for X-rated titles. */
+  adult?: boolean;
   title?: string;
   release_date?: string;
   runtime?: number | null;
@@ -23,6 +33,8 @@ export type TmdbMovieDetails = {
 
 export type TmdbShowDetails = {
   id?: number;
+  /** TMDB's flag for X-rated titles. */
+  adult?: boolean;
   name?: string;
   first_air_date?: string;
   number_of_seasons?: number;

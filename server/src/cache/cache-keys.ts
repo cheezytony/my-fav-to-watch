@@ -17,17 +17,23 @@ export const CACHE_TTL = {
 
 const digest = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 24);
 
+/**
+ * Goes into every search and suggestions key. Raise it when the catalog starts leaving titles out,
+ * such as X-rated ones, so answers cached before the change are never served.
+ */
+const CATALOG_RULES = 'r2';
+
 /** Namespaced keys, entity:id:field. Free text is hashed so a key never carries raw input. */
 export const CACHE_KEYS = {
   search: (source: string, kind: string, query: string, limit: number, filters = '', offset = 0): string =>
-    `search:${source}:${kind}:${digest(`${query}|${limit}|${filters}|${offset}`)}`,
+    `search:${source}:${kind}:${digest(`${CATALOG_RULES}|${query}|${limit}|${filters}|${offset}`)}`,
   searchResult: (kind: string, query: string, limit: number, filters = '', cursor = ''): string =>
-    `search:result:${kind}:${digest(`${query}|${limit}|${filters}|${cursor}`)}`,
+    `search:result:${kind}:${digest(`${CATALOG_RULES}|${query}|${limit}|${filters}|${cursor}`)}`,
   /** One page of TMDB search hits, kept so a later page of ours doesn't fetch the earlier ones again. */
   tmdbSearchPage: (media: 'movie' | 'tv', query: string, year: number | undefined, page: number): string =>
-    `tmdb:${media}:search:${digest(`${query}|${year ?? ''}|${page}`)}`,
+    `tmdb:${media}:search:${digest(`${CATALOG_RULES}|${query}|${year ?? ''}|${page}`)}`,
   suggestions: (genres: string[], music: string[], limit: number): string =>
-    `suggestions:${digest(`${genres.join(',')}|${music.join(',')}|${limit}`)}`,
+    `suggestions:${digest(`${CATALOG_RULES}|${genres.join(',')}|${music.join(',')}|${limit}`)}`,
   tmdbDetails: (media: 'movie' | 'tv', id: number): string => `tmdb:${media}:${id}:details`,
   tmdbGenres: (media: 'movie' | 'tv'): string => `tmdb:genres:${media}`,
   tmdbWatchProviders: (media: 'movie' | 'tv', id: number): string => `tmdb:${media}:${id}:providers`,

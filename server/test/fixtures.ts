@@ -11,6 +11,9 @@ export const TMDB_MOVIE_SEARCH = {
     { id: 353081, title: 'Mission: Impossible - Fallout', release_date: '2018-07-13' },
     { id: 954, title: 'Mission: Impossible', release_date: '1996-05-22' },
     { id: 999999, title: 'Mission: Impossible 9', release_date: '' },
+    // X-rated titles: one flagged in the search answer, one only in its details. Neither may reach the catalog.
+    { id: 777001, title: 'Mission: Explicit', release_date: '2019-01-01', adult: true },
+    { id: 777002, title: 'Mission: Unrated', release_date: '2020-01-01' },
   ],
 };
 
@@ -45,6 +48,20 @@ export const TMDB_MOVIE_DETAILS: Record<number, object> = {
     poster_path: null,
     production_countries: [{ iso_3166_1: 'US' }, { iso_3166_1: 'GB' }],
     credits: { cast: [{ name: 'Tom Cruise', order: 0 }], crew: [{ name: 'Brian De Palma', job: 'Director' }] },
+  },
+  777001: {
+    id: 777001,
+    adult: true,
+    title: 'Mission: Explicit',
+    release_date: '2019-01-01',
+    genres: [{ name: 'Action' }],
+  },
+  777002: {
+    id: 777002,
+    adult: true,
+    title: 'Mission: Unrated',
+    release_date: '2020-01-01',
+    genres: [{ name: 'Action' }],
   },
 };
 

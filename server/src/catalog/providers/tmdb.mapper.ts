@@ -38,12 +38,15 @@ const country = (details: WithCountries): { country?: string } => {
 const poster = (imageBase: string, path: string | null | undefined): { imageUrl?: string } =>
   path && /^\/[\w.-]+$/.test(path) ? { imageUrl: `${imageBase}${path}` } : {};
 
-/** A film with its director, lead cast and runtime, or null when TMDB has no title or year for it. */
+/** X-rated titles never reach the catalog. */
+export const isAdultTitle = (entry: { adult?: boolean }): boolean => entry.adult === true;
+
+/** A film with its director, lead cast and runtime, or null when TMDB has no title or year for it or flags it X-rated. */
 export const mapTmdbMovie = (movie: TmdbMovieDetails, imageBase: string): CatalogItem | null => {
   const year = yearOf(movie.release_date);
   const title = movie.title?.trim();
 
-  if (!movie.id || !title || !year) {
+  if (!movie.id || !title || !year || isAdultTitle(movie)) {
     return null;
   }
 
@@ -68,12 +71,12 @@ export const mapTmdbMovie = (movie: TmdbMovieDetails, imageBase: string): Catalo
   };
 };
 
-/** A show with its network (or creator), lead cast and season count. */
+/** A show with its network (or creator), lead cast and season count, or null when it has no title or year or is flagged X-rated. */
 export const mapTmdbShow = (show: TmdbShowDetails, imageBase: string): CatalogItem | null => {
   const year = yearOf(show.first_air_date);
   const title = show.name?.trim();
 
-  if (!show.id || !title || !year) {
+  if (!show.id || !title || !year || isAdultTitle(show)) {
     return null;
   }
 

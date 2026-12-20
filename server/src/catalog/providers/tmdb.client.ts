@@ -13,7 +13,7 @@ import {
 } from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
 import { yearOf } from '../text.js';
-import { mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
+import { isAdultTitle, mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
 import type { TmdbWatchProviders } from './tmdb-watch.types.js';
 import type { TmdbMovieDetails, TmdbSearchResponse, TmdbShowDetails } from './tmdb.types.js';
 
@@ -97,8 +97,10 @@ export class TmdbClient {
     limit: number,
     map: (details: T) => CatalogItem | null,
   ): Promise<CatalogItem[]> {
+    // Trending takes no include_adult, so X-rated titles are dropped here and again by the mapper.
     const response = await this.get<TmdbSearchResponse>(`/trending/${media}/week?language=en-US`);
     const ids = (response.results ?? [])
+      .filter((result) => !isAdultTitle(result))
       .map((result) => result.id)
       .filter((id): id is number => typeof id === 'number')
       .slice(0, limit);
@@ -191,7 +193,10 @@ export class TmdbClient {
       const results = response.results ?? [];
       const ids = results
         .filter(
-          (result) => typeof result.id === 'number' && yearOf(result.release_date ?? result.first_air_date) !== null,
+          (result) =>
+            typeof result.id === 'number' &&
+            !isAdultTitle(result) &&
+            yearOf(result.release_date ?? result.first_air_date) !== null,
         )
         .map((result) => result.id as number);
 
