@@ -3,7 +3,8 @@ import type { Response } from 'express';
 import { type Envelope, ok } from '../common/envelope.js';
 import { CATALOG_ITEM_SINK, type CatalogItemSink } from '../media/media-items.service.js';
 import type { CatalogItem } from './catalog-item.js';
-import { type CatalogFilters, tidyFilters } from './catalog-filters.js';
+import type { CatalogFilters } from './catalog-filters.js';
+import { searchFilters } from './dto/search-filters.js';
 import { CatalogService, type SourceStatus } from './catalog.service.js';
 import { SearchCatalogQueryDto } from './dto/search-catalog.query.js';
 import { SuggestionsQueryDto } from './dto/suggestions.query.js';
@@ -44,10 +45,11 @@ export class CatalogController {
 
   @Get('search')
   async search(
-    @Query() { q, kind, limit, yearFrom, yearTo, genre, country }: SearchCatalogQueryDto,
+    @Query() query: SearchCatalogQueryDto,
     @Res({ passthrough: true }) response: Response,
   ): Promise<Envelope<CatalogItem[], SearchMeta>> {
-    const filters = tidyFilters({ yearFrom, yearTo, genre, country });
+    const { q, kind, limit } = query;
+    const filters = searchFilters(query);
     const { items, sources, cached = false } = await this.catalog.search(q, kind, limit, filters);
 
     await this.sink?.remember(items);

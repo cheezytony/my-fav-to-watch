@@ -63,7 +63,7 @@ describe('CatalogService', () => {
   it('skips the iTunes fallback for a country search, since iTunes has no country of origin', async () => {
     app.http.musicBrainzDown = true;
 
-    await expect(service.search('made in lagos', 'album', 5, { country: 'NG' })).rejects.toBeInstanceOf(
+    await expect(service.search('made in lagos', 'album', 5, { countries: ['NG'] })).rejects.toBeInstanceOf(
       UpstreamUnavailableException,
     );
     expect(app.http.calls.some((call) => call.source === 'itunes')).toBe(false);

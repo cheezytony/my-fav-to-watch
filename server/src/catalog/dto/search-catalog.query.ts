@@ -1,9 +1,11 @@
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 import { CATALOG_KINDS } from '../catalog-item.js';
-import { COUNTRY_CODE } from '../catalog-filters.js';
+import { COUNTRY_CODE, MAX_FILTER_VALUES } from '../catalog-filters.js';
+import { GENRE_PATTERN, listParam } from './list-param.js';
+import { FILTER_YEARS, IsYearSpanList } from './year-spans.js';
 
-export const FILTER_YEARS = { min: 1870, max: 2100 } as const;
+export { FILTER_YEARS };
 
 const trimmed = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value;
@@ -45,18 +47,37 @@ export class SearchCatalogQueryDto {
   @Max(FILTER_YEARS.max)
   yearTo?: number;
 
-  /** A genre name such as Drama, Sci-fi, Hip-hop or R&B. */
+  /**
+   * Year spans, any of which a title may fall in: "1994", "1990-1999", "-1979" or "2020-", as a
+   * comma list or repeated. yearFrom and yearTo add one more span.
+   */
   @IsOptional()
-  @Transform(trimmed)
-  @IsString()
-  @Length(2, 40)
-  @Matches(/^[\p{L}\p{N}][\p{L}\p{N} &+'-]*$/u, { message: "genre may only hold letters, digits, spaces and & + ' -" })
-  genre?: string;
+  @Transform(listParam)
+  @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES)
+  @IsYearSpanList()
+  years?: string[];
 
-  /** Country of origin as an ISO 3166-1 alpha-2 code, such as NG or GB. */
+  /** Genres such as Drama, Sci-fi, Hip-hop or R&B, any of which a title may have. One, a comma list or repeated. */
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
-  @IsString()
-  @Matches(COUNTRY_CODE, { message: 'country must be a two-letter ISO code such as NG' })
-  country?: string;
+  @Transform(listParam)
+  @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES)
+  @IsString({ each: true })
+  @Length(2, 40, { each: true })
+  @Matches(GENRE_PATTERN, { each: true, message: "genre may only hold letters, digits, spaces and & + ' -" })
+  genre?: string[];
+
+  /** Countries of origin as ISO 3166-1 alpha-2 codes, such as NG or GB, any of which a title may be from. */
+  @IsOptional()
+  @Transform((params: { value: unknown }) => {
+    const list = listParam(params);
+
+    return Array.isArray(list) ? list.map((code) => (typeof code === 'string' ? code.toUpperCase() : code)) : list;
+  })
+  @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES)
+  @IsString({ each: true })
+  @Matches(COUNTRY_CODE, { each: true, message: 'country must be two-letter ISO codes such as NG' })
+  country?: string[];
 }

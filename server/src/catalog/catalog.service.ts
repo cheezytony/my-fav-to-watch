@@ -184,7 +184,7 @@ export class CatalogService {
       return { items: await this.searchSource(primary, kind, query, limit, filters), sources: { [primary]: 'ok' } };
     } catch (error) {
       // iTunes can't filter by country of origin, so a country search has no fallback.
-      if (primary !== 'musicbrainz' || filters.country) {
+      if (primary !== 'musicbrainz' || filters.countries?.length) {
         throw error;
       }
 

@@ -15,17 +15,28 @@ describe('fuzzyQuery', () => {
 
 describe('filterClauses', () => {
   it('adds a date range, a genre tag and a country', () => {
-    expect(filterClauses({ yearFrom: 2010, yearTo: 2019, genre: 'Hip-hop', country: 'NG' }, 'date')).toBe(
+    expect(filterClauses({ years: [{ from: 2010, to: 2019 }], genres: ['Hip-hop'], countries: ['NG'] }, 'date')).toBe(
       ' AND date:[2010 TO 2019] AND tag:"hip-hop" AND country:NG',
     );
   });
 
+  it('joins several values of one filter with OR, and the filters with AND', () => {
+    expect(
+      filterClauses(
+        { years: [{ to: 1979 }, { from: 2010, to: 2019 }], genres: ['Afrobeats', 'Jazz'], countries: ['NG', 'GB'] },
+        'date',
+      ),
+    ).toBe(
+      ' AND (date:[* TO 1979] OR date:[2010 TO 2019]) AND (tag:"afrobeats" OR tag:"jazz") AND (country:NG OR country:GB)',
+    );
+  });
+
   it('leaves an open end of the range open, and adds nothing without filters', () => {
-    expect(filterClauses({ yearTo: 1979 }, 'firstreleasedate')).toBe(' AND firstreleasedate:[* TO 1979]');
+    expect(filterClauses({ years: [{ to: 1979 }] }, 'firstreleasedate')).toBe(' AND firstreleasedate:[* TO 1979]');
     expect(filterClauses({}, 'date')).toBe('');
   });
 
   it('keeps a quote inside the genre from ending the phrase', () => {
-    expect(filterClauses({ genre: 'r"b' }, 'date')).toBe(' AND tag:"r\\"b"');
+    expect(filterClauses({ genres: ['r"b'] }, 'date')).toBe(' AND tag:"r\\"b"');
   });
 });

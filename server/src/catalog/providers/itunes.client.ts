@@ -3,7 +3,7 @@ import { CACHE_KEYS, CACHE_TTL } from '../../cache/cache-keys.js';
 import { CacheService } from '../../cache/cache.service.js';
 import { HttpClient } from '../../common/http/http-client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import { type CatalogFilters, genreMatches, yearInRange } from '../catalog-filters.js';
+import { anyGenreMatches, type CatalogFilters, yearInRange } from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
 import { mapItunesAlbums, mapItunesTracks } from './itunes.mapper.js';
 import type { ItunesSearch } from './itunes.types.js';
@@ -65,7 +65,7 @@ export class ItunesClient {
 
   private keep(items: CatalogItem[], limit: number, filters: CatalogFilters): CatalogItem[] {
     return items
-      .filter((item) => yearInRange(item.year, filters) && (!filters.genre || genreMatches(item.genres, filters.genre)))
+      .filter((item) => yearInRange(item.year, filters) && anyGenreMatches(item.genres, filters))
       .slice(0, limit);
   }
 }

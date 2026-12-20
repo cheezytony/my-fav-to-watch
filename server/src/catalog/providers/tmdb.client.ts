@@ -3,7 +3,14 @@ import { CACHE_KEYS, CACHE_TTL } from '../../cache/cache-keys.js';
 import { CacheService } from '../../cache/cache.service.js';
 import { HttpClient } from '../../common/http/http-client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import { type CatalogFilters, exactYear, genreMatches, hasFilters, yearInRange } from '../catalog-filters.js';
+import {
+  anyCountryMatches,
+  anyGenreMatches,
+  type CatalogFilters,
+  exactYear,
+  hasFilters,
+  yearInRange,
+} from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
 import { yearOf } from '../text.js';
 import { mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
@@ -17,14 +24,11 @@ type TmdbDetails = TmdbMovieDetails | TmdbShowDetails;
 /** Results TMDB returns on one search page. */
 const TMDB_PAGE_SIZE = 20;
 
-/** Genre and country are checked on every genre and country a title has, not only the ones shown. */
+/** Genres and countries are checked on every genre and country a title has, not only the ones shown. */
 const passesTmdbFilters = (details: TmdbDetails, filters: CatalogFilters): boolean => {
   const genres = (details.genres ?? []).map((genre) => genre.name ?? '').filter(Boolean);
 
-  return (
-    (!filters.genre || genreMatches(genres, filters.genre)) &&
-    (!filters.country || tmdbCountries(details).includes(filters.country))
-  );
+  return anyGenreMatches(genres, filters) && anyCountryMatches(tmdbCountries(details), filters);
 };
 
 /**

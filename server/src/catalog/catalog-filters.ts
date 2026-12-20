@@ -1,12 +1,20 @@
 import { normalize } from './text.js';
 
-/** Narrows a search by release years, genre and country of origin (ISO 3166-1 alpha-2). */
+/** A span of release years. Either end may be open: { to: 1979 } is everything up to 1979. */
+export type YearSpan = { from?: number; to?: number };
+
+/**
+ * Narrows a search by release years, genres and countries of origin (ISO 3166-1 alpha-2). A
+ * title passes when it matches any value of each list that is set, and every list that is set.
+ */
 export type CatalogFilters = {
-  yearFrom?: number;
-  yearTo?: number;
-  genre?: string;
-  country?: string;
+  years?: YearSpan[];
+  genres?: string[];
+  countries?: string[];
 };
+
+/** The most values one list may hold, so a search can't grow without bound. */
+export const MAX_FILTER_VALUES = 10;
 
 export const COUNTRY_CODE = /^[A-Z]{2}$/;
 
@@ -37,30 +45,93 @@ export const genreMatches = (genres: string[], wanted: string): boolean => {
   });
 };
 
+const inSpan = (year: number, { from, to }: YearSpan): boolean =>
+  (from === undefined || year >= from) && (to === undefined || year <= to);
+
+/** True when no years are asked for, or the year falls in any of the spans. */
 export const yearInRange = (year: number, filters: CatalogFilters): boolean =>
-  (filters.yearFrom === undefined || year >= filters.yearFrom) &&
-  (filters.yearTo === undefined || year <= filters.yearTo);
+  !filters.years?.length || filters.years.some((span) => inSpan(year, span));
+
+/** True when no genres are asked for, or the title has any of them. */
+export const anyGenreMatches = (genres: string[], filters: CatalogFilters): boolean =>
+  !filters.genres?.length || filters.genres.some((wanted) => genreMatches(genres, wanted));
+
+/** True when no countries are asked for, or the title is from any of them. */
+export const anyCountryMatches = (countries: string[], filters: CatalogFilters): boolean =>
+  !filters.countries?.length || filters.countries.some((wanted) => countries.includes(wanted));
 
 export const hasFilters = (filters: CatalogFilters): boolean =>
-  filters.yearFrom !== undefined || filters.yearTo !== undefined || Boolean(filters.genre) || Boolean(filters.country);
+  Boolean(filters.years?.length || filters.genres?.length || filters.countries?.length);
 
 /** One year asked for exactly, which TMDB can filter on itself. */
-export const exactYear = (filters: CatalogFilters): number | undefined =>
-  filters.yearFrom !== undefined && filters.yearFrom === filters.yearTo ? filters.yearFrom : undefined;
+export const exactYear = (filters: CatalogFilters): number | undefined => {
+  const [only, ...others] = filters.years ?? [];
 
-/** Puts a reversed range the right way round and drops empty values, so equal filters share a cache key. */
-export const tidyFilters = ({ yearFrom, yearTo, genre, country }: CatalogFilters): CatalogFilters => {
-  const [from, to] =
-    yearFrom !== undefined && yearTo !== undefined && yearFrom > yearTo ? [yearTo, yearFrom] : [yearFrom, yearTo];
+  return only && others.length === 0 && only.from !== undefined && only.from === only.to ? only.from : undefined;
+};
+
+const LOWEST = Number.NEGATIVE_INFINITY;
+const HIGHEST = Number.POSITIVE_INFINITY;
+
+/**
+ * Turns reversed spans round, sorts them and joins any that overlap or touch, so the 2000s and
+ * the 2010s become 2000 to 2019. Equal sets of years then look alike.
+ */
+export const mergeYears = (spans: YearSpan[]): YearSpan[] => {
+  const sorted = spans
+    .map(({ from, to }) =>
+      from !== undefined && to !== undefined && from > to ? { from: to, to: from } : { from, to },
+    )
+    .sort((a, b) => (a.from ?? LOWEST) - (b.from ?? LOWEST) || (a.to ?? HIGHEST) - (b.to ?? HIGHEST));
+  const merged: YearSpan[] = [];
+
+  for (const span of sorted) {
+    const last = merged.at(-1);
+
+    if (last && (last.to ?? HIGHEST) + 1 >= (span.from ?? LOWEST)) {
+      last.to = (last.to ?? HIGHEST) >= (span.to ?? HIGHEST) ? last.to : span.to;
+    } else {
+      merged.push({ ...span });
+    }
+  }
+
+  return merged.map(({ from, to }) => ({
+    ...(from !== undefined ? { from } : {}),
+    ...(to !== undefined ? { to } : {}),
+  }));
+};
+
+const uniqueSorted = (values: string[], keyOf: (value: string) => string): string[] => {
+  const byKey = new Map<string, string>();
+
+  for (const value of values) {
+    const key = keyOf(value);
+
+    if (key && !byKey.has(key)) {
+      byKey.set(key, value);
+    }
+  }
+
+  return [...byKey.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value);
+};
+
+/** Merges the years, drops repeats and empty lists and sorts the rest, so equal filters share a cache key. */
+export const tidyFilters = ({ years = [], genres = [], countries = [] }: CatalogFilters): CatalogFilters => {
+  const spans = mergeYears(years);
+  const genreList = uniqueSorted(genres, normalize);
+  const countryList = uniqueSorted(countries, (code) => code);
 
   return {
-    ...(from !== undefined ? { yearFrom: from } : {}),
-    ...(to !== undefined ? { yearTo: to } : {}),
-    ...(genre ? { genre } : {}),
-    ...(country ? { country } : {}),
+    ...(spans.length ? { years: spans } : {}),
+    ...(genreList.length ? { genres: genreList } : {}),
+    ...(countryList.length ? { countries: countryList } : {}),
   };
 };
 
-/** A stable text form of the filters for cache keys. */
+/** A stable text form of tidy filters for cache keys. */
 export const filtersKey = (filters: CatalogFilters): string =>
-  [filters.yearFrom ?? '', filters.yearTo ?? '', normalize(filters.genre ?? ''), filters.country ?? ''].join('|');
+  [
+    `y:${(filters.years ?? []).map(({ from, to }) => `${from ?? ''}-${to ?? ''}`).join(',')}`,
+    `g:${(filters.genres ?? []).map(normalize).join(',')}`,
+    `c:${(filters.countries ?? []).join(',')}`,
+  ].join('|');

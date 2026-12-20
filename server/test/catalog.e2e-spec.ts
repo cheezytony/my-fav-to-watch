@@ -96,6 +96,10 @@ describe('Catalog API (e2e)', () => {
     ['a country that is not a code', '?q=lagos&country=Nigeria'],
     ['a year out of range', '?q=lagos&yearFrom=1200'],
     ['a genre with Lucene syntax', '?q=lagos&genre=pop)%20OR%20tag:(x'],
+    ['a second country that is not a code', '?q=lagos&country=NG,Ghana'],
+    ['a year span that is not one', '?q=lagos&years=1990s'],
+    ['a year span out of range', '?q=lagos&years=2010-2019,1200-1300'],
+    ['more than ten genres', `?q=lagos&genre=${Array.from({ length: 11 }, (_, i) => `Genre${i}`).join(',')}`],
   ])('refuses %s', async (_label, query) => {
     const response = await request(app.getHttpServer()).get(`/api/v1/catalog/search${query}`).expect(400);
 
@@ -117,7 +121,7 @@ describe('Catalog API (e2e)', () => {
       .expect(200);
 
     expect(adventure.body.data.map((item: { id: string }) => item.id)).toEqual(['tmm_954']);
-    expect(adventure.body.meta.filters).toEqual({ genre: 'Adventure', country: 'GB' });
+    expect(adventure.body.meta.filters).toEqual({ genres: ['Adventure'], countries: ['GB'] });
 
     const year = await request(app.getHttpServer())
       .get('/api/v1/catalog/search')
@@ -128,6 +132,45 @@ describe('Catalog API (e2e)', () => {
     expect(test.http.calls.some((call) => call.url.includes('primary_release_year=2018'))).toBe(true);
   });
 
+  it('takes several values of each filter and passes a title that matches any of them', async () => {
+    const ids = async (query: Record<string, string | string[]>): Promise<string[]> => {
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/catalog/search')
+        .query({ q: 'mission', kind: 'movie', ...query })
+        .expect(200);
+
+      return (response.body.data as { id: string }[]).map((item) => item.id).sort();
+    };
+
+    expect(await ids({ genre: 'Adventure,Thriller' })).toEqual(['tmm_353081', 'tmm_954']);
+    expect(await ids({ genre: ['Adventure', 'Comedy'] })).toEqual(['tmm_954']);
+    expect(await ids({ country: 'kr,GB' })).toEqual(['tmm_954']);
+    expect(await ids({ years: '1990-1999,2018' })).toEqual(['tmm_353081', 'tmm_954']);
+    expect(await ids({ years: '-1979,2020-' })).toEqual([]);
+    expect(await ids({ years: '1990-1999', genre: 'Thriller,Adventure', country: 'US' })).toEqual(['tmm_954']);
+  });
+
+  it('echoes the filters merged and sorted, old single values included', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({
+        q: 'mission',
+        kind: 'movie',
+        years: '2000-2009',
+        yearFrom: 2010,
+        yearTo: 2019,
+        genre: 'Thriller,Action',
+        country: 'US',
+      })
+      .expect(200);
+
+    expect(response.body.meta.filters).toEqual({
+      years: [{ from: 2000, to: 2019 }],
+      genres: ['Action', 'Thriller'],
+      countries: ['US'],
+    });
+  });
+
   it('puts music filters into the MusicBrainz query', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/catalog/search')
@@ -136,6 +179,22 @@ describe('Catalog API (e2e)', () => {
     const query = new URL(test.http.calls.at(-1)?.url ?? 'http://x').searchParams.get('query');
 
     expect(query).toContain('AND date:[2020 TO 2029] AND tag:"afrobeats" AND country:NG');
+
+    await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({
+        q: 'made in lagos',
+        kind: 'album',
+        genre: 'Afrobeats,Afropop',
+        country: 'NG,GH',
+        years: '2010-2019,2020-2029',
+      })
+      .expect(200);
+    const several = new URL(test.http.calls.at(-1)?.url ?? 'http://x').searchParams.get('query');
+
+    expect(several).toContain(
+      'AND date:[2010 TO 2029] AND (tag:"afrobeats" OR tag:"afropop") AND (country:GH OR country:NG)',
+    );
     expect(response.body.data[0]).toEqual(expect.objectContaining({ title: 'Made in Lagos', country: 'NG' }));
   });
 
