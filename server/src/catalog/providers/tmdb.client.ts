@@ -15,7 +15,7 @@ import type { CatalogItem } from '../catalog-item.js';
 import { yearOf } from '../text.js';
 import { isAdultTitle, mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
 import type { TmdbWatchProviders } from './tmdb-watch.types.js';
-import type { TmdbMovieDetails, TmdbSearchResponse, TmdbShowDetails } from './tmdb.types.js';
+import type { TmdbMovieDetails, TmdbPerson, TmdbSearchResponse, TmdbShowDetails } from './tmdb.types.js';
 
 export type TmdbMedia = 'movie' | 'tv';
 
@@ -85,6 +85,23 @@ export class TmdbClient {
     return this.cache.getOrSet(CACHE_KEYS.tmdbWatchProviders(media, id), CACHE_TTL.watchProviders, () =>
       this.get<TmdbWatchProviders>(`/${media}/${id}/watch/providers`),
     );
+  }
+
+  /** A film's or show's details with its credits, as TMDB sends them. Cached for a week. */
+  titleDetails<T extends TmdbDetails>(media: TmdbMedia, id: number): Promise<T> {
+    return this.details<T>(media, id);
+  }
+
+  /** A person with every film and show they acted in or worked on. Cached for a day. */
+  person(id: number): Promise<TmdbPerson> {
+    return this.cache.getOrSet(CACHE_KEYS.tmdbPerson(id), CACHE_TTL.browse, () =>
+      this.get<TmdbPerson>(`/person/${id}?append_to_response=combined_credits&language=en-US`),
+    );
+  }
+
+  /** Posters and profile photos come from the same image host. */
+  imageBase(): string {
+    return this.config.get('TMDB_IMAGE_BASE_URL');
   }
 
   /** Small logos for the watch providers, from the same image host as posters. */

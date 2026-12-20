@@ -11,6 +11,8 @@ export const CACHE_TTL = {
   watchProviders: 12 * 60 * 60,
   /** Music links rarely change. */
   listenLinks: 7 * 24 * 60 * 60,
+  /** Person, artist and title pages: filmographies and discographies grow, so a day at most. */
+  browse: 24 * 60 * 60,
   /** Links built only from searches, kept briefly so an exact match is tried again soon. */
   searchLinks: 60 * 60,
 } as const;
@@ -39,4 +41,7 @@ export const CACHE_KEYS = {
   tmdbWatchProviders: (media: 'movie' | 'tv', id: number): string => `tmdb:${media}:${id}:providers`,
   serviceMatch: (service: string, kind: string, query: string): string => `${service}:match:${kind}:${digest(query)}`,
   mediaLinks: (id: string, region: string): string => `links:v2:${id}:${region}`,
+  tmdbPerson: (id: number): string => `tmdb:person:${id}:credits`,
+  /** A browse page as sent: title details, a person's credits or an artist's discography. */
+  browse: (page: 'title' | 'person' | 'artist', id: string): string => `browse:v1:${page}:${id}`,
 } as const;

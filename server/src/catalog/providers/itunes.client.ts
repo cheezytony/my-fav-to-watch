@@ -6,7 +6,7 @@ import { AppConfigService } from '../../config/app-config.service.js';
 import { anyGenreMatches, type CatalogFilters, yearInRange } from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
 import { mapItunesAlbums, mapItunesTracks } from './itunes.mapper.js';
-import type { ItunesSearch } from './itunes.types.js';
+import type { ItunesResult, ItunesSearch } from './itunes.types.js';
 import { closeMatch, normalize } from '../text.js';
 
 /** The most results the iTunes Search API returns for one search. */
@@ -58,6 +58,47 @@ export class ItunesClient {
     return this.keep(mapItunesTracks(response.results ?? []), { limit, offset }, filters);
   }
 
+  /**
+   * Everything iTunes holds under one id: an artist with their albums (entity album), an album with
+   * its songs (entity song), or a single song. The first result is the thing the id names.
+   */
+  async lookup(id: string, entity?: 'album' | 'song'): Promise<ItunesResult[]> {
+    const params = new URLSearchParams({ id, ...(entity ? { entity, limit: String(ITUNES_MAX_RESULTS) } : {}) });
+    const response = await this.http.getJson<ItunesSearch>({
+      source: 'itunes',
+      url: `${this.config.get('ITUNES_BASE_URL')}/lookup?${params.toString()}`,
+    });
+
+    return response.results ?? [];
+  }
+
+  /** The iTunes id of the artist with this name, or null when none matches closely. Cached for a week. */
+  async matchArtistId(name: string): Promise<string | null> {
+    const { id } = await this.cache.getOrSet(
+      CACHE_KEYS.serviceMatch('itunes', 'artist', normalize(name)),
+      CACHE_TTL.listenLinks,
+      async () => {
+        const params = new URLSearchParams({
+          term: name.slice(0, 200),
+          entity: 'musicArtist',
+          media: 'music',
+          limit: '5',
+        });
+        const response = await this.http.getJson<ItunesSearch>({
+          source: 'itunes',
+          url: `${this.config.get('ITUNES_BASE_URL')}/search?${params.toString()}`,
+        });
+        const match = (response.results ?? []).find(
+          (result) => result.artistId && closeMatch(result.artistName ?? '', name),
+        );
+
+        return { id: match?.artistId ? String(match.artistId) : null };
+      },
+    );
+
+    return id;
+  }
+
   /** iTunes has no offset, so a later page asks for everything up to its end and keeps the tail. */
   private search(term: string, entity: 'album' | 'song', count: number): Promise<ItunesSearch> {
     // Ask for more when filtering afterwards may drop some.
@@ -74,7 +115,11 @@ export class ItunesClient {
     });
   }
 
-  private keep(items: CatalogItem[], { limit, offset }: { limit: number; offset: number }, filters: CatalogFilters): CatalogItem[] {
+  private keep(
+    items: CatalogItem[],
+    { limit, offset }: { limit: number; offset: number },
+    filters: CatalogFilters,
+  ): CatalogItem[] {
     return items
       .filter((item) => yearInRange(item.year, filters) && anyGenreMatches(item.genres, filters))
       .slice(offset, offset + limit);

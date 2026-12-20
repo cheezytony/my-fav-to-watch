@@ -13,8 +13,8 @@ export type TmdbSearchResponse = {
 };
 
 type TmdbCredits = {
-  cast?: { name?: string; order?: number }[];
-  crew?: { name?: string; job?: string }[];
+  cast?: { id?: number; name?: string; order?: number; character?: string }[];
+  crew?: { id?: number; name?: string; job?: string }[];
 };
 
 export type TmdbMovieDetails = {
@@ -39,10 +39,40 @@ export type TmdbShowDetails = {
   first_air_date?: string;
   number_of_seasons?: number;
   networks?: { name?: string }[];
-  created_by?: { name?: string }[];
+  created_by?: { id?: number; name?: string }[];
   genres?: { name?: string }[];
   poster_path?: string | null;
   origin_country?: string[];
   production_countries?: { iso_3166_1?: string }[];
   credits?: TmdbCredits;
+};
+
+/** One film or show a person worked on, from TMDB's combined credits. */
+export type TmdbPersonCredit = {
+  id?: number;
+  media_type?: string;
+  title?: string;
+  name?: string;
+  release_date?: string;
+  first_air_date?: string;
+  poster_path?: string | null;
+  popularity?: number;
+  adult?: boolean;
+  genre_ids?: number[];
+  origin_country?: string[];
+  character?: string;
+  episode_count?: number;
+  job?: string;
+  department?: string;
+};
+
+export type TmdbPerson = {
+  id?: number;
+  name?: string;
+  adult?: boolean;
+  known_for_department?: string;
+  profile_path?: string | null;
+  birthday?: string | null;
+  place_of_birth?: string | null;
+  combined_credits?: { cast?: TmdbPersonCredit[]; crew?: TmdbPersonCredit[] };
 };

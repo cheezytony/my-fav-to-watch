@@ -1,5 +1,6 @@
 import type { FormRequest, JsonRequest } from '../src/common/http/http-client.js';
 import { UpstreamError } from '../src/common/http/http-client.js';
+import { browseFixture } from './browse-fixtures.js';
 
 export const RG_FALLOUT_OST = '0a1b2c3d-1111-4222-8333-444455556666';
 export const RG_MADE_IN_LAGOS = '5f2e7d4c-aaaa-4bbb-8ccc-ddddeeeeffff';
@@ -267,6 +268,15 @@ export class FakeHttpClient {
     this.calls.push(request);
 
     const url = new URL(request.url);
+    const browsed = this.isDown(request.source) ? undefined : browseFixture(request.source, url);
+
+    if (browsed && typeof browsed === 'object' && 'notFound' in browsed) {
+      throw new UpstreamError(request.source, 404, `${request.source} answered 404`);
+    }
+
+    if (browsed !== undefined) {
+      return browsed as T;
+    }
 
     if (request.source === 'tmdb') {
       if (this.tmdbDown) {
@@ -301,6 +311,15 @@ export class FakeHttpClient {
     }
 
     return (url.pathname.endsWith('/release') ? MB_RELEASE_SEARCH : MB_RECORDING_SEARCH) as T;
+  }
+
+  private isDown(source: string): boolean {
+    return (
+      (source === 'tmdb' && this.tmdbDown) ||
+      (source === 'musicbrainz' && this.musicBrainzDown) ||
+      (source === 'itunes' && this.itunesDown) ||
+      (source === 'deezer' && this.deezerDown)
+    );
   }
 
   private tmdb(path: string, page: number): unknown {

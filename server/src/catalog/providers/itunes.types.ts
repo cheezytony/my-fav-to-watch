@@ -4,6 +4,9 @@ export type ItunesResult = {
   collectionType?: string;
   kind?: string;
   collectionId?: number;
+  artistId?: number;
+  discNumber?: number;
+  trackNumber?: number;
   trackId?: number;
   artistName?: string;
   collectionName?: string;

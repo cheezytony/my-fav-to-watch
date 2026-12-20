@@ -3,7 +3,7 @@ import type { CatalogItem } from '../catalog-item.js';
 import { formatTrackLength, normalize, plural, titleCase, yearOf } from '../text.js';
 import type { MbArtistCredit, MbRecording, MbRelease, MbTag } from './musicbrainz.types.js';
 
-const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_GENRES = 2;
 
 /** "Wizkid" + " feat. " + "Tems" → "Wizkid feat. Tems". */
@@ -13,7 +13,7 @@ export const artistName = (credit: MbArtistCredit | undefined): string =>
     .join('')
     .trim();
 
-const topTags = (tags: MbTag[] | undefined): string[] =>
+export const topTags = (tags: MbTag[] | undefined): string[] =>
   [...(tags ?? [])]
     .filter((tag) => tag.name && (tag.count ?? 0) > 0)
     .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
@@ -26,7 +26,7 @@ const releaseCountry = (release: MbRelease | undefined): { country?: string } =>
   return code ? { country: code } : {};
 };
 
-const coverUrl = (coverBase: string, releaseGroupId: string | undefined): { imageUrl?: string } =>
+export const coverUrl = (coverBase: string, releaseGroupId: string | undefined): { imageUrl?: string } =>
   releaseGroupId && MBID.test(releaseGroupId)
     ? { imageUrl: `${coverBase}/release-group/${releaseGroupId}/front-250` }
     : {};
@@ -72,7 +72,7 @@ export const mapMbAlbums = (releases: MbRelease[], coverBase: string, limit: num
 };
 
 /** The album a recording belongs to: its earliest official album release, else its first release. */
-const homeRelease = (releases: MbRelease[] | undefined): MbRelease | undefined => {
+export const homeRelease = (releases: MbRelease[] | undefined): MbRelease | undefined => {
   const all = releases ?? [];
   const albums = all
     .filter((release) => release.status === 'Official' && release['release-group']?.['primary-type'] === 'Album')

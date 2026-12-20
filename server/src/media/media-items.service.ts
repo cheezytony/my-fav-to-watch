@@ -11,6 +11,8 @@ export const CATALOG_ITEM_SINK = Symbol('CATALOG_ITEM_SINK');
 
 export type CatalogItemSink = {
   remember(items: CatalogItem[]): Promise<void>;
+  /** Saves titles the database doesn't hold yet and leaves saved ones as they are. */
+  rememberNew(items: CatalogItem[]): Promise<void>;
   /** The saved title with this id, or null. */
   find(id: string): Promise<Pick<CatalogItem, 'id' | 'kind' | 'title' | 'creator'> | null>;
 };
@@ -37,6 +39,25 @@ export class MediaItemsService implements CatalogItemSink {
     } catch (error) {
       this.logger.warn(
         { msg: 'Could not save search results', count: items.length, err: (error as Error).message },
+        MediaItemsService.name,
+      );
+    }
+  }
+
+  /**
+   * Like remember, but a title already saved keeps its row. Browse pages see less of a title than
+   * search does (no genres for an album, say), so they must not overwrite what search saved.
+   */
+  async rememberNew(items: CatalogItem[]): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+
+    try {
+      await this.items.createQueryBuilder().insert().values(items.map(fromCatalogItem)).orIgnore().execute();
+    } catch (error) {
+      this.logger.warn(
+        { msg: 'Could not save browsed titles', count: items.length, err: (error as Error).message },
         MediaItemsService.name,
       );
     }

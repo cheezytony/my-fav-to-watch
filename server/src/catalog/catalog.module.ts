@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { HttpClient } from '../common/http/http-client.js';
+import { BrowseController } from './browse/browse.controller.js';
+import { BrowseService } from './browse/browse.service.js';
 import { CatalogController } from './catalog.controller.js';
 import { CatalogService } from './catalog.service.js';
 import {
@@ -14,7 +16,7 @@ import { SpotifyClient } from './providers/spotify.client.js';
 import { TmdbClient } from './providers/tmdb.client.js';
 
 @Module({
-  controllers: [CatalogController],
+  controllers: [CatalogController, BrowseController],
   providers: [
     HttpClient,
     TmdbClient,
@@ -25,6 +27,7 @@ import { TmdbClient } from './providers/tmdb.client.js';
     SpotifyClient,
     CatalogService,
     LinksService,
+    BrowseService,
   ],
 })
 export class CatalogModule {}

@@ -35,7 +35,7 @@ const country = (details: WithCountries): { country?: string } => {
   return first ? { country: first } : {};
 };
 
-const poster = (imageBase: string, path: string | null | undefined): { imageUrl?: string } =>
+export const poster = (imageBase: string, path: string | null | undefined): { imageUrl?: string } =>
   path && /^\/[\w.-]+$/.test(path) ? { imageUrl: `${imageBase}${path}` } : {};
 
 /** X-rated titles never reach the catalog. */

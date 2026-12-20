@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { configureApp } from '../src/bootstrap.js';
 import { MediaItemEntity } from '../src/media/media-item.entity.js';
 import { resetDatabase, TEST_DATABASE_URL } from './database.js';
+import { REC_ESSENCE, RG_MADE_IN_LAGOS } from './fixtures.js';
 import { createTestModule } from './testing-module.js';
 
 const describeWithDatabase = TEST_DATABASE_URL ? describe : describe.skip;
@@ -666,6 +667,38 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       .expect((response) =>
         expect(response.body.data.item).toEqual(expect.objectContaining({ id: itemId, album: 'Made in Lagos' })),
       );
+  });
+
+  it('saves a title opened from a browse page so it can be added by id, without overwriting what search saved', async () => {
+    const ola = await register('ola', { starterItemIds: [] });
+
+    // An album opened from an artist page, never seen by search.
+    await api()
+      .post('/api/v1/library')
+      .set(auth(ola))
+      .send({ itemId: `mba_${RG_MADE_IN_LAGOS}` })
+      .expect(404);
+    await api().get(`/api/v1/catalog/items/mba_${RG_MADE_IN_LAGOS}`).expect(200);
+    await api()
+      .post('/api/v1/library')
+      .set(auth(ola))
+      .send({ itemId: `mba_${RG_MADE_IN_LAGOS}` })
+      .expect(201);
+
+    // Search saved this track first; its page (which has a tag search didn't) leaves the saved row as it was.
+    await api().get('/api/v1/catalog/search').query({ q: 'essence', kind: 'track', limit: 1 }).expect(200);
+
+    const page = await api().get(`/api/v1/catalog/items/mbt_${REC_ESSENCE}`).expect(200);
+
+    expect(page.body.data.item.genres).toEqual(['Afrobeats']);
+
+    const added = await api()
+      .post('/api/v1/library')
+      .set(auth(ola))
+      .send({ itemId: `mbt_${REC_ESSENCE}` })
+      .expect(201);
+
+    expect(added.body.data.item.genres).toEqual([]);
   });
 
   it('names a saved title from the database when the app sends no title for its links', async () => {

@@ -99,11 +99,25 @@ export class MusicBrainzClient {
   }
 
   private get<T>(entity: 'release' | 'recording', lucene: string, limit: number, offset = 0): Promise<T> {
-    const params = new URLSearchParams({ query: lucene, limit: String(limit), fmt: 'json' });
+    const params = new URLSearchParams({ query: lucene, limit: String(limit) });
 
     if (offset > 0) {
       params.set('offset', String(offset));
     }
+
+    return this.request<T>(entity, params);
+  }
+
+  /**
+   * A lookup or browse, such as `artist/<id>` or `release-group?artist=<id>`, in the same queue as
+   * searches so the one-a-second limit holds across everything this process asks.
+   */
+  lookup<T>(path: string, params: Record<string, string>): Promise<T> {
+    return this.request<T>(path, new URLSearchParams(params));
+  }
+
+  private request<T>(path: string, params: URLSearchParams): Promise<T> {
+    params.set('fmt', 'json');
 
     if (Date.now() < this.downUntil) {
       return Promise.reject(new UpstreamError('musicbrainz', 503, 'musicbrainz skipped after a recent outage'));
@@ -113,11 +127,16 @@ export class MusicBrainzClient {
       this.withRetry(() =>
         this.http.getJson<T>({
           source: 'musicbrainz',
-          url: `${this.config.get('MUSICBRAINZ_BASE_URL')}/${entity}?${params.toString()}`,
+          url: `${this.config.get('MUSICBRAINZ_BASE_URL')}/${path}?${params.toString()}`,
           headers: { 'User-Agent': this.config.get('MUSICBRAINZ_USER_AGENT') },
         }),
       ),
     );
+  }
+
+  /** Where cover art for a release group comes from. */
+  coverBase(): string {
+    return this.config.get('COVER_ART_BASE_URL');
   }
 
   /** Tries once more after the usual gap when MusicBrainz is busy; a second failure starts the cool-down. */
