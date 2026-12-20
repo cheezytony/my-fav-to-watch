@@ -32,8 +32,37 @@ describe('CatalogSearch filters', () => {
     await fireEvent.press(screen.getByText('Crime'));
     await fireEvent.press(screen.getByText('Nigeria'));
 
-    expect(onChange).toHaveBeenLastCalledWith({ yearFrom: 2010, yearTo: 2019, genre: 'Crime', country: 'NG' });
+    expect(onChange).toHaveBeenLastCalledWith({ years: [{ from: 2010, to: 2019 }], genres: ['Crime'], countries: ['NG'] });
     expect(screen.getByText('Filters · 3')).toBeTruthy();
+  });
+
+  it('takes several decades, genres and countries at once', async () => {
+    const onChange = jest.fn();
+
+    await render(<Harness onChange={onChange} kind="movie" />);
+    await fireEvent.press(screen.getByText('Filters'));
+    await fireEvent.press(screen.getByText('2010s'));
+    await fireEvent.press(screen.getByText('1990s'));
+    await fireEvent.press(screen.getByText('Crime'));
+    await fireEvent.press(screen.getByText('Comedy'));
+    await fireEvent.press(screen.getByText('Nigeria'));
+    await fireEvent.press(screen.getByText('South Africa'));
+    await fireEvent.changeText(screen.getByLabelText('Exact year'), '1975');
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      years: [{ from: 1975, to: 1975 }, { from: 1990, to: 1999 }, { from: 2010, to: 2019 }],
+      genres: ['Comedy', 'Crime'],
+      countries: ['NG', 'ZA'],
+    });
+    expect(screen.getByText('Filters · 7')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('1990s'));
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      years: [{ from: 1975, to: 1975 }, { from: 2010, to: 2019 }],
+      genres: ['Comedy', 'Crime'],
+      countries: ['NG', 'ZA'],
+    });
   });
 
   it('turns a chip off when pressed again, and clears everything', async () => {
@@ -63,7 +92,7 @@ describe('CatalogSearch filters', () => {
 
     await fireEvent.changeText(screen.getByLabelText('Exact year'), '2018');
 
-    expect(onChange).toHaveBeenLastCalledWith({ yearFrom: 2018, yearTo: 2018 });
+    expect(onChange).toHaveBeenLastCalledWith({ years: [{ from: 2018, to: 2018 }] });
 
     await fireEvent.changeText(screen.getByLabelText('Exact year'), '201');
 
@@ -78,5 +107,14 @@ describe('CatalogSearch filters', () => {
     await fireEvent.press(screen.getByText('Filters · 2'));
 
     expect(screen.getByText('Filtered to 1990s · Japan')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Filters · 2'));
+    await fireEvent.press(screen.getByText('2010s'));
+    await fireEvent.press(screen.getByText('Drama'));
+    await fireEvent.press(screen.getByText('Crime'));
+    await fireEvent.press(screen.getByText('Horror'));
+    await fireEvent.press(screen.getByText('Filters · 6'));
+
+    expect(screen.getByText('Filtered to 1990s, 2010s · Crime, Drama +1 · Japan')).toBeTruthy();
   });
 });

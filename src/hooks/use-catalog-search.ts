@@ -22,15 +22,18 @@ export type CatalogSearchState = {
   isIdle: boolean;
 };
 
-/** Drops a genre that the new kind doesn't offer, such as Jazz after switching to films. */
-export const keepGenreFor = (filters: CatalogFilters, kind: KindFilter): CatalogFilters => {
-  if (!filters.genre || genresFor(kind).includes(filters.genre)) {
+/** Drops the genres that the new kind doesn't offer, such as Jazz after switching to films, and keeps the rest. */
+export const keepGenresFor = (filters: CatalogFilters, kind: KindFilter): CatalogFilters => {
+  const offered = genresFor(kind);
+  const genres = (filters.genres ?? []).filter((genre) => offered.includes(genre));
+
+  if (genres.length === (filters.genres?.length ?? 0)) {
     return filters;
   }
 
-  const { genre: _dropped, ...rest } = filters;
+  const { genres: _dropped, ...rest } = filters;
 
-  return rest;
+  return genres.length ? { ...rest, genres } : rest;
 };
 
 /**
@@ -46,7 +49,7 @@ export const useCatalogSearch = (): CatalogSearchState => {
 
   const onKind = useCallback((next: KindFilter) => {
     setKind(next);
-    setFilters((current) => keepGenreFor(current, next));
+    setFilters((current) => keepGenresFor(current, next));
   }, []);
 
   return {

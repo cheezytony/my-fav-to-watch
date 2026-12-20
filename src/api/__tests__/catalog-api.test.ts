@@ -93,11 +93,15 @@ describe('searchCatalogApi', () => {
       data: { data: [{ ...FALLOUT, country: 'US' }], meta: null, error: null },
     });
 
-    const result = await searchCatalogApi('fallout', 'movie', { yearFrom: 2010, yearTo: 2019, genre: 'Action', country: 'US' });
+    const result = await searchCatalogApi('fallout', 'movie', {
+      years: [{ to: 1979 }, { from: 2010, to: 2019 }],
+      genres: ['Action', 'Thriller'],
+      countries: ['GB', 'US'],
+    });
 
     expect(get).toHaveBeenCalledWith(
       '/catalog/search',
-      expect.objectContaining({ params: { q: 'fallout', kind: 'movie', limit: 20, yearFrom: '2010', yearTo: '2019', genre: 'Action', country: 'US' } }),
+      expect.objectContaining({ params: { q: 'fallout', kind: 'movie', limit: 20, years: '-1979,2010-2019', genre: 'Action,Thriller', country: 'GB,US' } }),
     );
     expect(result.items[0]?.country).toBe('US');
     expect(toCatalogItem({ ...FALLOUT, country: 'usa' })?.country).toBeUndefined();

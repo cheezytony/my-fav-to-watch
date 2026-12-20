@@ -1,12 +1,18 @@
-import { keepGenreFor } from '@/hooks/use-catalog-search';
+import { keepGenresFor } from '@/hooks/use-catalog-search';
 
-describe('keepGenreFor', () => {
-  it('keeps a genre the new kind offers', () => {
-    expect(keepGenreFor({ genre: 'Drama', country: 'NG' }, 'movie')).toEqual({ genre: 'Drama', country: 'NG' });
-    expect(keepGenreFor({ genre: 'Jazz' }, 'all')).toEqual({ genre: 'Jazz' });
+describe('keepGenresFor', () => {
+  it('keeps genres the new kind offers', () => {
+    const filters = { genres: ['Crime', 'Drama'], countries: ['NG'] };
+
+    expect(keepGenresFor(filters, 'movie')).toBe(filters);
+    expect(keepGenresFor({ genres: ['Jazz', 'Drama'] }, 'all')).toEqual({ genres: ['Jazz', 'Drama'] });
   });
 
-  it('drops a genre the new kind does not offer and keeps the other filters', () => {
-    expect(keepGenreFor({ genre: 'Jazz', yearFrom: 1950, yearTo: 1959 }, 'movie')).toEqual({ yearFrom: 1950, yearTo: 1959 });
+  it('drops only the genres the new kind does not offer and keeps the other filters', () => {
+    expect(keepGenresFor({ genres: ['Drama', 'Jazz'], years: [{ from: 1950, to: 1959 }] }, 'movie')).toEqual({
+      genres: ['Drama'],
+      years: [{ from: 1950, to: 1959 }],
+    });
+    expect(keepGenresFor({ genres: ['Jazz'], years: [{ from: 1950, to: 1959 }] }, 'movie')).toEqual({ years: [{ from: 1950, to: 1959 }] });
   });
 });
