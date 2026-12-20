@@ -1,5 +1,7 @@
-import type { ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ReactElement, useState } from 'react';
+import { ActivityIndicator, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { usePendingMorph } from '@/hooks/use-pending-morph';
 import { COLORS, SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
 import { PressableScale } from './pressable-scale';
@@ -9,29 +11,91 @@ type SegmentedProps<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel: string;
+  /**
+   * The tab whose request is still on its way, for tabs that save as soon as they're picked.
+   * It shows as chosen and morphs into a spinner, and the other tabs wait until the answer is in.
+   */
+  pendingValue?: T | null;
 };
 
-export const Segmented = <T extends string>({ options, value, onChange, accessibilityLabel }: SegmentedProps<T>): ReactElement => (
-  <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={styles.track}>
-    {options.map((option) => {
-      const selected = option.value === value;
+type SegmentTabProps = {
+  label: string;
+  selected: boolean;
+  pending: boolean;
+  locked: boolean;
+  onPress: () => void;
+};
 
-      return (
-        <PressableScale
+const TAB_HEIGHT = SIZES.control.sm;
+
+const SegmentTab = ({ label, selected, pending, locked, onPress }: SegmentTabProps): ReactElement => {
+  const [width, setWidth] = useState<number | null>(null);
+  const progress = usePendingMorph(pending);
+
+  const onLayout = (event: LayoutChangeEvent): void => {
+    setWidth(event.nativeEvent.layout.width);
+  };
+
+  const pillStyle = useAnimatedStyle(() => {
+    if (width === null) {
+      return {};
+    }
+
+    const pillWidth = width - (width - TAB_HEIGHT) * progress.get();
+
+    return { width: pillWidth, left: (width - pillWidth) / 2 };
+  }, [width]);
+  const labelStyle = useAnimatedStyle(() => ({ opacity: 1 - progress.get() }));
+  const spinnerStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
+
+  return (
+    <PressableScale
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected, busy: pending, disabled: locked }}
+      disabled={locked}
+      onPress={onPress}
+      onLayout={onLayout}
+      style={styles.segment}
+    >
+      {selected ? <Animated.View style={[styles.pill, width === null && styles.pillStretch, pillStyle]} pointerEvents="none" /> : null}
+      <Animated.View style={labelStyle}>
+        <AppText variant="label" numberOfLines={1} color={selected ? COLORS.text.inverse : COLORS.text.secondary}>
+          {label}
+        </AppText>
+      </Animated.View>
+      {pending ? (
+        <Animated.View style={[styles.spinner, spinnerStyle]} pointerEvents="none">
+          <ActivityIndicator size="small" color={COLORS.text.inverse} />
+        </Animated.View>
+      ) : null}
+    </PressableScale>
+  );
+};
+
+export const Segmented = <T extends string>({ options, value, onChange, accessibilityLabel, pendingValue = null }: SegmentedProps<T>): ReactElement => {
+  const isPending = pendingValue !== null;
+  const shown = pendingValue ?? value;
+
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={styles.track}>
+      {options.map((option) => (
+        <SegmentTab
           key={option.value}
-          accessibilityRole="tab"
-          accessibilityState={{ selected }}
-          onPress={() => onChange(option.value)}
-          style={[styles.segment, selected && styles.selected]}
-        >
-          <AppText variant="label" color={selected ? COLORS.text.inverse : COLORS.text.secondary}>
-            {option.label}
-          </AppText>
-        </PressableScale>
-      );
-    })}
-  </View>
-);
+          label={option.label}
+          selected={option.value === shown}
+          pending={option.value === pendingValue}
+          locked={isPending}
+          onPress={() => {
+            if (option.value !== shown) {
+              onChange(option.value);
+            }
+          }}
+        />
+      ))}
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   track: {
@@ -44,12 +108,29 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    height: SIZES.control.sm,
+    height: TAB_HEIGHT,
     borderRadius: SIZES.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  selected: {
+  pill: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    borderRadius: SIZES.radius.pill,
     backgroundColor: COLORS.action.negative,
+  },
+  pillStretch: {
+    left: 0,
+    right: 0,
+  },
+  spinner: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -60,7 +60,7 @@ const WatchStatusFields = ({ entry }: { entry: LibraryEntry }): ReactElement => 
         label={watchedActionLabel(values.status, entry.item.kind)}
         tone="light"
         size="md"
-        disabled={setWatchStatus.isPending}
+        loading={setWatchStatus.isPending}
         onPress={() => void onToggle()}
       />
     </View>

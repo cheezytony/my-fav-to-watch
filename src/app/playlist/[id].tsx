@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronUp, Share2, X } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { rememberItems } from '@/api/item-memory';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
@@ -34,6 +34,7 @@ const PlaylistScreen = (): ReactElement => {
   const playlist = usePlaylist(id);
   const update = useUpdatePlaylist();
   const removeItem = useRemoveFromPlaylist();
+  const isRemoving = (itemId: string): boolean => removeItem.isPending && removeItem.variables?.itemId === itemId;
   const leave = useLeavePlaylist();
   const reorder = useReorderPlaylist();
 
@@ -165,6 +166,7 @@ const PlaylistScreen = (): ReactElement => {
           <Segmented<Visibility>
             accessibilityLabel="Who can see this playlist"
             value={data.visibility}
+            pendingValue={update.isPending ? (update.variables?.visibility ?? null) : null}
             onChange={(next) => void onVisibility(next)}
             options={[
               { value: 'private', label: 'Private' },
@@ -243,10 +245,12 @@ const PlaylistScreen = (): ReactElement => {
                       accessibilityRole="button"
                       accessibilityLabel={`Remove ${item.title} from the playlist`}
                       hitSlop={10}
+                      accessibilityState={{ busy: isRemoving(item.id), disabled: isRemoving(item.id) }}
+                      disabled={isRemoving(item.id)}
                       onPress={() => removeItem.mutate({ id: data.id, itemId: item.id })}
                       style={styles.remove}
                     >
-                      <X size={16} color={COLORS.text.muted} />
+                      {isRemoving(item.id) ? <ActivityIndicator size="small" color={COLORS.text.muted} /> : <X size={16} color={COLORS.text.muted} />}
                     </PressableScale>
                   ) : null}
                 </View>

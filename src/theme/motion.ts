@@ -9,6 +9,10 @@ export const MOTION = {
     in: { damping: 18, stiffness: 520, mass: 0.6 },
     out: { damping: 7, stiffness: 340, mass: 0.6 },
   },
+  /** A control that sent a request morphs into a spinner while it waits, and back once the answer is in. */
+  pending: {
+    morphMs: 240,
+  },
   /** Roughly how long a full-screen close transition takes to settle. */
   screen: {
     closeMs: 450,
