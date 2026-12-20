@@ -87,4 +87,52 @@ describe('CatalogService', () => {
 
     expect(app.http.calls.map((call) => new URL(call.url).pathname)).toEqual(['/3/search/movie']);
   });
+
+  describe('pages', () => {
+    it('gives the first page and a cursor for the next when a kind has more', async () => {
+      const first = await service.search('mission', 'movie', 1);
+
+      expect(first.items.map((item) => item.id)).toEqual(['tmm_353081']);
+      expect(first.nextCursor).toEqual({ movie: 1 });
+    });
+
+    it('carries on from the cursor without repeating a title, and ends there', async () => {
+      const second = await service.search('mission', 'movie', 1, {}, { movie: 1 });
+
+      expect(second.items.map((item) => item.id)).toEqual(['tmm_954']);
+      expect(second.nextCursor).toBeNull();
+    });
+
+    it('splits an all-kinds page evenly and drops kinds that run out from the cursor', async () => {
+      const first = await service.search('mission', 'all', 8);
+
+      expect(first.items.filter((item) => item.kind === 'movie')).toHaveLength(2);
+      expect(first.nextCursor?.movie).toBeUndefined();
+      expect(first.nextCursor?.show).toBeUndefined();
+    });
+
+    it('asks only the kinds a cursor names, sharing the page between them', async () => {
+      app.http.calls.length = 0;
+
+      const page = await service.search('essence', 'all', 4, {}, { album: 0 });
+
+      expect(page.items.every((item) => item.kind === 'album')).toBe(true);
+      expect(app.http.calls.every((call) => call.source === 'musicbrainz')).toBe(true);
+    });
+
+    it('caches each page apart', async () => {
+      await service.search('mission', 'movie', 1);
+      const second = await service.search('mission', 'movie', 1, {}, { movie: 1 });
+
+      expect(second.cached).toBe(false);
+      expect(second.items.map((item) => item.id)).toEqual(['tmm_954']);
+    });
+
+    it('reads the next TMDB page only when the window reaches past the first', async () => {
+      app.http.calls.length = 0;
+      await service.search('mission', 'movie', 1);
+
+      expect(app.http.calls.filter((call) => new URL(call.url).pathname === '/3/search/movie')).toHaveLength(1);
+    });
+  });
 });

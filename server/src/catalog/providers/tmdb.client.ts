@@ -21,8 +21,13 @@ export type TmdbMedia = 'movie' | 'tv';
 
 type TmdbDetails = TmdbMovieDetails | TmdbShowDetails;
 
-/** Results TMDB returns on one search page. */
-const TMDB_PAGE_SIZE = 20;
+/** Search pages read at most: 200 hits, enough for every page the app can ask for. */
+const TMDB_MAX_PAGES = 10;
+
+/** With filters on, every hit's details are read, so fewer pages: 60 hits. */
+const TMDB_FILTERED_PAGES = 3;
+
+type Window = { limit: number; offset: number };
 
 /** Genres and countries are checked on every genre and country a title has, not only the ones shown. */
 const passesTmdbFilters = (details: TmdbDetails, filters: CatalogFilters): boolean => {
@@ -43,16 +48,22 @@ export class TmdbClient {
     private readonly config: AppConfigService,
   ) {}
 
-  searchMovies(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
+  /** Films matching the query, `limit` of them from `offset` on, after the filters. */
+  searchMovies(query: string, limit: number, filters: CatalogFilters = {}, offset = 0): Promise<CatalogItem[]> {
     const imageBase = this.config.get('TMDB_IMAGE_BASE_URL');
 
-    return this.search<TmdbMovieDetails>('movie', query, limit, filters, (movie) => mapTmdbMovie(movie, imageBase));
+    return this.search<TmdbMovieDetails>('movie', query, { limit, offset }, filters, (movie) =>
+      mapTmdbMovie(movie, imageBase),
+    );
   }
 
-  searchShows(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
+  /** Shows matching the query, `limit` of them from `offset` on, after the filters. */
+  searchShows(query: string, limit: number, filters: CatalogFilters = {}, offset = 0): Promise<CatalogItem[]> {
     const imageBase = this.config.get('TMDB_IMAGE_BASE_URL');
 
-    return this.search<TmdbShowDetails>('tv', query, limit, filters, (show) => mapTmdbShow(show, imageBase));
+    return this.search<TmdbShowDetails>('tv', query, { limit, offset }, filters, (show) =>
+      mapTmdbShow(show, imageBase),
+    );
   }
 
   /** This week's most watched films, with their details. */
@@ -101,41 +112,91 @@ export class TmdbClient {
   }
 
   /**
-   * Searches, reads each hit's details and keeps those that pass the filters. With filters on,
-   * the whole first page is read, so enough titles are left once the rest are dropped.
+   * Searches and reads the hits' details. Without filters only the hits in the window are read.
+   * With filters every hit up to the window is read, page by page, since a dropped title moves
+   * the rest up; details are cached for a week, so later pages mostly reuse them.
    */
   private async search<T extends TmdbDetails>(
     media: TmdbMedia,
     query: string,
-    limit: number,
+    { limit, offset }: Window,
     filters: CatalogFilters,
     map: (details: T) => CatalogItem | null,
   ): Promise<CatalogItem[]> {
-    const ids = await this.searchIds(media, query, hasFilters(filters) ? TMDB_PAGE_SIZE : limit, exactYear(filters));
-    const details = await Promise.all(ids.map((id) => this.details<T>(media, id)));
+    const year = exactYear(filters);
+    const end = offset + limit;
 
-    return details
-      .filter((entry) => passesTmdbFilters(entry, filters))
-      .map(map)
-      .filter((item): item is CatalogItem => item !== null && yearInRange(item.year, filters))
-      .slice(0, limit);
-  }
+    if (!hasFilters(filters)) {
+      const ids = await this.searchIds(media, query, year, end);
+      const details = await Promise.all(ids.slice(offset, end).map((id) => this.details<T>(media, id)));
 
-  private async searchIds(media: TmdbMedia, query: string, limit: number, year: number | undefined): Promise<number[]> {
-    const params = new URLSearchParams({ query, include_adult: 'false', language: 'en-US', page: '1' });
-
-    if (year !== undefined) {
-      params.set(media === 'movie' ? 'primary_release_year' : 'first_air_date_year', String(year));
+      return details.map(map).filter((item): item is CatalogItem => item !== null);
     }
 
-    const response = await this.get<TmdbSearchResponse>(`/search/${media}?${params.toString()}`);
+    const kept: CatalogItem[] = [];
 
-    return (response.results ?? [])
-      .filter(
-        (result) => typeof result.id === 'number' && yearOf(result.release_date ?? result.first_air_date) !== null,
-      )
-      .slice(0, limit)
-      .map((result) => result.id as number);
+    for (let page = 1; page <= TMDB_FILTERED_PAGES && kept.length < end; page += 1) {
+      const { ids, last } = await this.searchPage(media, query, year, page);
+      const details = await Promise.all(ids.map((id) => this.details<T>(media, id)));
+
+      kept.push(
+        ...details
+          .filter((entry) => passesTmdbFilters(entry, filters))
+          .map(map)
+          .filter((item): item is CatalogItem => item !== null && yearInRange(item.year, filters)),
+      );
+
+      if (last) {
+        break;
+      }
+    }
+
+    return kept.slice(offset, end);
+  }
+
+  /** The first `count` hit ids that have a year, read from as many search pages as that takes. */
+  private async searchIds(media: TmdbMedia, query: string, year: number | undefined, count: number): Promise<number[]> {
+    const ids: number[] = [];
+
+    for (let page = 1; page <= TMDB_MAX_PAGES && ids.length < count; page += 1) {
+      const result = await this.searchPage(media, query, year, page);
+
+      ids.push(...result.ids);
+
+      if (result.last) {
+        break;
+      }
+    }
+
+    return ids.slice(0, count);
+  }
+
+  /** One page of search hits with a year, and whether TMDB has more pages. Cached like searches. */
+  private searchPage(
+    media: TmdbMedia,
+    query: string,
+    year: number | undefined,
+    page: number,
+  ): Promise<{ ids: number[]; last: boolean }> {
+    const ttl = ({ ids }: { ids: number[] }): number => (ids.length ? CACHE_TTL.search : CACHE_TTL.emptySearch);
+
+    return this.cache.getOrSet(CACHE_KEYS.tmdbSearchPage(media, query, year, page), ttl, async () => {
+      const params = new URLSearchParams({ query, include_adult: 'false', language: 'en-US', page: String(page) });
+
+      if (year !== undefined) {
+        params.set(media === 'movie' ? 'primary_release_year' : 'first_air_date_year', String(year));
+      }
+
+      const response = await this.get<TmdbSearchResponse>(`/search/${media}?${params.toString()}`);
+      const results = response.results ?? [];
+      const ids = results
+        .filter(
+          (result) => typeof result.id === 'number' && yearOf(result.release_date ?? result.first_air_date) !== null,
+        )
+        .map((result) => result.id as number);
+
+      return { ids, last: !results.length || page >= (response.total_pages ?? page) };
+    });
   }
 
   private details<T>(media: TmdbMedia, id: number): Promise<T> {

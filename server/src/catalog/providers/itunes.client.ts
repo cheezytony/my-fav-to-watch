@@ -9,6 +9,9 @@ import { mapItunesAlbums, mapItunesTracks } from './itunes.mapper.js';
 import type { ItunesSearch } from './itunes.types.js';
 import { closeMatch, normalize } from '../text.js';
 
+/** The most results the iTunes Search API returns for one search. */
+const ITUNES_MAX_RESULTS = 200;
+
 /**
  * Albums and tracks from the iTunes Search API, the stand-in when MusicBrainz is down. It has no
  * filters of its own, so year and genre are checked on what comes back.
@@ -41,21 +44,29 @@ export class ItunesClient {
     return id;
   }
 
-  async searchAlbums(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
-    const response = await this.search(query, 'album', limit);
+  /** Albums matching the query, `limit` of them from `offset` on, after the filters. */
+  async searchAlbums(query: string, limit: number, filters: CatalogFilters = {}, offset = 0): Promise<CatalogItem[]> {
+    const response = await this.search(query, 'album', offset + limit);
 
-    return this.keep(mapItunesAlbums(response.results ?? []), limit, filters);
+    return this.keep(mapItunesAlbums(response.results ?? []), { limit, offset }, filters);
   }
 
-  async searchTracks(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
-    const response = await this.search(query, 'song', limit);
+  /** Tracks matching the query, `limit` of them from `offset` on, after the filters. */
+  async searchTracks(query: string, limit: number, filters: CatalogFilters = {}, offset = 0): Promise<CatalogItem[]> {
+    const response = await this.search(query, 'song', offset + limit);
 
-    return this.keep(mapItunesTracks(response.results ?? []), limit, filters);
+    return this.keep(mapItunesTracks(response.results ?? []), { limit, offset }, filters);
   }
 
-  private search(term: string, entity: 'album' | 'song', limit: number): Promise<ItunesSearch> {
+  /** iTunes has no offset, so a later page asks for everything up to its end and keeps the tail. */
+  private search(term: string, entity: 'album' | 'song', count: number): Promise<ItunesSearch> {
     // Ask for more when filtering afterwards may drop some.
-    const params = new URLSearchParams({ term, entity, media: 'music', limit: String(Math.min(limit * 3, 50)) });
+    const params = new URLSearchParams({
+      term,
+      entity,
+      media: 'music',
+      limit: String(Math.min(count * 3, ITUNES_MAX_RESULTS)),
+    });
 
     return this.http.getJson<ItunesSearch>({
       source: 'itunes',
@@ -63,9 +74,9 @@ export class ItunesClient {
     });
   }
 
-  private keep(items: CatalogItem[], limit: number, filters: CatalogFilters): CatalogItem[] {
+  private keep(items: CatalogItem[], { limit, offset }: { limit: number; offset: number }, filters: CatalogFilters): CatalogItem[] {
     return items
       .filter((item) => yearInRange(item.year, filters) && anyGenreMatches(item.genres, filters))
-      .slice(0, limit);
+      .slice(offset, offset + limit);
   }
 }

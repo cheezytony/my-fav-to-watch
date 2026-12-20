@@ -19,10 +19,13 @@ const digest = (text: string): string => createHash('sha256').update(text).diges
 
 /** Namespaced keys, entity:id:field. Free text is hashed so a key never carries raw input. */
 export const CACHE_KEYS = {
-  search: (source: string, kind: string, query: string, limit: number, filters = ''): string =>
-    `search:${source}:${kind}:${digest(`${query}|${limit}|${filters}`)}`,
-  searchResult: (kind: string, query: string, limit: number, filters = ''): string =>
-    `search:result:${kind}:${digest(`${query}|${limit}|${filters}`)}`,
+  search: (source: string, kind: string, query: string, limit: number, filters = '', offset = 0): string =>
+    `search:${source}:${kind}:${digest(`${query}|${limit}|${filters}|${offset}`)}`,
+  searchResult: (kind: string, query: string, limit: number, filters = '', cursor = ''): string =>
+    `search:result:${kind}:${digest(`${query}|${limit}|${filters}|${cursor}`)}`,
+  /** One page of TMDB search hits, kept so a later page of ours doesn't fetch the earlier ones again. */
+  tmdbSearchPage: (media: 'movie' | 'tv', query: string, year: number | undefined, page: number): string =>
+    `tmdb:${media}:search:${digest(`${query}|${year ?? ''}|${page}`)}`,
   suggestions: (genres: string[], music: string[], limit: number): string =>
     `suggestions:${digest(`${genres.join(',')}|${music.join(',')}|${limit}`)}`,
   tmdbDetails: (media: 'movie' | 'tv', id: number): string => `tmdb:${media}:${id}:details`,

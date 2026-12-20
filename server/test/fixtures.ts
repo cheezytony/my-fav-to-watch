@@ -256,7 +256,7 @@ export class FakeHttpClient {
         throw new UpstreamError('tmdb', 503, 'tmdb answered 503');
       }
 
-      return this.tmdb(url.pathname) as T;
+      return this.tmdb(url.pathname, Number(url.searchParams.get('page') ?? 1)) as T;
     }
 
     if (request.source === 'deezer') {
@@ -286,7 +286,7 @@ export class FakeHttpClient {
     return (url.pathname.endsWith('/release') ? MB_RELEASE_SEARCH : MB_RECORDING_SEARCH) as T;
   }
 
-  private tmdb(path: string): unknown {
+  private tmdb(path: string, page: number): unknown {
     if (path.endsWith('/watch/providers')) {
       return TMDB_WATCH_PROVIDERS;
     }
@@ -295,6 +295,11 @@ export class FakeHttpClient {
 
     if (details) {
       return (details[1] === 'movie' ? TMDB_MOVIE_DETAILS : TMDB_TV_DETAILS)[Number(details[2])];
+    }
+
+    // Every list here fits on one page, as TMDB says with total_pages.
+    if (page > 1) {
+      return { results: [], total_pages: 1 };
     }
 
     // Search and trending answer the same lists: /search/movie, /trending/movie/week.

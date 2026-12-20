@@ -5,7 +5,7 @@ import { type CatalogFilters, yearInRange } from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
 import { filterClauses, fuzzyQuery } from './lucene.js';
 import { mapMbAlbums, mapMbTracks } from './musicbrainz.mapper.js';
-import type { MbRecordingSearch, MbReleaseSearch } from './musicbrainz.types.js';
+import type { MbRecording, MbRecordingSearch, MbRelease, MbReleaseSearch } from './musicbrainz.types.js';
 
 /** MusicBrainz allows one request a second per client; going faster gets every request refused. */
 export const MUSICBRAINZ_MIN_INTERVAL_MS = 1_000;
@@ -15,6 +15,12 @@ export const MUSICBRAINZ_MIN_INTERVAL_MS = 1_000;
  * making the person wait several seconds; film and show results still come back.
  */
 export const MUSICBRAINZ_MAX_QUEUED = 4;
+
+/** Rows one search call returns at most. */
+const MUSICBRAINZ_PAGE_ROWS = 100;
+
+/** Rows read for one search at most, three calls, so a deep page waits a few seconds at worst. */
+const MUSICBRAINZ_MAX_ROWS = 300;
 
 /** Answers MusicBrainz gives when it is overloaded or restarting; one more try often works. */
 const RETRY_STATUSES = new Set([502, 503, 504]);
@@ -46,25 +52,58 @@ export class MusicBrainzClient {
    * Albums matching the query. Filters go into the query itself: the release date, a tag for the
    * genre and the release country. Years are checked again on what comes back.
    */
-  async searchAlbums(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
+  async searchAlbums(query: string, limit: number, filters: CatalogFilters = {}, offset = 0): Promise<CatalogItem[]> {
     const lucene = `${fuzzyQuery(query, 'release')} AND primarytype:(album OR ep) AND status:official${filterClauses(filters, 'date')}`;
+    const end = offset + limit;
     // Editions of one album take several rows, so ask for more than needed before folding them.
-    const response = await this.get<MbReleaseSearch>('release', lucene, Math.min(limit * 4, 100));
-    const items = mapMbAlbums(response.releases ?? [], this.config.get('COVER_ART_BASE_URL'), limit * 2);
+    const rows = await this.rows<MbReleaseSearch, MbRelease>('release', lucene, end * 4, (page) => page.releases);
+    const items = mapMbAlbums(rows, this.config.get('COVER_ART_BASE_URL'), end * 2);
 
-    return items.filter((item) => yearInRange(item.year, filters)).slice(0, limit);
+    return items.filter((item) => yearInRange(item.year, filters)).slice(offset, end);
   }
 
-  async searchTracks(query: string, limit: number, filters: CatalogFilters = {}): Promise<CatalogItem[]> {
+  async searchTracks(query: string, limit: number, filters: CatalogFilters = {}, offset = 0): Promise<CatalogItem[]> {
     const lucene = `${fuzzyQuery(query, 'recording')} AND video:false${filterClauses(filters, 'firstreleasedate')}`;
-    const response = await this.get<MbRecordingSearch>('recording', lucene, Math.min(limit * 4, 100));
-    const items = mapMbTracks(response.recordings ?? [], this.config.get('COVER_ART_BASE_URL'), limit * 2);
+    const end = offset + limit;
+    const rows = await this.rows<MbRecordingSearch, MbRecording>('recording', lucene, end * 4, (page) => page.recordings);
+    const items = mapMbTracks(rows, this.config.get('COVER_ART_BASE_URL'), end * 2);
 
-    return items.filter((item) => yearInRange(item.year, filters)).slice(0, limit);
+    return items.filter((item) => yearInRange(item.year, filters)).slice(offset, end);
   }
 
-  private get<T>(entity: 'release' | 'recording', lucene: string, limit: number): Promise<T> {
+  /**
+   * The first `wanted` rows of a search, up to MUSICBRAINZ_MAX_ROWS. Rows are folded into albums
+   * and tracks afterwards, so a later page re-reads the earlier rows rather than starting midway.
+   */
+  private async rows<P, R>(
+    entity: 'release' | 'recording',
+    lucene: string,
+    wanted: number,
+    pick: (page: P) => R[] | undefined,
+  ): Promise<R[]> {
+    const total = Math.min(wanted, MUSICBRAINZ_MAX_ROWS);
+    const rows: R[] = [];
+
+    while (rows.length < total) {
+      const size = Math.min(total - rows.length, MUSICBRAINZ_PAGE_ROWS);
+      const page = pick(await this.get<P>(entity, lucene, size, rows.length)) ?? [];
+
+      rows.push(...page);
+
+      if (page.length < size) {
+        break;
+      }
+    }
+
+    return rows;
+  }
+
+  private get<T>(entity: 'release' | 'recording', lucene: string, limit: number, offset = 0): Promise<T> {
     const params = new URLSearchParams({ query: lucene, limit: String(limit), fmt: 'json' });
+
+    if (offset > 0) {
+      params.set('offset', String(offset));
+    }
 
     if (Date.now() < this.downUntil) {
       return Promise.reject(new UpstreamError('musicbrainz', 503, 'musicbrainz skipped after a recent outage'));

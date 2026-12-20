@@ -18,6 +18,7 @@ import type { SearchKind } from './dto/search-catalog.query.js';
 import { ItunesClient } from './providers/itunes.client.js';
 import { MusicBrainzClient } from './providers/musicbrainz.client.js';
 import { TmdbClient } from './providers/tmdb.client.js';
+import { encodeCursor, MAX_KIND_OFFSET, type SearchCursor } from './search-cursor.js';
 import { normalize } from './text.js';
 
 export type SourceStatus = 'ok' | 'unavailable';
@@ -26,7 +27,13 @@ type SourceStatuses = Partial<Record<CatalogSource, SourceStatus>>;
 
 export type CatalogSearchResult = { items: CatalogItem[]; sources: SourceStatuses; cached?: boolean };
 
+/** One page of a search, with where the next page starts, or null when there is no next page. */
+export type CatalogSearchPage = CatalogSearchResult & { nextCursor: SearchCursor | null };
+
 type KindResult = { items: CatalogItem[]; sources: SourceStatuses };
+
+/** A kind still being searched, where its page starts and how many it gives to this page. */
+type KindSlot = { kind: CatalogKind; offset: number; take: number };
 
 /** How well a title matches the query: the same title, then titles that start with it, then the rest. */
 const titleScore = (item: CatalogItem, query: string): number => {
@@ -49,22 +56,38 @@ export class CatalogService {
     private readonly logger: AppLogger,
   ) {}
 
+  /**
+   * One page of a search. Each kind the search covers gives an equal share of the page from where
+   * its last page ended, so pages never repeat or skip a title. A kind with no more results drops
+   * out of the cursor and the others share its place on later pages.
+   */
   async search(
     query: string,
     kind: SearchKind,
     limit: number,
     rawFilters: CatalogFilters = {},
-  ): Promise<CatalogSearchResult> {
+    cursor?: SearchCursor,
+  ): Promise<CatalogSearchPage> {
     const filters = tidyFilters(rawFilters);
     const normalized = normalize(query);
+    const slots = this.slots(kind, limit, cursor);
     // The whole answer is cached too, so a repeat search is one Redis read and no provider call.
     const { value, hit } = await this.cache.lookup(
-      CACHE_KEYS.searchResult(kind, normalized, limit, filtersKey(filters)),
-      (result: CatalogSearchResult) => this.resultTtl(result, CACHE_TTL.search),
-      () => this.searchUncached(normalized, kind, limit, filters),
+      CACHE_KEYS.searchResult(kind, normalized, limit, filtersKey(filters), encodeCursor(cursor ?? {}) ?? ''),
+      (result: CatalogSearchPage) => this.resultTtl(result, CACHE_TTL.search),
+      () => this.searchUncached(normalized, slots, filters),
     );
 
     return { ...value, cached: hit };
+  }
+
+  /** The kinds this page asks, each with its share. No cursor means every kind from the start. */
+  private slots(kind: SearchKind, limit: number, cursor?: SearchCursor): KindSlot[] {
+    const kinds: CatalogKind[] = kind === 'all' ? [...CATALOG_KINDS] : [kind];
+    const active = cursor ? kinds.filter((each) => cursor[each] !== undefined) : kinds;
+    const take = Math.max(1, Math.ceil(limit / Math.max(1, active.length)));
+
+    return active.map((each) => ({ kind: each, offset: cursor?.[each] ?? 0, take }));
   }
 
   /** Full answers keep for the usual time; empty ones or ones missing a source only briefly. */
@@ -74,16 +97,20 @@ export class CatalogService {
 
   private async searchUncached(
     normalized: string,
-    kind: SearchKind,
-    limit: number,
+    slots: KindSlot[],
     filters: CatalogFilters,
-  ): Promise<CatalogSearchResult> {
-    const kinds: CatalogKind[] = kind === 'all' ? [...CATALOG_KINDS] : [kind];
-    // Searching everything asks each kind for half the page, then keeps the best matches.
-    const perKind = kind === 'all' ? Math.ceil(limit / 2) : limit;
-    const settled = await Promise.allSettled(kinds.map((each) => this.searchKind(each, normalized, perKind, filters)));
+  ): Promise<CatalogSearchPage> {
+    if (!slots.length) {
+      return { items: [], sources: {}, nextCursor: null };
+    }
+
+    // One more than the share, so the page knows whether the kind has more.
+    const settled = await Promise.allSettled(
+      slots.map(({ kind, offset, take }) => this.searchKind(kind, normalized, take + 1, filters, offset)),
+    );
     const sources: SourceStatuses = {};
     const lists: CatalogItem[][] = [];
+    const next: SearchCursor = {};
 
     // A source that failed for one kind stays reported as unavailable.
     const mark = (source: CatalogSource, status: SourceStatus): void => {
@@ -91,27 +118,36 @@ export class CatalogService {
     };
 
     settled.forEach((outcome, index) => {
+      const { kind, offset, take } = slots[index];
+
       if (outcome.status === 'fulfilled') {
         Object.entries(outcome.value.sources).forEach(([source, status]) => mark(source as CatalogSource, status));
-        lists.push(outcome.value.items);
+        lists.push(outcome.value.items.slice(0, take));
+
+        if (outcome.value.items.length > take && offset + take < MAX_KIND_OFFSET) {
+          next[kind] = offset + take;
+        }
 
         return;
       }
 
       const source =
-        outcome.reason instanceof UpstreamError
-          ? (outcome.reason.source as CatalogSource)
-          : SOURCE_BY_KIND[kinds[index]];
+        outcome.reason instanceof UpstreamError ? (outcome.reason.source as CatalogSource) : SOURCE_BY_KIND[kind];
 
       mark(source, 'unavailable');
-      this.logFailure(source, kinds[index], outcome.reason);
+      this.logFailure(source, kind, outcome.reason);
+      // A kind whose source failed keeps its place, so the next page tries it again.
+      next[kind] = offset;
     });
 
     if (!lists.length) {
       throw new UpstreamUnavailableException(Object.keys(sources));
     }
 
-    return { items: this.rank(lists, normalized).slice(0, limit), sources };
+    const items = this.rank(lists, normalized);
+    const hasNext = Object.keys(next).length > 0 && (items.length > 0 || lists.some((list) => list.length > 0));
+
+    return { items, sources, nextCursor: hasNext ? next : null };
   }
 
   /**
@@ -177,11 +213,15 @@ export class CatalogService {
     query: string,
     limit: number,
     filters: CatalogFilters,
+    offset = 0,
   ): Promise<KindResult> {
     const primary = SOURCE_BY_KIND[kind];
 
     try {
-      return { items: await this.searchSource(primary, kind, query, limit, filters), sources: { [primary]: 'ok' } };
+      return {
+        items: await this.searchSource(primary, kind, query, limit, filters, offset),
+        sources: { [primary]: 'ok' },
+      };
     } catch (error) {
       // iTunes can't filter by country of origin, so a country search has no fallback.
       if (primary !== 'musicbrainz' || filters.countries?.length) {
@@ -190,7 +230,7 @@ export class CatalogService {
 
       this.logFailure(primary, kind, error);
 
-      const items = await this.searchSource('itunes', kind, query, limit, filters);
+      const items = await this.searchSource('itunes', kind, query, limit, filters, offset);
 
       return { items, sources: { musicbrainz: 'unavailable', itunes: 'ok' } };
     }
@@ -202,29 +242,30 @@ export class CatalogService {
     query: string,
     limit: number,
     filters: CatalogFilters,
+    offset: number,
   ): Promise<CatalogItem[]> {
-    const key = CACHE_KEYS.search(source, kind, query, limit, filtersKey(filters));
+    const key = CACHE_KEYS.search(source, kind, query, limit, filtersKey(filters), offset);
     const ttl = (items: CatalogItem[]): number => (items.length ? CACHE_TTL.search : CACHE_TTL.emptySearch);
 
     return this.cache.getOrSet(key, ttl, () => {
       switch (kind) {
         case 'movie':
-          return this.tmdb.searchMovies(query, limit, filters);
+          return this.tmdb.searchMovies(query, limit, filters, offset);
         case 'show':
-          return this.tmdb.searchShows(query, limit, filters);
+          return this.tmdb.searchShows(query, limit, filters, offset);
         case 'album':
           return source === 'itunes'
-            ? this.itunes.searchAlbums(query, limit, filters)
-            : this.musicBrainz.searchAlbums(query, limit, filters);
+            ? this.itunes.searchAlbums(query, limit, filters, offset)
+            : this.musicBrainz.searchAlbums(query, limit, filters, offset);
         case 'track':
           return source === 'itunes'
-            ? this.itunes.searchTracks(query, limit, filters)
-            : this.musicBrainz.searchTracks(query, limit, filters);
+            ? this.itunes.searchTracks(query, limit, filters, offset)
+            : this.musicBrainz.searchTracks(query, limit, filters, offset);
       }
     });
   }
 
-  /** Keeps each source's own order, lifting close title matches to the top across sources, and lists each title once. */
+  /** Keeps each source's own order, lifting close title matches to the top of the page, and lists each title once. */
   private rank(lists: CatalogItem[][], query: string): CatalogItem[] {
     return dedupeItems(
       lists

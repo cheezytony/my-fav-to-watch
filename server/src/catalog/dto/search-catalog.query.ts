@@ -4,6 +4,7 @@ import { CATALOG_KINDS } from '../catalog-item.js';
 import { COUNTRY_CODE, MAX_FILTER_VALUES } from '../catalog-filters.js';
 import { GENRE_PATTERN, listParam } from './list-param.js';
 import { FILTER_YEARS, IsYearSpanList } from './year-spans.js';
+import { CURSOR_PATTERN } from '../search-cursor.js';
 
 export { FILTER_YEARS };
 
@@ -80,4 +81,10 @@ export class SearchCatalogQueryDto {
   @IsString({ each: true })
   @Matches(COUNTRY_CODE, { each: true, message: 'country must be two-letter ISO codes such as NG' })
   country?: string[];
+
+  /** Where the next page starts, exactly as the last page's meta.nextCursor gave it. Leave out for the first page. */
+  @IsOptional()
+  @IsString()
+  @Matches(CURSOR_PATTERN, { message: 'cursor must be a nextCursor from an earlier page' })
+  cursor?: string;
 }

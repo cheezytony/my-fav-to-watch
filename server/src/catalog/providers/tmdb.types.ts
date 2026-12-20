@@ -1,5 +1,6 @@
 /** The parts of TMDB's v3 responses that the catalog reads. Everything is optional: upstream data is untrusted. */
 export type TmdbSearchResponse = {
+  total_pages?: number;
   results?: { id?: number; title?: string; name?: string; release_date?: string; first_air_date?: string }[];
 };
 

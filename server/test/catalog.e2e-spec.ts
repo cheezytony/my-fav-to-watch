@@ -209,6 +209,36 @@ describe('Catalog API (e2e)', () => {
     expect(filtered.body.data).toEqual([]);
   });
 
+  it('pages through results with the cursor in meta', async () => {
+    const first = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'mission', kind: 'movie', limit: 1 })
+      .expect(200);
+
+    expect(first.body.meta).toEqual(
+      expect.objectContaining({ pageSize: 1, count: 1, cursor: null, nextCursor: 'm1', hasMore: true }),
+    );
+
+    const second = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'mission', kind: 'movie', limit: 1, cursor: first.body.meta.nextCursor })
+      .expect(200);
+
+    expect(second.body.data.map((item: { id: string }) => item.id)).toEqual(['tmm_954']);
+    expect(second.body.meta).toEqual(expect.objectContaining({ cursor: 'm1', nextCursor: null, hasMore: false }));
+    expect(second.headers['x-cache']).toBe('MISS');
+  });
+
+  it.each(['nope', 'm1.m2', 'm999'])('refuses the cursor %p', async (cursor) => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'mission', cursor })
+      .expect(400);
+
+    expect(response.body.error).toEqual(expect.objectContaining({ code: 'VALIDATION_FAILED' }));
+    expect(response.body.error.details).toHaveProperty('cursor');
+  });
+
   it('returns what it has when TMDB is down', async () => {
     test.http.tmdbDown = true;
 
