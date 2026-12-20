@@ -28,3 +28,15 @@ export const ACCOUNT_SCHEMA = Yup.object({
     .required('Type the password again.')
     .oneOf([Yup.ref('password')], 'The passwords don’t match.'),
 });
+
+/** Genres are optional: none still gets popular suggestions on the next step. */
+export const TASTE_SCHEMA = Yup.object({
+  favoriteGenres: Yup.array(Yup.string().required()).default([]),
+});
+
+/** The server takes up to 30 starter titles; none is fine and leaves the library empty. */
+export const STARTER_MAX = 30;
+
+export const STARTER_SCHEMA = Yup.object({
+  starterItemIds: Yup.array(Yup.string().required()).default([]).max(STARTER_MAX, `Pick up to ${STARTER_MAX} for now.`),
+});

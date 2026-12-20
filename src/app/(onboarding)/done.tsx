@@ -27,7 +27,7 @@ const DoneStep = (): ReactElement => {
             {`You’re all set, ${firstName}`}
           </AppText>
           <AppText variant="body" align="center" color={COLORS.text.secondary}>
-            Your library is started. There’s an invite code waiting in your notifications if you want to join a friend’s playlist.
+            Your library is ready. There’s an invite code waiting in your notifications if you want to join a friend’s playlist.
           </AppText>
           <Button label="Open my library" tone="positive" onPress={() => void openLibrary()} />
         </GlassSurface>

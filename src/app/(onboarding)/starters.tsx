@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import { useWindowDimensions } from 'react-native';
-import * as Yup from 'yup';
 import { applyApiError, Form, FormStatus, SubmitButton } from '@/components/form';
 import { CatalogPickerField } from '@/components/media/catalog-picker-field';
 import { CatalogSearch } from '@/components/media/catalog-search';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/auth-context';
 import { useOnboarding } from '@/context/onboarding-context';
+import { STARTER_SCHEMA } from '@/features/onboarding/schemas';
 import { StepShell, backOr } from '@/features/onboarding/step-shell';
 import { useRegister } from '@/hooks/api/use-auth';
 import { useSuggestions } from '@/hooks/api/use-library';
@@ -16,10 +16,6 @@ import { SIZES, SPACING } from '@/theme';
 import type { ApiError } from '@/types';
 
 type StarterValues = { starterItemIds: string[] };
-
-const STARTER_SCHEMA = Yup.object({
-  starterItemIds: Yup.array(Yup.string().required()).min(1, 'Pick at least one title to start your library.').max(30, 'Pick up to 30 for now.'),
-});
 
 const StartersStep = (): ReactElement => {
   const { width } = useWindowDimensions();
@@ -55,7 +51,7 @@ const StartersStep = (): ReactElement => {
         mesh="sunrise"
         base="sunrise"
         title="Start your shelves"
-        body="Tick a few things you’ve watched or listened to, or search for more. Your picks stay ticked while you search."
+        body="Tick anything you’ve watched or listened to, or search for more. Pick as many as you like, or none and add them later."
         footer={
           <>
             <SubmitButton label="Create my library" />

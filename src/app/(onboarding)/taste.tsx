@@ -1,19 +1,15 @@
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
-import * as Yup from 'yup';
 import { genresFor } from '@/api/catalog-filters';
 import { ChipSelectInput, Form, FormField, SubmitButton } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { useOnboarding } from '@/context/onboarding-context';
+import { TASTE_SCHEMA } from '@/features/onboarding/schemas';
 import { StepShell, backOr } from '@/features/onboarding/step-shell';
 
 const TASTE_GENRES = Array.from(new Set(genresFor('all')));
 
 type TasteValues = { favoriteGenres: string[] };
-
-const TASTE_SCHEMA = Yup.object({
-  favoriteGenres: Yup.array(Yup.string().required()).min(1, 'Pick at least one so we can suggest a few titles.'),
-});
 
 const TasteStep = (): ReactElement => {
   const { draft, update } = useOnboarding();
@@ -33,7 +29,7 @@ const TasteStep = (): ReactElement => {
         mesh="marigold"
         base="marigold"
         title="What do you love?"
-        body="Pick as many as you like. They show on your profile and help us suggest titles."
+        body="Pick as many as you like, or none. They show on your profile and help us suggest titles."
         footer={
           <>
             <SubmitButton label="Continue" />

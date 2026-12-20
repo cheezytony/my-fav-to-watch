@@ -1,4 +1,4 @@
-import { ACCOUNT_SCHEMA, PROFILE_SCHEMA, SIGN_IN_SCHEMA } from '../schemas';
+import { ACCOUNT_SCHEMA, PROFILE_SCHEMA, SIGN_IN_SCHEMA, STARTER_MAX, STARTER_SCHEMA, TASTE_SCHEMA } from '../schemas';
 import { JOIN_SCHEMA } from '@/features/invites/schemas';
 
 describe('onboarding profile schema', () => {
@@ -47,5 +47,21 @@ describe('join code schema', () => {
   it('rejects an empty or short code', () => {
     expect(JOIN_SCHEMA.isValidSync({ code: '' })).toBe(false);
     expect(JOIN_SCHEMA.isValidSync({ code: 'ABC' })).toBe(false);
+  });
+});
+
+describe('onboarding pick schemas', () => {
+  it('lets people continue with no genres or any number of them', () => {
+    expect(TASTE_SCHEMA.isValidSync({ favoriteGenres: [] })).toBe(true);
+    expect(TASTE_SCHEMA.isValidSync({ favoriteGenres: ['Drama'] })).toBe(true);
+    expect(TASTE_SCHEMA.isValidSync({ favoriteGenres: Array.from({ length: 60 }, (_, index) => `Genre ${index}`) })).toBe(true);
+  });
+
+  it('lets people start with no titles and keeps the server cap', () => {
+    const ids = (count: number): string[] => Array.from({ length: count }, (_, index) => `tmdb_${index}`);
+
+    expect(STARTER_SCHEMA.isValidSync({ starterItemIds: [] })).toBe(true);
+    expect(STARTER_SCHEMA.isValidSync({ starterItemIds: ids(STARTER_MAX) })).toBe(true);
+    expect(STARTER_SCHEMA.isValidSync({ starterItemIds: ids(STARTER_MAX + 1) })).toBe(false);
   });
 });
