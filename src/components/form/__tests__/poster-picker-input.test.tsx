@@ -39,4 +39,18 @@ describe('PosterPickerInput', () => {
     await fireEvent.press(screen.getByLabelText(/^Arrival/));
     expect(onChange).toHaveBeenLastCalledWith([]);
   });
+
+  it('stops new picks at the limit but still lets a picked title go', async () => {
+    const onChange = jest.fn();
+
+    await render(<PosterPickerInput value={['a', 'b']} onChange={onChange} items={items} width={360} max={2} />);
+
+    expect(screen.getByLabelText(/^Contact/).props.accessibilityState).toMatchObject({ disabled: true });
+
+    await fireEvent.press(screen.getByLabelText(/^Contact/));
+    expect(onChange).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByLabelText(/^Arrival/));
+    expect(onChange).toHaveBeenLastCalledWith(['b']);
+  });
 });

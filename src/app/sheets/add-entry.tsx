@@ -1,11 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
 import { type ReactElement, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
+import { AppText } from '@/components/ui/app-text';
 import Transition from 'react-native-screen-transitions';
 import { applyApiError, Form, FormField, type FormStatusValue, FormStatus, RatingInput, SegmentedInput, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
-import { AddEntriesButton } from '@/components/media/add-entries-button';
+import { PickCountButton } from '@/components/form';
 import { CatalogPickerField } from '@/components/media/catalog-picker-field';
 import { CatalogSearch } from '@/components/media/catalog-search';
 import { PickedItemLinks } from '@/components/media/picked-item-links';
@@ -13,9 +14,9 @@ import { recallItems } from '@/api/item-memory';
 import { useAddEntries, useLibraryItemIds } from '@/hooks/api/use-library';
 import { useCatalogSearch } from '@/hooks/use-catalog-search';
 import { useSheetWidth } from '@/hooks/use-sheet-width';
-import { SPACING } from '@/theme';
+import { COLORS, SPACING } from '@/theme';
 import type { ApiError, EntryStatus } from '@/types';
-import { addOutcomeMessages } from '@/features/library/add-entries';
+import { type AddProgress, addButtonLabel, addOutcomeMessages, addProgressLabel, MAX_PICKS } from '@/features/library/add-entries';
 import { ADD_ENTRIES_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
@@ -29,7 +30,9 @@ const AddEntrySheet = (): ReactElement => {
   const { itemId } = useLocalSearchParams<{ itemId?: string }>();
   const width = useSheetWidth();
   const { catalog, isIdle, ...search } = useCatalogSearch();
-  const add = useAddEntries();
+  const [progress, setProgress] = useState<AddProgress | null>(null);
+  const add = useAddEntries({ onProgress: setProgress });
+  const progressLabel = addProgressLabel(progress);
   const inLibrary = useLibraryItemIds();
   const [addedHere, setAddedHere] = useState<ReadonlySet<string>>(new Set());
   const locked = useMemo(() => new Set([...inLibrary, ...addedHere]), [inLibrary, addedHere]);
@@ -69,7 +72,7 @@ const AddEntrySheet = (): ReactElement => {
         }
       }}
     >
-      <SheetContainer snapPoints={SHEET_SNAPS.addEntry} title="Add to your library" subtitle="Pick one or more titles, then say how it went.">
+      <SheetContainer snapPoints={SHEET_SNAPS.addEntry} title="Add to your library" subtitle={`Pick up to ${MAX_PICKS} titles, then say how it went.`}>
         <Transition.ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <CatalogSearch
             {...search}
@@ -84,6 +87,7 @@ const AddEntrySheet = (): ReactElement => {
             lockedLabel="In library"
             width={width}
             columns={width > 480 ? 5 : 4}
+            max={MAX_PICKS}
           />
           <PickedItemLinks name="itemIds" />
           <FormField name="status" label="Status" input={<SegmentedInput options={STATUS_OPTIONS} />} />
@@ -91,7 +95,12 @@ const AddEntrySheet = (): ReactElement => {
           <FormField name="note" label="Note" hint="Optional. Goes on every title you pick, and shows on your profile if the title is public." input={<TextInputField multiline maxLength={280} placeholder="Cried at the ending." />} />
           <FormField name="isPublic" label="Show on profile" input={<SwitchInput description="Friends who visit your profile can see this one." />} />
           <FormStatus />
-          <AddEntriesButton name="itemIds" />
+          {progressLabel ? (
+            <AppText variant="caption" color={COLORS.text.secondary} align="center" accessibilityLiveRegion="polite">
+              {progressLabel}
+            </AppText>
+          ) : null}
+          <PickCountButton name="itemIds" label={addButtonLabel} />
         </Transition.ScrollView>
       </SheetContainer>
     </Form>

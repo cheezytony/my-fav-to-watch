@@ -1,4 +1,13 @@
-import { addButtonLabel, addOutcomeMessages, settleInBatches, sortAddResults } from '@/features/library/add-entries';
+import {
+  ADD_CHUNK_SIZE,
+  addButtonLabel,
+  addOutcomeMessages,
+  addProgressLabel,
+  chunk,
+  failedChunk,
+  fromBatchResult,
+  mergeOutcomes,
+} from '@/features/library/add-entries';
 import { ADD_ENTRIES_SCHEMA } from '@/features/library/schemas';
 import type { ApiError, LibraryEntry } from '@/types';
 
@@ -13,51 +22,45 @@ const entry = (id: string, title = `Title ${id}`): LibraryEntry => ({
   addedAt: '2026-12-20T00:00:00.000Z',
 });
 
-const already: ApiError = { code: 'ALREADY_IN_LIBRARY', message: 'That one is already in your library.' };
 const unknown: ApiError = { code: 'UNKNOWN_TITLE', message: 'That title wasn’t found.' };
 
-describe('settleInBatches', () => {
-  it('runs no more than the limit at once and keeps results in order', async () => {
-    let running = 0;
-    let peak = 0;
+describe('chunk', () => {
+  it('splits a long pick into runs of the given size, in order', () => {
+    const ids = Array.from({ length: 100 }, (_, i) => `t${i}`);
+    const chunks = chunk(ids, ADD_CHUNK_SIZE);
 
-    const results = await settleInBatches([1, 2, 3, 4, 5], 2, async (n) => {
-      running += 1;
-      peak = Math.max(peak, running);
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      running -= 1;
-
-      if (n === 3) {
-        throw new Error('three');
-      }
-
-      return n * 10;
-    });
-
-    expect(peak).toBe(2);
-    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled', 'rejected', 'fulfilled', 'fulfilled']);
-    expect(results[4]).toEqual({ status: 'fulfilled', value: 50 });
+    expect(chunks.map((run) => run.length)).toEqual([25, 25, 25, 25]);
+    expect(chunks.flat()).toEqual(ids);
+    expect(chunk(['a', 'b', 'c'], 2)).toEqual([['a', 'b'], ['c']]);
+    expect(chunk([], 2)).toEqual([]);
   });
 });
 
-describe('sortAddResults', () => {
-  it('splits added, already in the library and failed picks', () => {
-    const outcome = sortAddResults(
-      ['a', 'b', 'c', 'd'],
-      [
-        { status: 'fulfilled', value: entry('a') },
-        { status: 'rejected', reason: already },
-        { status: 'rejected', reason: unknown },
-        { status: 'rejected', reason: new Error('network') },
-      ],
-    );
+describe('merging chunk results', () => {
+  it('keeps what went in, what was already there and what failed, across chunks', () => {
+    const first = fromBatchResult({
+      added: [entry('a')],
+      alreadyIds: ['b'],
+      failed: [{ itemId: 'c', code: 'UNKNOWN_TITLE', message: 'That title was not found.' }],
+    });
+    const second = failedChunk(['d', 'e'], { code: 'NETWORK', message: 'No connection.' });
+    const outcome = mergeOutcomes([first, second]);
 
     expect(outcome.added.map((added) => added.item.id)).toEqual(['a']);
     expect(outcome.alreadyIds).toEqual(['b']);
     expect(outcome.failed.map((failure) => [failure.itemId, failure.error.code])).toEqual([
       ['c', 'UNKNOWN_TITLE'],
-      ['d', 'UNKNOWN'],
+      ['d', 'NETWORK'],
+      ['e', 'NETWORK'],
     ]);
+  });
+});
+
+describe('addProgressLabel', () => {
+  it('counts titles while a big add runs and says nothing for a small one', () => {
+    expect(addProgressLabel(null)).toBeUndefined();
+    expect(addProgressLabel({ done: 0, total: 12 })).toBeUndefined();
+    expect(addProgressLabel({ done: 50, total: 100 })).toBe('Adding 50 of 100 titles…');
   });
 });
 
@@ -95,11 +98,12 @@ describe('add to library form', () => {
     expect(addButtonLabel(4)).toBe('Add 4 to library');
   });
 
-  it('needs at least one pick and takes up to 20', async () => {
+  it('needs at least one pick and takes up to 100', async () => {
     const base = { status: 'finished', rating: 0, note: '', isPublic: true };
 
     await expect(ADD_ENTRIES_SCHEMA.validate({ ...base, itemIds: [] })).rejects.toThrow('Pick at least one title');
     await expect(ADD_ENTRIES_SCHEMA.validate({ ...base, itemIds: ['a', 'b', 'c'] })).resolves.toBeTruthy();
-    await expect(ADD_ENTRIES_SCHEMA.validate({ ...base, itemIds: Array.from({ length: 21 }, (_, i) => `t${i}`) })).rejects.toThrow('up to 20');
+    await expect(ADD_ENTRIES_SCHEMA.validate({ ...base, itemIds: Array.from({ length: 100 }, (_, i) => `t${i}`) })).resolves.toBeTruthy();
+    await expect(ADD_ENTRIES_SCHEMA.validate({ ...base, itemIds: Array.from({ length: 101 }, (_, i) => `t${i}`) })).rejects.toThrow('up to 100');
   });
 });

@@ -14,7 +14,16 @@ import type { CatalogFilters } from '@/api/catalog-filters';
 import { api, toApiError } from '@/api/client';
 import { rememberItems } from '@/api/item-memory';
 import { QUERY_KEYS } from '@/api/query-keys';
-import { ADD_CONCURRENCY, type AddOutcome, settleInBatches, sortAddResults } from '@/features/library/add-entries';
+import {
+  ADD_CHUNK_SIZE,
+  type AddOutcome,
+  type AddProgress,
+  type BatchAddResult,
+  chunk,
+  failedChunk,
+  fromBatchResult,
+  mergeOutcomes,
+} from '@/features/library/add-entries';
 import { withEntryStatus, withListEntryStatus } from '@/features/library/watched';
 import { type CatalogResults, joinSearchPages } from '@/features/catalog/search-pages';
 import type { ApiEnvelope, ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
@@ -110,29 +119,44 @@ export type NewEntryInput = {
 
 export type NewEntriesInput = Omit<NewEntryInput, 'itemId'> & { itemIds: string[] };
 
+type AddEntriesOptions = {
+  /** Told how many titles are done after each chunk, and null once the add ends. */
+  onProgress?: (progress: AddProgress | null) => void;
+};
+
 /**
- * Adds every picked title with the same status, rating, note and visibility. Each title is its own
- * request, so one that is already in the library or fails doesn't stop the rest; the outcome says
- * which went where. Lists refresh once, after the last add.
+ * Adds every picked title with the same status, rating, note and visibility, up to 100. The titles
+ * go in chunks of 25, one after another, so the sheet can show progress; a title already in the
+ * library, or a chunk that fails, doesn't stop the rest, and the outcome says which went where.
+ * Lists refresh once, after the last chunk.
  */
-export const useAddEntries = (): UseMutationResult<AddOutcome, ApiError, NewEntriesInput> => {
+export const useAddEntries = ({ onProgress }: AddEntriesOptions = {}): UseMutationResult<AddOutcome, ApiError, NewEntriesInput> => {
   const queryClient = useQueryClient();
 
   return useMutation<AddOutcome, ApiError, NewEntriesInput>({
     mutationFn: async ({ itemIds, ...fields }) => {
-      const results = await settleInBatches(itemIds, ADD_CONCURRENCY, async (itemId) => {
+      const outcomes: AddOutcome[] = [];
+      let done = 0;
+
+      onProgress?.({ done, total: itemIds.length });
+
+      for (const ids of chunk(itemIds, ADD_CHUNK_SIZE)) {
         try {
-          const response = await api.post<ApiEnvelope<LibraryEntry>>('/library', { itemId, ...fields });
+          const response = await api.post<ApiEnvelope<BatchAddResult>>('/library/batch', { itemIds: ids, ...fields });
 
-          return response.data.data as LibraryEntry;
+          outcomes.push(fromBatchResult(response.data.data as BatchAddResult));
         } catch (error) {
-          throw toApiError(error);
+          outcomes.push(failedChunk(ids, toApiError(error)));
         }
-      });
 
-      return sortAddResults(itemIds, results);
+        done += ids.length;
+        onProgress?.({ done, total: itemIds.length });
+      }
+
+      return mergeOutcomes(outcomes);
     },
     onSettled: async () => {
+      onProgress?.(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.library.all }),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),

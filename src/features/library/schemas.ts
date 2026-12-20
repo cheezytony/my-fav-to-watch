@@ -1,6 +1,6 @@
 import * as Yup from 'yup';
 import type { EntryStatus } from '@/types';
-import { MAX_PICKS } from './add-entries';
+import { MAX_PICKS } from '@/features/catalog/picks';
 
 /** The ways of having watched or heard something. `unwatched` has its own button, not a segment. */
 export const STATUS_OPTIONS: { value: EntryStatus; label: string }[] = [

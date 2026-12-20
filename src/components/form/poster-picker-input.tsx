@@ -19,6 +19,8 @@ type PosterPickerInputProps = FieldInputProps<string[]> & {
   lockedIds?: ReadonlySet<string>;
   /** The badge on a locked poster. */
   lockedLabel?: string;
+  /** The most that can be picked; once reached, only picked posters can be pressed, to let one go. */
+  max?: number;
 };
 
 /** A grid of covers to tick. Used for starter picks, adding to a playlist and logging a title. */
@@ -32,8 +34,10 @@ export const PosterPickerInput = ({
   disabled,
   lockedIds,
   lockedLabel = 'Added',
+  max,
 }: PosterPickerInputProps): ReactElement => {
   const posterWidth = Math.floor((width - SPACING.md * (columns - 1)) / columns);
+  const full = !single && max !== undefined && value.length >= max;
 
   const toggle = (id: string): void => {
     if (single) {
@@ -50,20 +54,22 @@ export const PosterPickerInput = ({
       {items.map((item) => {
         const selected = value.includes(item.id);
         const locked = !selected && Boolean(lockedIds?.has(item.id));
+        const blocked = !selected && !locked && full;
 
         return (
           <PressableScale
             pressScale={MOTION.press.scale.card}
             key={item.id}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: selected, disabled: disabled || locked }}
+            accessibilityState={{ checked: selected, disabled: disabled || locked || blocked }}
             accessibilityLabel={`${item.title}, ${itemByline(item)}${locked ? `, ${lockedLabel}` : ''}`}
-            disabled={disabled || locked}
+            accessibilityHint={blocked ? `You’ve picked ${max ?? 0}, the most one add takes.` : undefined}
+            disabled={disabled || locked || blocked}
             onPress={() => toggle(item.id)}
             style={({ pressed }) => [{ width: posterWidth }, pressed && styles.pressed]}
           >
             <View style={[styles.frame, selected && styles.frameSelected]}>
-              <View style={locked ? styles.dimmed : undefined}>
+              <View style={locked || blocked ? styles.dimmed : undefined}>
                 <Poster item={item} width={posterWidth - 6} />
               </View>
               {locked ? (

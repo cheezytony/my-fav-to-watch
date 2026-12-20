@@ -1,12 +1,12 @@
 import type { ApiError, LibraryEntry } from '@/types';
 
-/** The most titles one save takes, so a big pick can't flood the API. */
-export const MAX_PICKS = 20;
+export { MAX_PICKS } from '@/features/catalog/picks';
 
-/** How many adds run at once. The API is serverless, so this keeps database connections few. */
-export const ADD_CONCURRENCY = 4;
-
-export const ALREADY_IN_LIBRARY = 'ALREADY_IN_LIBRARY';
+/**
+ * How many titles go in one request. The API takes up to 100, but smaller requests let the sheet
+ * show progress, stay well inside a serverless time limit, and lose only one chunk if one fails.
+ */
+export const ADD_CHUNK_SIZE = 25;
 
 export type AddOutcome = {
   added: LibraryEntry[];
@@ -15,44 +15,53 @@ export type AddOutcome = {
   failed: { itemId: string; error: ApiError }[];
 };
 
-/** Runs `run` over every item, at most `limit` at a time, and keeps every result in input order. */
-export const settleInBatches = async <T, R>(items: T[], limit: number, run: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> => {
-  const results: PromiseSettledResult<R>[] = [];
-
-  for (let start = 0; start < items.length; start += limit) {
-    const batch = items.slice(start, start + limit);
-
-    results.push(...(await Promise.allSettled(batch.map(run))));
-  }
-
-  return results;
+/** What POST /library/batch sends back. */
+export type BatchAddResult = {
+  added: LibraryEntry[];
+  alreadyIds: string[];
+  failed: { itemId: string; code: string; message: string }[];
 };
 
-const isApiError = (value: unknown): value is ApiError =>
-  typeof value === 'object' && value !== null && typeof (value as ApiError).code === 'string' && typeof (value as ApiError).message === 'string';
+/** How far a big add has got, in titles. */
+export type AddProgress = { done: number; total: number };
 
-/** Sorts each pick's result into added, already there, or failed. */
-export const sortAddResults = (itemIds: string[], results: PromiseSettledResult<LibraryEntry>[]): AddOutcome =>
-  itemIds.reduce<AddOutcome>(
-    (outcome, itemId, index) => {
-      const result = results[index];
+/** Splits items into runs of `size`, in order. */
+export const chunk = <T>(items: T[], size: number): T[][] => {
+  const chunks: T[][] = [];
 
-      if (result?.status === 'fulfilled') {
-        outcome.added.push(result.value);
-      } else {
-        const error: ApiError = isApiError(result?.reason) ? result.reason : { code: 'UNKNOWN', message: 'Something went wrong.' };
+  for (let start = 0; start < items.length; start += size) {
+    chunks.push(items.slice(start, start + size));
+  }
 
-        if (error.code === ALREADY_IN_LIBRARY) {
-          outcome.alreadyIds.push(itemId);
-        } else {
-          outcome.failed.push({ itemId, error });
-        }
-      }
+  return chunks;
+};
 
-      return outcome;
-    },
+export const fromBatchResult = ({ added, alreadyIds, failed }: BatchAddResult): AddOutcome => ({
+  added,
+  alreadyIds,
+  failed: failed.map(({ itemId, code, message }) => ({ itemId, error: { code, message } })),
+});
+
+/** A chunk whose request failed as a whole: every title in it stays picked to try again. */
+export const failedChunk = (itemIds: string[], error: ApiError): AddOutcome => ({
+  added: [],
+  alreadyIds: [],
+  failed: itemIds.map((itemId) => ({ itemId, error })),
+});
+
+export const mergeOutcomes = (outcomes: AddOutcome[]): AddOutcome =>
+  outcomes.reduce<AddOutcome>(
+    (merged, outcome) => ({
+      added: [...merged.added, ...outcome.added],
+      alreadyIds: [...merged.alreadyIds, ...outcome.alreadyIds],
+      failed: [...merged.failed, ...outcome.failed],
+    }),
     { added: [], alreadyIds: [], failed: [] },
   );
+
+/** The line under the picker while a big add runs, or nothing for a small one. */
+export const addProgressLabel = (progress: AddProgress | null): string | undefined =>
+  progress && progress.total > ADD_CHUNK_SIZE ? `Adding ${Math.min(progress.done, progress.total)} of ${progress.total} titles…` : undefined;
 
 const titles = (count: number): string => `${count} ${count === 1 ? 'title' : 'titles'}`;
 

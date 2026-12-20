@@ -1,11 +1,13 @@
 import { useFormikContext } from 'formik';
-import { type ReactElement, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo } from 'react';
+import { recallItems, rememberItems } from '@/api/item-memory';
 import { FormField, PosterPickerInput } from '@/components/form';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { PickedStrip } from './picked-strip';
 import type { CatalogResults } from '@/features/catalog/search-pages';
 import { type CatalogSearchState, usePickerItems } from '@/hooks/use-catalog-search';
 import { COLORS, SPACING } from '@/theme';
@@ -25,6 +27,11 @@ type CatalogPickerFieldProps = {
   lockedLabel?: string;
   emptyTitle?: string;
   emptyBody?: string;
+  /**
+   * The most that can be picked. With it, picks gather in a row above the results instead of at
+   * the front of the grid, so a long pick doesn't push the results out of sight.
+   */
+  max?: number;
 };
 
 /** The button under the grid that loads the next page, or says the last try failed and offers another. */
@@ -67,8 +74,9 @@ export const CatalogPickerField = ({
   lockedLabel,
   emptyTitle = 'Nothing matches',
   emptyBody = 'Try other words, or loosen a filter.',
+  max,
 }: CatalogPickerFieldProps): ReactElement => {
-  const { values } = useFormikContext<Record<string, unknown>>();
+  const { values, setFieldValue } = useFormikContext<Record<string, unknown>>();
   const raw = values[name];
   const pickedIds = useMemo(() => (Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : []), [raw]);
   const results = useMemo(() => {
@@ -76,14 +84,35 @@ export const CatalogPickerField = ({
 
     return exclude ? found.filter((item) => !exclude.has(item.id)) : found;
   }, [catalog.data, exclude, isIdle]);
-  const items = usePickerItems(results, pickedIds);
+  const gathered = max !== undefined && !single;
+  const withPicks = usePickerItems(results, pickedIds);
+  const items = gathered ? results : withPicks;
+  const pickedItems = useMemo(() => (gathered ? recallItems(pickedIds) : []), [gathered, pickedIds]);
   const searched = !isIdle && catalog.isSuccess;
+
+  // Each new page of results pushes older titles out of memory; keep the picked ones in it.
+  useEffect(() => {
+    if (gathered) {
+      rememberItems(recallItems(pickedIds));
+    }
+  }, [gathered, pickedIds, results]);
+
+  const setPicked = (ids: string[]): void => void setFieldValue(name, ids);
 
   return (
     <>
+      {gathered && max !== undefined ? (
+        <PickedStrip
+          items={pickedItems}
+          count={pickedIds.length}
+          max={max}
+          onRemove={(id) => setPicked(pickedIds.filter((picked) => picked !== id))}
+          onClear={() => setPicked([])}
+        />
+      ) : null}
       {!isIdle && catalog.isLoading ? <LoadingState label="Searching" /> : null}
       {!isIdle && catalog.isError ? <ErrorState message={catalog.error?.message ?? 'Search failed.'} onRetry={catalog.refetch} /> : null}
-      {isIdle && items.length === 0 ? (
+      {isIdle && items.length === 0 && pickedIds.length === 0 ? (
         <EmptyState
           illustration={<EmptyShelfIllustration size={140} />}
           title="Search for a title"
@@ -91,7 +120,7 @@ export const CatalogPickerField = ({
         />
       ) : null}
       {searched && results.length === 0 ? <EmptyState illustration={<EmptyShelfIllustration size={140} />} title={emptyTitle} body={emptyBody} /> : null}
-      {items.length > 0 ? <FormField name={name} label={label} input={<PosterPickerInput single={single} items={items} width={width} columns={columns} lockedIds={locked} lockedLabel={lockedLabel} />} /> : null}
+      {items.length > 0 ? <FormField name={name} label={label} input={<PosterPickerInput single={single} items={items} width={width} columns={columns} lockedIds={locked} lockedLabel={lockedLabel} max={max} />} /> : null}
       {searched ? <MoreResults catalog={catalog} /> : null}
     </>
   );
