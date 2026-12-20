@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import {
   activeFilterCount,
   type CatalogFilters,
@@ -19,6 +19,7 @@ import {
 } from '@/api/catalog-filters';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
+import { ChipRow } from '@/components/ui/chip-row';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { COLORS, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
 import type { MediaKind } from '@/types';
@@ -40,18 +41,6 @@ const typedYear = (text: string): number | undefined => {
 
 /** "Genre", or "Genre · 10 picked, the most at once" when that list can take no more. */
 const rowLabel = (label: string, picked: number): string => (picked >= MAX_FILTER_VALUES ? `${label} · ${picked} picked, the most at once` : label);
-
-/** One labelled row of chips that scrolls sideways, so a long list never pushes the results down. */
-const ChipRow = ({ label, children }: { label: string; children: ReactElement[] }): ReactElement => (
-  <View style={styles.group}>
-    <AppText variant="label" color={COLORS.text.secondary}>
-      {label}
-    </AppText>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.row}>
-      {children}
-    </ScrollView>
-  </View>
-);
 
 /**
  * Year, genre and country filters for catalog search. Each row takes several chips at once, and a
@@ -165,8 +154,6 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radius.lg,
     backgroundColor: COLORS.bg.surface,
   },
-  group: { gap: SPACING.xs },
-  row: { gap: SPACING.xs, paddingRight: SPACING.md },
   yearInput: {
     ...TYPOGRAPHY.label,
     color: COLORS.text.primary,

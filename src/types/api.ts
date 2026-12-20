@@ -7,6 +7,8 @@ export type PaginationMeta = {
   source?: CatalogSource;
   /** Credit line the catalog API asks apps to show next to its results. */
   attribution?: string;
+  /** Set on library lists: the genres and countries across the whole library, A to Z. */
+  facets?: { genres: string[]; countries: string[] };
 };
 
 export type CatalogSource = 'api';

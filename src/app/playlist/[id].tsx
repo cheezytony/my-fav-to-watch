@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronUp, Share2, X } from 'lucide-react-native';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { AvatarStack } from '@/components/media/avatar';
+import { ListControls } from '@/components/media/list-controls';
 import { itemByline, KIND_META } from '@/components/media/kind-meta';
 import { Poster } from '@/components/media/poster';
 import { DetailHero } from '@/components/shared/detail-hero';
@@ -22,6 +23,7 @@ import { useSheets } from '@/context/sheet-context';
 import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useReorderPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
 import { moveItem, rankLabel } from '@/features/playlists/move-item';
 import { removePlaylistItemConfirm } from '@/features/playlists/remove-item';
+import { applyListQuery, defaultQuery, facetsOf, hasListFilters, isRankedView, type ListQuery, type ListRow, PLAYLIST_SORTS } from '@/features/lists/list-query';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { MediaItem, Visibility } from '@/types';
 import { useOpenTitle } from '@/hooks/use-open-title';
@@ -39,6 +41,7 @@ const PlaylistScreen = (): ReactElement => {
   const leave = useLeavePlaylist();
   const reorder = useReorderPlaylist();
   const openTitle = useOpenTitle();
+  const [query, setQuery] = useState<ListQuery>(() => defaultQuery('rank'));
 
   if (playlist.isLoading) {
     return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading playlist" />}</Screen>;
@@ -55,6 +58,15 @@ const PlaylistScreen = (): ReactElement => {
   const data = playlist.data.data;
   const isOwner = data.owner.id === user.id;
   const isMember = data.members.some((member) => member.id === user.id);
+  const rows: ListRow[] = data.items.map((item, index) => ({
+    item,
+    rank: index,
+    addedAt: data.itemDetails?.[item.id]?.addedAt ?? data.updatedAt,
+    rating: data.itemDetails?.[item.id]?.myRating ?? 0,
+  }));
+  const shown = applyListQuery(rows, query);
+  const ranked = isRankedView(query);
+  const canMove = isMember && data.items.length > 1;
 
   const onLeave = async (): Promise<void> => {
     const yes = await confirm({
@@ -191,15 +203,41 @@ const PlaylistScreen = (): ReactElement => {
         ) : null}
 
         <SectionTitle title="Titles" />
+        {data.items.length > 1 ? (
+          <ListControls
+            query={query}
+            onQuery={setQuery}
+            sorts={PLAYLIST_SORTS}
+            rows={['kind', 'rating', 'year', 'genre', 'country']}
+            facets={facetsOf(data.items)}
+            subject="playlist"
+            ratingName="Your rating"
+          />
+        ) : null}
+        {canMove && !ranked ? (
+          <AppText variant="caption" color={COLORS.text.secondary}>
+            {hasListFilters(query.filters)
+              ? `Showing ${shown.length} of ${data.items.length}. To move titles, clear the filters and sort by Rank, #1 first.`
+              : 'To move titles, sort by Rank, #1 first.'}
+          </AppText>
+        ) : null}
         {data.items.length === 0 ? (
           <EmptyState illustration={<CassetteIllustration size={160} />} title="Nothing here yet" body="Add movies, shows or music for everyone in the playlist." />
+        ) : shown.length === 0 ? (
+          <EmptyState
+            illustration={<CassetteIllustration size={160} />}
+            title="Nothing matches"
+            body="No title in this playlist fits every filter you picked."
+            action={<Button label="Clear filters" tone="light" fullWidth={false} onPress={() => setQuery({ ...query, filters: {} })} />}
+          />
         ) : (
           <GlassSurface style={styles.list}>
-            {data.items.map((item, index) => {
+            {shown.map(({ item, rank }, position) => {
               const meta = KIND_META[item.kind];
+              const index = rank;
 
               return (
-                <View key={item.id} style={[styles.itemRow, index > 0 && styles.divider]}>
+                <View key={item.id} style={[styles.itemRow, position > 0 && styles.divider]}>
                   <AppText variant="bodyStrong" color={index < 3 ? COLORS.text.primary : COLORS.text.muted} style={styles.rank} accessibilityLabel={`Number ${index + 1}`}>
                     {rankLabel(index)}
                   </AppText>
@@ -223,7 +261,7 @@ const PlaylistScreen = (): ReactElement => {
                       </AppText>
                     </View>
                   </PressableScale>
-                  {isMember && data.items.length > 1 ? (
+                  {canMove && ranked ? (
                     <View style={styles.moves}>
                       <PressableScale
                         pressScale={MOTION.press.scale.card}

@@ -57,6 +57,11 @@ export type LibraryEntry = {
   addedAt: string;
 };
 
+export type PlaylistItemDetails = {
+  addedAt: string;
+  myRating: number;
+};
+
 export type Playlist = {
   id: string;
   title: string;
@@ -65,6 +70,11 @@ export type Playlist = {
   owner: PublicUser;
   members: PublicUser[];
   items: MediaItem[];
+  /**
+   * When each title went in and the viewer's own library rating (0 when not rated), keyed by item
+   * id. Missing from playlists saved on the device before the API sent it.
+   */
+  itemDetails?: Record<string, PlaylistItemDetails>;
   inviteCode: string;
   palette: [string, string];
   groupId: string | null;

@@ -27,18 +27,31 @@ import {
 import { withoutListEntry } from '@/features/library/remove-entry';
 import { withEntryStatus, withListEntryStatus } from '@/features/library/watched';
 import { type CatalogResults, joinSearchPages } from '@/features/catalog/search-pages';
+import { defaultQuery, libraryParams, type ListQuery } from '@/features/lists/list-query';
 import type { ApiEnvelope, ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
 
 type KindFilter = MediaKind | 'all';
 
-export const useLibrary = (kind: KindFilter): UseQueryResult<ApiResult<LibraryEntry[]>, ApiError> =>
-  useApiRequest<LibraryEntry[]>({ key: QUERY_KEYS.library.list({ kind }), url: '/library', params: { kind, pageSize: 100 } });
+/** Newest first with no filters, as the library has always opened. */
+export const DEFAULT_LIBRARY_QUERY: ListQuery = defaultQuery('added');
+
+/** The first 100 library entries that pass the query's filters, in its order. */
+export const useLibrary = (query: ListQuery = DEFAULT_LIBRARY_QUERY): UseQueryResult<ApiResult<LibraryEntry[]>, ApiError> => {
+  const params = libraryParams(query);
+
+  return useApiRequest<LibraryEntry[]>({
+    key: QUERY_KEYS.library.list(params),
+    url: '/library',
+    params: { ...params, pageSize: 100 },
+    keepPrevious: true,
+  });
+};
 
 /** The catalog ids of titles already in the library, from its first page of 100. */
 export const useLibraryItemIds = (): ReadonlySet<string> => {
-  const library = useLibrary('all');
+  const library = useLibrary();
 
   return useMemo(() => new Set(library.data?.data.map((entry) => entry.item.id) ?? []), [library.data]);
 };

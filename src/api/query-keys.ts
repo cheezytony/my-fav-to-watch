@@ -13,7 +13,7 @@ export const QUERY_KEYS = {
   catalog: (params: { q: string; kind: KindFilter; filters: CatalogFilters }) => ['catalog', params] as const,
   library: {
     all: ['library'] as const,
-    list: (params: { kind: KindFilter }) => ['library', 'list', params] as const,
+    list: (params: Record<string, string>) => ['library', 'list', params] as const,
     entry: (id: string) => ['library', 'entry', id] as const,
   },
   playlists: {
