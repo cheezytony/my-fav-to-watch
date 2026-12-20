@@ -24,6 +24,7 @@ import {
   fromBatchResult,
   mergeOutcomes,
 } from '@/features/library/add-entries';
+import { withoutListEntry } from '@/features/library/remove-entry';
 import { withEntryStatus, withListEntryStatus } from '@/features/library/watched';
 import { type CatalogResults, joinSearchPages } from '@/features/catalog/search-pages';
 import type { ApiEnvelope, ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
@@ -175,12 +176,50 @@ export const useUpdateEntry = (): UseMutationResult<LibraryEntry, ApiError, Entr
     invalidates: [QUERY_KEYS.library.all, QUERY_KEYS.profile.all],
   });
 
-export const useRemoveEntry = (): UseMutationResult<{ id: string }, ApiError, string> =>
-  useApiMutation<string, { id: string }>({
-    method: 'delete',
-    url: (id) => `/library/${id}`,
-    invalidates: [QUERY_KEYS.library.all, QUERY_KEYS.profile.all],
+type RemoveEntryContext = { lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][] };
+
+/**
+ * Removes a title from the library. It leaves every library list at once and comes back if the
+ * server refuses.
+ */
+export const useRemoveEntry = (): UseMutationResult<{ id: string }, ApiError, string, RemoveEntryContext> => {
+  const queryClient = useQueryClient();
+  const listsKey = [...QUERY_KEYS.library.all, 'list'];
+
+  return useMutation<{ id: string }, ApiError, string, RemoveEntryContext>({
+    mutationFn: async (id) => {
+      try {
+        const response = await api.delete<ApiEnvelope<{ id: string }>>(`/library/${id}`);
+
+        return response.data.data as { id: string };
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: listsKey });
+
+      const lists = queryClient.getQueriesData<ApiResult<LibraryEntry[]>>({ queryKey: listsKey });
+
+      lists.forEach(([key, list]) => {
+        if (list) {
+          queryClient.setQueryData(key, withoutListEntry(list, id));
+        }
+      });
+
+      return { lists };
+    },
+    onError: (_error, _id, context) => {
+      context?.lists.forEach(([key, list]) => queryClient.setQueryData(key, list));
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: listsKey }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
+      ]);
+    },
   });
+};
 
 export type WatchStatusInput = { id: string; status: EntryStatus };
 

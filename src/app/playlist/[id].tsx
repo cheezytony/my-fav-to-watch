@@ -22,8 +22,9 @@ import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useReorderPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
 import { moveItem, rankLabel } from '@/features/playlists/move-item';
+import { removePlaylistItemConfirm } from '@/features/playlists/remove-item';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
-import type { Visibility } from '@/types';
+import type { MediaItem, Visibility } from '@/types';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 import { playlistLink } from '@/features/invites/invite-links';
 
@@ -94,6 +95,19 @@ const PlaylistScreen = (): ReactElement => {
     } catch {
       notify({ title: 'Couldn’t open sharing', body: playlistLink(data.id), tone: 'info' });
     }
+  };
+
+  const onRemoveItem = async (item: MediaItem): Promise<void> => {
+    const yes = await confirm(removePlaylistItemConfirm(item.title, data.title, data.members.length));
+
+    if (!yes) {
+      return;
+    }
+
+    removeItem.mutate(
+      { id: data.id, itemId: item.id },
+      { onError: (error) => notify({ title: 'Couldn’t remove that', body: error.message, tone: 'error' }) },
+    );
   };
 
   const onMove = (from: number, to: number): void => {
@@ -247,7 +261,7 @@ const PlaylistScreen = (): ReactElement => {
                       hitSlop={10}
                       accessibilityState={{ busy: isRemoving(item.id), disabled: isRemoving(item.id) }}
                       disabled={isRemoving(item.id)}
-                      onPress={() => removeItem.mutate({ id: data.id, itemId: item.id })}
+                      onPress={() => void onRemoveItem(item)}
                       style={styles.remove}
                     >
                       {isRemoving(item.id) ? <ActivityIndicator size="small" color={COLORS.text.muted} /> : <X size={16} color={COLORS.text.muted} />}

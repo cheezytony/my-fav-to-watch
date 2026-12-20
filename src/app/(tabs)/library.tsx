@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-view
 import { useCurrentUser } from '@/context/auth-context';
 import { useLibrary } from '@/hooks/api/use-library';
 import { useNotifications } from '@/hooks/api/use-people';
+import { useRemoveFromLibrary } from '@/hooks/use-remove-from-library';
 import { COLORS, SPACING } from '@/theme';
 import type { MediaKind } from '@/types';
 
@@ -31,6 +32,7 @@ const LibraryTab = (): ReactElement => {
   const everything = useLibrary('all');
   const library = useLibrary(filter);
   const notifications = useNotifications();
+  const { remove: removeEntry, removingId } = useRemoveFromLibrary();
   const unread = notifications.data?.data.filter((item) => !item.read).length ?? 0;
 
   const stats = useMemo(() => {
@@ -82,7 +84,13 @@ const LibraryTab = (): ReactElement => {
           />
         ) : null}
         {entries.map((entry) => (
-          <EntryRow key={entry.id} entry={entry} onPress={() => router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } })} />
+          <EntryRow
+            key={entry.id}
+            entry={entry}
+            onPress={() => router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } })}
+            onRemove={() => void removeEntry(entry)}
+            removing={removingId === entry.id}
+          />
         ))}
       </View>
     </Screen>

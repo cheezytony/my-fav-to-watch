@@ -11,7 +11,8 @@ import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useSheets } from '@/context/sheet-context';
-import { useLibraryEntry, useRemoveEntry, useSetWatchStatus, useUpdateEntry } from '@/hooks/api/use-library';
+import { useLibraryEntry, useSetWatchStatus, useUpdateEntry } from '@/hooks/api/use-library';
+import { useRemoveFromLibrary } from '@/hooks/use-remove-from-library';
 import { COLORS, SPACING } from '@/theme';
 import type { ApiError, EntryStatus, LibraryEntry } from '@/types';
 import { ENTRY_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
@@ -69,10 +70,10 @@ const WatchStatusFields = ({ entry }: { entry: LibraryEntry }): ReactElement => 
 
 const EntrySheet = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
-  const { confirm, notify } = useSheets();
+  const { notify } = useSheets();
   const entry = useLibraryEntry(id);
   const update = useUpdateEntry();
-  const remove = useRemoveEntry();
+  const { remove, removingId } = useRemoveFromLibrary();
 
   if (entry.isLoading) {
     return (
@@ -92,24 +93,6 @@ const EntrySheet = (): ReactElement => {
 
   const data = entry.data.data;
   const meta = KIND_META[data.item.kind];
-
-  const onRemove = async (): Promise<void> => {
-    const yes = await confirm({
-      title: `Remove ${data.item.title}?`,
-      message: 'It leaves your library and your public profile. Your rating and note go too.',
-      confirmLabel: 'Remove it',
-      cancelLabel: 'Keep it',
-      tone: 'danger',
-    });
-
-    if (!yes) {
-      return;
-    }
-
-    await remove.mutateAsync(data.id);
-    router.back();
-    notify({ title: 'Removed from your library', tone: 'info' });
-  };
 
   return (
     <Form<EditValues>
@@ -147,7 +130,12 @@ const EntrySheet = (): ReactElement => {
         <FormField name="isPublic" label="Show on profile" input={<SwitchInput description="Friends who visit your profile can see this one." />} />
         <FormStatus />
         <SubmitButton label="Save" />
-        <Button label="Remove from library" tone="negative" loading={remove.isPending} onPress={() => void onRemove()} />
+        <Button
+          label="Remove from library"
+          tone="negative"
+          loading={removingId === data.id}
+          onPress={() => void remove(data, { closeCurrent: true })}
+        />
       </SheetContainer>
     </Form>
   );

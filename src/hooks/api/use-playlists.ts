@@ -1,6 +1,7 @@
 import { type UseMutationResult, type UseQueryResult, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, toApiError } from '@/api/client';
 import { QUERY_KEYS } from '@/api/query-keys';
+import { withoutPlaylistItem } from '@/features/playlists/remove-item';
 import type { ApiEnvelope, ApiError, Playlist, Visibility } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
@@ -50,12 +51,58 @@ export const useAddToPlaylist = (): UseMutationResult<Playlist, ApiError, { id: 
     invalidates: [QUERY_KEYS.playlists.all, QUERY_KEYS.profile.all],
   });
 
-export const useRemoveFromPlaylist = (): UseMutationResult<Playlist, ApiError, { id: string; itemId: string }> =>
-  useApiMutation<{ id: string; itemId: string }, Playlist>({
-    method: 'delete',
-    url: ({ id, itemId }) => `/playlists/${id}/items/${itemId}`,
-    invalidates: [QUERY_KEYS.playlists.all, QUERY_KEYS.profile.all],
+type RemoveItemInput = { id: string; itemId: string };
+type RemoveItemContext = { previous: ApiResult<Playlist> | undefined };
+
+/**
+ * Takes a title out of a playlist. It leaves the list at once, the titles below moving up a rank,
+ * and comes back if the server refuses.
+ */
+export const useRemoveFromPlaylist = (): UseMutationResult<Playlist, ApiError, RemoveItemInput, RemoveItemContext> => {
+  const queryClient = useQueryClient();
+
+  return useMutation<Playlist, ApiError, RemoveItemInput, RemoveItemContext>({
+    mutationFn: async ({ id, itemId }) => {
+      try {
+        const response = await api.delete<ApiEnvelope<Playlist>>(`/playlists/${id}/items/${itemId}`);
+
+        return response.data.data as Playlist;
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
+    onMutate: async ({ id, itemId }) => {
+      const key = QUERY_KEYS.playlists.detail(id);
+
+      await queryClient.cancelQueries({ queryKey: key });
+
+      const previous = queryClient.getQueryData<ApiResult<Playlist>>(key);
+
+      if (previous) {
+        queryClient.setQueryData(key, withoutPlaylistItem(previous, itemId));
+      }
+
+      return { previous };
+    },
+    onError: (_error, { id }, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(QUERY_KEYS.playlists.detail(id), context.previous);
+      }
+    },
+    onSuccess: (playlist, { id }) => {
+      const key = QUERY_KEYS.playlists.detail(id);
+      const current = queryClient.getQueryData<ApiResult<Playlist>>(key);
+
+      queryClient.setQueryData<ApiResult<Playlist>>(key, { data: playlist, meta: current?.meta ?? null });
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.playlists.list }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
+      ]);
+    },
   });
+};
 
 export const useResetPlaylistCode = (): UseMutationResult<Playlist, ApiError, string> =>
   useApiMutation<string, Playlist>({
