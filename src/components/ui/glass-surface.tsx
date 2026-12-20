@@ -10,6 +10,8 @@ type GlassSurfaceProps = {
   intensity?: number;
   /** A stronger white wash keeps text readable over busy backgrounds. */
   strong?: boolean;
+  /** Overrides the wash colour, for surfaces that must stay readable even where the blur doesn't draw. */
+  wash?: string;
 };
 
 const canUseLiquidGlass = (): boolean => {
@@ -23,10 +25,10 @@ const canUseLiquidGlass = (): boolean => {
 /**
  * Liquid glass on iOS 26 and later, a frosted blur everywhere else (backdrop-filter on web).
  */
-export const GlassSurface = ({ children, style, intensity = 40, strong = false }: GlassSurfaceProps): ReactElement => {
+export const GlassSurface = ({ children, style, intensity = 40, strong = false, wash }: GlassSurfaceProps): ReactElement => {
   if (canUseLiquidGlass()) {
     return (
-      <GlassView style={style} glassEffectStyle="regular" tintColor={strong ? 'rgba(255,255,255,0.5)' : undefined}>
+      <GlassView style={style} glassEffectStyle="regular" tintColor={wash ?? (strong ? 'rgba(255,255,255,0.5)' : undefined)}>
         {children}
       </GlassView>
     );
@@ -35,7 +37,7 @@ export const GlassSurface = ({ children, style, intensity = 40, strong = false }
   return (
     <View style={[styles.frame, style]}>
       <BlurView intensity={intensity} tint="light" style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: strong ? COLORS.bg.glassStrong : COLORS.bg.glass }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: wash ?? (strong ? COLORS.bg.glassStrong : COLORS.bg.glass) }]} />
       {children}
     </View>
   );

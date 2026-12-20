@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BlankStack } from 'react-native-screen-transitions/expo-router';
 import { watchAppFocus } from '@/api/app-focus';
 import { CACHE_BUSTER, CACHE_MAX_AGE, queryClient, queryPersister, shouldKeepOnDevice } from '@/api/query-client';
+import { lockWebViewport } from '@/config/web-viewport';
 import { AuthProvider } from '@/context/auth-context';
 import { SheetProvider } from '@/context/sheet-context';
 import { pushTransition, sheetTransition } from '@/navigation/transitions';
@@ -52,7 +53,7 @@ const RootStack = (): ReactElement => (
     <BlankStack.Screen name="sheets/edit-profile" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/create-account" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/confirm" options={sheetTransition({ blocking: true })} />
-    <BlankStack.Screen name="sheets/notice" options={sheetTransition({ passthrough: true })} />
+    <BlankStack.Screen name="sheets/notice" options={sheetTransition()} />
     <BlankStack.Screen name="+not-found" />
   </BlankStack>
 );
@@ -61,6 +62,7 @@ const RootLayout = (): ReactElement | null => {
   const [fontsLoaded] = useFonts(FONT_ASSETS);
 
   useEffect(loadWebFonts, []);
+  useEffect(lockWebViewport, []);
   useEffect(watchAppFocus, []);
 
   if (!fontsLoaded && Platform.OS !== 'web') {

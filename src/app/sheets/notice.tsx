@@ -15,7 +15,7 @@ const ICONS: Record<'success' | 'info' | 'error', { icon: LucideIcon; color: str
 
 const NOTICE_MS = 3200;
 
-/** A short notification that slides up, lets taps pass through to the screen, then leaves by itself. */
+/** A short notification that slides up and leaves by itself; tapping the overlay or swiping it down closes it sooner. */
 const NoticeSheet = (): ReactElement => {
   const { currentNotice } = useSheets();
   const navigation = useNavigation();

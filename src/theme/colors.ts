@@ -45,6 +45,8 @@ export const COLORS = {
     surfaceSoft: 'rgba(255, 255, 255, 0.72)',
     glass: 'rgba(255, 255, 255, 0.55)',
     glassStrong: 'rgba(255, 255, 255, 0.82)',
+    /** Sheets stay near solid so their text reads clearly whatever sits behind them. */
+    sheet: 'rgba(255, 250, 246, 0.97)',
     scrim: 'rgba(29, 20, 36, 0.38)',
     chip: 'rgba(29, 20, 36, 0.06)',
   },

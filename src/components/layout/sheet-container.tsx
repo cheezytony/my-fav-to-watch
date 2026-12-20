@@ -21,8 +21,11 @@ type SheetContainerProps = {
   snapPoints?: readonly number[];
 };
 
+/** How far the sheet's surface carries on below the bottom of the screen, so a keyboard or a bouncy open never shows a gap. */
+const SHEET_BLEED = 480;
+
 /**
- * The surface every bottom sheet sits on: liquid glass where available, a grab handle, and a title row.
+ * The surface every bottom sheet sits on: a near-solid surface (with liquid glass where available), a grab handle, and a title row.
  * The sheet route itself (snap points, gestures, backdrop) is set up in the root stack.
  * A fixed sheet fills its tallest snap point and a content-sized one stops short of the top of the screen;
  * either way a scrolling child gets the room that is left, so long content scrolls instead of running off screen.
@@ -36,7 +39,8 @@ export const SheetContainer = ({ title, subtitle, children, dismissible = true, 
 
   return (
     <View style={[styles.outer, isFixed ? { height: limit } : { maxHeight: limit }]}>
-      <GlassSurface strong intensity={60} style={[styles.sheet, isFixed && styles.sheetFixed, { paddingBottom: insets.bottom + SPACING.xl }]}>
+      <View style={styles.bleed} accessibilityElementsHidden importantForAccessibility="no" />
+      <GlassSurface strong wash={COLORS.bg.sheet} intensity={60} style={[styles.sheet, isFixed && styles.sheetFixed, { paddingBottom: insets.bottom + SPACING.xl }]}>
         <View style={styles.handle} accessibilityElementsHidden importantForAccessibility="no" />
         {illustration ? <View style={styles.illustration}>{illustration}</View> : null}
         {title ? (
@@ -82,6 +86,14 @@ const styles = StyleSheet.create({
     ...Platform.select({ web: { boxShadow: '0 -12px 40px rgba(29,20,36,0.18)' }, default: {} }),
   },
   sheetFixed: { flexGrow: 1 },
+  bleed: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -SHEET_BLEED,
+    height: SHEET_BLEED + SIZES.radius.xl,
+    backgroundColor: COLORS.bg.sheet,
+  },
   handle: {
     alignSelf: 'center',
     width: 44,

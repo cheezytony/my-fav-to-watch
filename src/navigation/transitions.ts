@@ -49,26 +49,30 @@ export const riseTransition = (): BlankStackNavigationOptions => ({
 
 type SheetOptions = {
   snapPoints?: SnapPoint[];
-  /** Blocking sheets ignore swipes and backdrop taps: the person has to pick an answer. */
+  /** Blocking sheets ignore swipes and overlay taps: the person has to pick an answer. */
   blocking?: boolean;
-  /** Notices let taps through to the screen behind and draw no scrim. */
-  passthrough?: boolean;
 };
 
-/** Every modal, dialog, alert and notice in the app is one of these bottom sheets. */
-export const sheetTransition = ({ snapPoints = ['auto'], blocking = false, passthrough = false }: SheetOptions = {}): BlankStackNavigationOptions => ({
+/** How dark the overlay behind an open sheet gets. */
+export const SHEET_OVERLAY_OPACITY = 0.46;
+
+/**
+ * Every modal, dialog, alert and notice in the app is one of these bottom sheets.
+ * Each one draws an overlay over the screen behind it; tapping the overlay closes the sheet unless it is blocking.
+ */
+export const sheetTransition = ({ snapPoints = ['auto'], blocking = false }: SheetOptions = {}): BlankStackNavigationOptions => ({
   meta: { sheet: true },
   snapPoints,
   gestureEnabled: !blocking,
   gestureDirection: 'vertical',
-  backdropBehavior: blocking ? 'block' : passthrough ? 'passthrough' : 'dismiss',
+  backdropBehavior: blocking ? 'block' : 'dismiss',
   sheetScrollGestureBehavior: 'collapse-only',
   transitionSpec: { open: SHEET_SPRING, close: SHEET_SPRING, expand: SHEET_SPRING, collapse: SHEET_SPRING },
   screenStyleInterpolator: ({ current, layouts: { screen } }) => {
     'worklet';
 
     const translateY = interpolate(current.progress, [0, 1], [screen.height, 0], Extrapolation.CLAMP);
-    const scrim = passthrough ? 0 : interpolate(current.progress, [0, 0.35], [0, 0.42], Extrapolation.CLAMP);
+    const scrim = interpolate(current.progress, [0, 0.35], [0, SHEET_OVERLAY_OPACITY], Extrapolation.CLAMP);
 
     return {
       content: { style: { transform: [{ translateY }] } },
