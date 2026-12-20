@@ -9,22 +9,94 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Length,
+  Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
 import { CATALOG_KINDS } from '../../catalog/catalog-item.js';
+import { COUNTRY_CODE, MAX_FILTER_VALUES } from '../../catalog/catalog-filters.js';
+import { listParam } from '../../catalog/dto/list-param.js';
+import { IsYearSpanList } from '../../catalog/dto/year-spans.js';
 import { PageQueryDto } from '../../common/pagination/pagination.js';
 import { MAX_TITLES_PER_ADD } from '../../common/validation/limits.js';
 import { trim } from '../../common/validation/transforms.js';
 import { ENTRY_STATUSES, type EntryStatus } from '../library-entry.entity.js';
+import { LIBRARY_SORTS, type LibrarySort, SORT_ORDERS, type SortOrder } from '../library-query.js';
 
-const KIND_FILTERS = ['all', ...CATALOG_KINDS] as const;
+export const KIND_FILTERS = ['all', ...CATALOG_KINDS] as const;
 
+export type KindFilterValue = (typeof KIND_FILTERS)[number];
+
+const RATINGS = ['0', '1', '2', '3', '4', '5'] as const;
+
+const upperList = (params: { value: unknown }): unknown => {
+  const list = listParam(params);
+
+  return Array.isArray(list) ? list.map((code) => (typeof code === 'string' ? code.toUpperCase() : code)) : list;
+};
+
+/**
+ * Lists take one value, a comma list or repeated values. An entry passes when it matches any value
+ * in each list that is set, and every list that is set.
+ */
 export class LibraryQueryDto extends PageQueryDto {
+  /** Kinds such as movie or album; "all" alone, or no kind, means every kind. */
   @IsOptional()
-  @IsIn(KIND_FILTERS)
-  kind?: (typeof KIND_FILTERS)[number];
+  @Transform(listParam)
+  @IsArray()
+  @IsIn(KIND_FILTERS, { each: true })
+  kind?: KindFilterValue[];
+
+  @IsOptional()
+  @Transform(listParam)
+  @IsArray()
+  @IsIn(ENTRY_STATUSES, { each: true, message: 'status must be finished, in-progress, on-repeat or unwatched' })
+  status?: EntryStatus[];
+
+  /** Star ratings from 0 to 5; 0 picks titles not rated yet. */
+  @IsOptional()
+  @Transform(listParam)
+  @IsArray()
+  @IsIn(RATINGS, { each: true, message: 'rating must be whole stars from 0 to 5' })
+  rating?: (typeof RATINGS)[number][];
+
+  /** Release years: "1994", "1990-1999", "-1979" or "2020-". */
+  @IsOptional()
+  @Transform(listParam)
+  @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES)
+  @IsYearSpanList()
+  years?: string[];
+
+  /** Genres exactly as the titles have them, such as meta.facets.genres lists. */
+  @IsOptional()
+  @Transform(listParam)
+  @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES)
+  @IsString({ each: true })
+  @Length(1, 60, { each: true })
+  genre?: string[];
+
+  /** Countries of origin as ISO 3166-1 alpha-2 codes, such as NG or GB. */
+  @IsOptional()
+  @Transform(upperList)
+  @IsArray()
+  @ArrayMaxSize(MAX_FILTER_VALUES)
+  @IsString({ each: true })
+  @Matches(COUNTRY_CODE, { each: true, message: 'country must be two-letter ISO codes such as NG' })
+  country?: string[];
+
+  /** added (the default), rating, title or year. */
+  @IsOptional()
+  @IsIn(LIBRARY_SORTS, { message: 'sort must be added, rating, title or year' })
+  sort?: LibrarySort;
+
+  /** asc or desc; each sort has its own default. */
+  @IsOptional()
+  @IsIn(SORT_ORDERS, { message: 'order must be asc or desc' })
+  order?: SortOrder;
 }
 
 class EntryFields {

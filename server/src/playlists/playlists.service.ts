@@ -7,6 +7,7 @@ import { GroupMemberEntity } from '../groups/group-member.entity.js';
 import { GroupEntity } from '../groups/group.entity.js';
 import { InviteCodesService } from '../invites/invite-codes.service.js';
 import { pickPalette } from '../media/cover-style.js';
+import { LibraryEntryEntity } from '../library/library-entry.entity.js';
 import { MediaItemsService } from '../media/media-items.service.js';
 import type { CreatePlaylistDto, UpdatePlaylistDto } from './dto/playlist.dto.js';
 import { PlaylistItemEntity } from './playlist-item.entity.js';
@@ -23,6 +24,7 @@ export class PlaylistsService {
     @InjectRepository(PlaylistEntity) private readonly playlists: Repository<PlaylistEntity>,
     @InjectRepository(PlaylistMemberEntity) private readonly members: Repository<PlaylistMemberEntity>,
     @InjectRepository(PlaylistItemEntity) private readonly items: Repository<PlaylistItemEntity>,
+    @InjectRepository(LibraryEntryEntity) private readonly libraryEntries: Repository<LibraryEntryEntity>,
     private readonly media: MediaItemsService,
     private readonly codes: InviteCodesService,
   ) {}
@@ -69,7 +71,7 @@ export class PlaylistsService {
       throw new ForbiddenException('This playlist is private. Ask for an invite code.');
     }
 
-    return toPlaylistView(playlist, viewerId);
+    return toPlaylistView(playlist, viewerId, await this.myRatings(viewerId, [playlist]));
   }
 
   async create(userId: string, input: CreatePlaylistDto): Promise<PlaylistView> {
@@ -232,12 +234,29 @@ export class PlaylistsService {
 
     const rows = await this.playlists.find({ where: { id: In(ids) }, relations: FULL });
     const byId = new Map(rows.map((row) => [row.id, row]));
+    const ratings = await this.myRatings(viewerId, rows);
 
     return ids.flatMap((id) => {
       const row = byId.get(id);
 
-      return row ? [toPlaylistView(row, viewerId)] : [];
+      return row ? [toPlaylistView(row, viewerId, ratings)] : [];
     });
+  }
+
+  /** The viewer's library ratings for the titles in these playlists, by item id. Unrated titles are left out. */
+  private async myRatings(viewerId: string | null, playlists: PlaylistEntity[]): Promise<Map<string, number>> {
+    const itemIds = [...new Set(playlists.flatMap((playlist) => (playlist.items ?? []).map((entry) => entry.itemId)))];
+
+    if (!viewerId || itemIds.length === 0) {
+      return new Map();
+    }
+
+    const rated = await this.libraryEntries.find({
+      select: { itemId: true, rating: true },
+      where: { userId: viewerId, itemId: In(itemIds) },
+    });
+
+    return new Map(rated.filter((entry) => entry.rating > 0).map((entry) => [entry.itemId, entry.rating]));
   }
 
   private async findFull(id: string): Promise<PlaylistEntity> {

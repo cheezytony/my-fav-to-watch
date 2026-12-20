@@ -2,10 +2,11 @@ import { Body, Controller, Delete, Get, Patch, Post, Query, UseGuards } from '@n
 import { IdParam } from '../common/validation/id-param.js';
 import { AuthGuard, UserId } from '../auth/auth.guard.js';
 import { type Envelope, ok } from '../common/envelope.js';
-import { type PageMeta, toPage } from '../common/pagination/pagination.js';
+import { toPage } from '../common/pagination/pagination.js';
+import { libraryListQuery } from './dto/library-list-query.js';
 import { AddEntriesDto, AddEntryDto, LibraryQueryDto, UpdateEntryDto } from './dto/library.dto.js';
 import type { AddEntriesView, LibraryEntryView } from './library-entry.view.js';
-import { LibraryService } from './library.service.js';
+import { type LibraryPageMeta, LibraryService } from './library.service.js';
 
 @Controller('library')
 @UseGuards(AuthGuard)
@@ -16,8 +17,8 @@ export class LibraryController {
   async list(
     @UserId() userId: string,
     @Query() query: LibraryQueryDto,
-  ): Promise<Envelope<LibraryEntryView[], PageMeta>> {
-    const { items, meta } = await this.library.list(userId, query.kind ?? 'all', toPage(query, 50));
+  ): Promise<Envelope<LibraryEntryView[], LibraryPageMeta>> {
+    const { items, meta } = await this.library.list(userId, libraryListQuery(query), toPage(query, 50));
 
     return ok(items, meta);
   }

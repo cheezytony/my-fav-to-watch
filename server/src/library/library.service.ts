@@ -1,14 +1,66 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { type FindOptionsWhere, In, type Repository } from 'typeorm';
+import { Brackets, In, type Repository, type SelectQueryBuilder } from 'typeorm';
 import { ConflictException, NotFoundException } from '../common/errors/app-exceptions.js';
 import { type Page, type PageMeta, pageMeta } from '../common/pagination/pagination.js';
 import { MediaItemsService } from '../media/media-items.service.js';
 import type { AddEntriesDto, AddEntryDto, UpdateEntryDto } from './dto/library.dto.js';
 import { LibraryEntryEntity } from './library-entry.entity.js';
 import { type AddEntriesView, type LibraryEntryView, toLibraryEntryView } from './library-entry.view.js';
+import type { LibraryFacets, LibraryFilters, LibraryListQuery, LibrarySort } from './library-query.js';
 
-export type KindFilter = 'all' | 'movie' | 'show' | 'album' | 'track';
+export type LibraryPageMeta = PageMeta &
+  Pick<LibraryListQuery, 'sort' | 'order' | 'filters'> & { facets: LibraryFacets };
+
+/** How many genres or countries the facets offer at most. */
+const MAX_FACETS = 60;
+
+/** What each sort orders by. Ratings of 0 mean not rated, so they go last either way. */
+const SORT_EXPRESSIONS: Record<LibrarySort, { select: string; nulls?: 'NULLS LAST' }> = {
+  added: { select: 'entry.createdAt' },
+  rating: { select: 'NULLIF(entry.rating, 0)', nulls: 'NULLS LAST' },
+  title: { select: 'LOWER(item.title)' },
+  year: { select: 'item.year' },
+};
+
+const applyFilters = (query: SelectQueryBuilder<LibraryEntryEntity>, filters: LibraryFilters): void => {
+  if (filters.kinds?.length) {
+    query.andWhere('item.kind IN (:...kinds)', { kinds: filters.kinds });
+  }
+
+  if (filters.statuses?.length) {
+    query.andWhere('entry.status IN (:...statuses)', { statuses: filters.statuses });
+  }
+
+  if (filters.ratings?.length) {
+    query.andWhere('entry.rating IN (:...ratings)', { ratings: filters.ratings });
+  }
+
+  if (filters.years?.length) {
+    const spans = filters.years;
+
+    query.andWhere(
+      new Brackets((any) => {
+        spans.forEach(({ from, to }, index) => {
+          const bounds = [
+            ...(from !== undefined ? [`item.year >= :yearFrom${index}`] : []),
+            ...(to !== undefined ? [`item.year <= :yearTo${index}`] : []),
+          ];
+
+          any.orWhere(`(${bounds.join(' AND ')})`, { [`yearFrom${index}`]: from, [`yearTo${index}`]: to });
+        });
+      }),
+    );
+  }
+
+  if (filters.genres?.length) {
+    query.andWhere('item.genres && CAST(:genres AS text[])', { genres: filters.genres });
+  }
+
+  if (filters.countries?.length) {
+    query.andWhere('item.country IN (:...countries)', { countries: filters.countries });
+  }
+};
 
 @Injectable()
 export class LibraryService {
@@ -17,17 +69,62 @@ export class LibraryService {
     private readonly media: MediaItemsService,
   ) {}
 
-  async list(userId: string, kind: KindFilter, page: Page): Promise<{ items: LibraryEntryView[]; meta: PageMeta }> {
-    const where: FindOptionsWhere<LibraryEntryEntity> = { userId, ...(kind === 'all' ? {} : { item: { kind } }) };
-    const [rows, total] = await this.entries.findAndCount({
-      where,
-      relations: { item: true },
-      order: { createdAt: 'DESC', id: 'DESC' },
-      skip: page.skip,
-      take: page.pageSize,
-    });
+  /**
+   * A page of someone's library, filtered and sorted. Ties keep the newest addition first, so pages
+   * never repeat or skip an entry. meta.facets lists the genres and countries in the whole library.
+   */
+  async list(
+    userId: string,
+    { filters, sort, order }: LibraryListQuery,
+    page: Page,
+  ): Promise<{ items: LibraryEntryView[]; meta: LibraryPageMeta }> {
+    const query = this.entries
+      .createQueryBuilder('entry')
+      .innerJoinAndSelect('entry.item', 'item')
+      .where('entry.userId = :userId', { userId });
 
-    return { items: rows.map(toLibraryEntryView), meta: pageMeta(page, total) };
+    applyFilters(query, filters);
+
+    const { select, nulls } = SORT_EXPRESSIONS[sort];
+    const direction = order === 'asc' ? 'ASC' : 'DESC';
+
+    // Each entry has one item, so offset and limit page the rows exactly. The brackets keep a plain
+    // column such as entry.createdAt from being read as that column, which would leave it off the entity.
+    query
+      .addSelect(`(${select})`, 'sort_key')
+      .orderBy('sort_key', direction, nulls)
+      .addOrderBy('entry.createdAt', 'DESC')
+      .addOrderBy('entry.id', 'DESC')
+      .offset(page.skip)
+      .limit(page.pageSize);
+
+    const [[rows, total], facets] = await Promise.all([query.getManyAndCount(), this.facets(userId)]);
+
+    return { items: rows.map(toLibraryEntryView), meta: { ...pageMeta(page, total), sort, order, filters, facets } };
+  }
+
+  /** The genres and countries across someone's whole library, A to Z. */
+  async facets(userId: string): Promise<LibraryFacets> {
+    const base = (): SelectQueryBuilder<LibraryEntryEntity> =>
+      this.entries
+        .createQueryBuilder('entry')
+        .innerJoin('entry.item', 'item')
+        .where('entry.userId = :userId', { userId });
+    const [genres, countries] = await Promise.all([
+      base()
+        .select('DISTINCT UNNEST(item.genres)', 'value')
+        .orderBy('value', 'ASC')
+        .limit(MAX_FACETS)
+        .getRawMany<{ value: string }>(),
+      base()
+        .select('DISTINCT item.country', 'value')
+        .andWhere('item.country IS NOT NULL')
+        .orderBy('value', 'ASC')
+        .limit(MAX_FACETS)
+        .getRawMany<{ value: string }>(),
+    ]);
+
+    return { genres: genres.map((row) => row.value), countries: countries.map((row) => row.value) };
   }
 
   /** What anyone may see of someone's library: their public entries, or everything for themselves. */

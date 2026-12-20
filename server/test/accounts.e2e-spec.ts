@@ -308,6 +308,69 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
         .expect(400);
       await api().post('/api/v1/library/batch').set(auth(vic)).send({ itemIds: [] }).expect(400);
     });
+
+    it('sorts and filters the library by several things at once', async () => {
+      const sorter = await register('sorter', { starterItemIds: [] });
+
+      const add = async (itemId: string, fields: Record<string, unknown>): Promise<void> => {
+        await api()
+          .post('/api/v1/library')
+          .set(auth(sorter))
+          .send({ itemId, ...fields })
+          .expect(201);
+      };
+
+      await add('tmm_954', { rating: 3, status: 'finished' });
+      await add('mbr_made-in-lagos', { rating: 0, status: 'on-repeat' });
+      await add('tmm_56292', { rating: 5, status: 'unwatched' });
+
+      const ids = async (query: string): Promise<string[]> => {
+        const response = await api().get(`/api/v1/library?${query}`).set(auth(sorter)).expect(200);
+
+        return response.body.data.map((entry: { item: { id: string } }) => entry.item.id);
+      };
+
+      expect(await ids('')).toEqual(['tmm_56292', 'mbr_made-in-lagos', 'tmm_954']);
+      expect(await ids('sort=added&order=asc')).toEqual(['tmm_954', 'mbr_made-in-lagos', 'tmm_56292']);
+      // Not rated goes last whichever way ratings run.
+      expect(await ids('sort=rating')).toEqual(['tmm_56292', 'tmm_954', 'mbr_made-in-lagos']);
+      expect(await ids('sort=rating&order=asc')).toEqual(['tmm_954', 'tmm_56292', 'mbr_made-in-lagos']);
+      expect(await ids('sort=title')).toEqual(['mbr_made-in-lagos', 'tmm_954', 'tmm_56292']);
+      expect(await ids('sort=year')).toEqual(['mbr_made-in-lagos', 'tmm_56292', 'tmm_954']);
+
+      expect(await ids('kind=movie')).toEqual(['tmm_56292', 'tmm_954']);
+      expect(await ids('kind=all')).toHaveLength(3);
+      expect(await ids('kind=movie,album&status=finished,on-repeat')).toEqual(['mbr_made-in-lagos', 'tmm_954']);
+      expect(await ids('rating=0')).toEqual(['mbr_made-in-lagos']);
+      expect(await ids('rating=3&rating=5&sort=year&order=asc')).toEqual(['tmm_954', 'tmm_56292']);
+      expect(await ids('years=1990-1999,2020-')).toEqual(['mbr_made-in-lagos', 'tmm_954']);
+      expect(await ids('years=-2015&genre=Action&country=us')).toEqual(['tmm_56292', 'tmm_954']);
+      expect(await ids('country=NG&kind=movie')).toEqual([]);
+
+      const page = await api().get('/api/v1/library?sort=title&pageSize=2&page=2').set(auth(sorter)).expect(200);
+
+      expect(page.body.data.map((entry: { item: { id: string } }) => entry.item.id)).toEqual(['tmm_56292']);
+      expect(page.body.meta).toEqual(
+        expect.objectContaining({
+          page: 2,
+          total: 3,
+          sort: 'title',
+          order: 'asc',
+          filters: {},
+          facets: { genres: ['Action'], countries: ['NG', 'US'] },
+        }),
+      );
+
+      const filtered = await api().get('/api/v1/library?genre=Action&rating=5,3').set(auth(sorter)).expect(200);
+
+      expect(filtered.body.meta.filters).toEqual({ ratings: [3, 5], genres: ['Action'] });
+
+      await api().get('/api/v1/library?sort=random').set(auth(sorter)).expect(400);
+      await api().get('/api/v1/library?rating=6').set(auth(sorter)).expect(400);
+      await api().get('/api/v1/library?status=lost').set(auth(sorter)).expect(400);
+      await api().get('/api/v1/library?years=1700').set(auth(sorter)).expect(400);
+      await api().get('/api/v1/library?country=Nigeria').set(auth(sorter)).expect(400);
+    });
   });
 
   describe('playlists, groups and invite codes', () => {
@@ -333,6 +396,48 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
         .set(auth(owner))
         .send({ itemIds: [...bulk, 'tmm_954'] })
         .expect(400);
+    });
+
+    it('gives each playlist title when it was added and the viewer’s own rating', async () => {
+      const rater = await register('rater', { starterItemIds: [] });
+      const guest = await register('rater.guest', { starterItemIds: [] });
+
+      await api().post('/api/v1/library').set(auth(rater)).send({ itemId: 'tmm_954', rating: 4 }).expect(201);
+      await api().post('/api/v1/library').set(auth(rater)).send({ itemId: 'tmm_56292', rating: 0 }).expect(201);
+
+      const created = await api()
+        .post('/api/v1/playlists')
+        .set(auth(rater))
+        .send({ title: 'Rated', visibility: 'public' })
+        .expect(201);
+      const id = (created.body.data as { id: string }).id;
+
+      await api()
+        .post(`/api/v1/playlists/${id}/items`)
+        .set(auth(rater))
+        .send({ itemIds: ['tmm_954', 'tmm_56292', 'mbr_made-in-lagos'] })
+        .expect(200);
+
+      const mine = await api().get(`/api/v1/playlists/${id}`).set(auth(rater)).expect(200);
+      const details = mine.body.data.itemDetails as Record<string, { addedAt: string; myRating: number }>;
+
+      expect(Object.keys(details).sort()).toEqual(['mbr_made-in-lagos', 'tmm_56292', 'tmm_954']);
+      expect(details.tmm_954).toEqual({ addedAt: expect.any(String), myRating: 4 });
+      expect(details.tmm_56292?.myRating).toBe(0);
+      expect(details['mbr_made-in-lagos']?.myRating).toBe(0);
+      expect(Number.isNaN(Date.parse(details.tmm_954?.addedAt ?? ''))).toBe(false);
+
+      const listed = await api().get('/api/v1/playlists').set(auth(rater)).expect(200);
+
+      expect(listed.body.data[0].itemDetails.tmm_954.myRating).toBe(4);
+
+      const theirs = await api().get(`/api/v1/playlists/${id}`).set(auth(guest)).expect(200);
+
+      expect(theirs.body.data.itemDetails.tmm_954.myRating).toBe(0);
+
+      const anonymous = await api().get(`/api/v1/playlists/${id}`).expect(200);
+
+      expect(anonymous.body.data.itemDetails.tmm_954.myRating).toBe(0);
     });
 
     it('ranks titles #1, #2, #3 and lets members reorder them', async () => {
