@@ -1,12 +1,22 @@
-import { type QueryKey, type UseMutationResult, type UseQueryResult, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  type QueryKey,
+  type UseMutationResult,
+  type UseQueryResult,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { fetchSuggestions, searchCatalogApi } from '@/api/catalog-api';
+import { type CatalogSearchPage, fetchSuggestions, searchCatalogApi } from '@/api/catalog-api';
 import type { CatalogFilters } from '@/api/catalog-filters';
 import { api, toApiError } from '@/api/client';
 import { rememberItems } from '@/api/item-memory';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { ADD_CONCURRENCY, type AddOutcome, settleInBatches, sortAddResults } from '@/features/library/add-entries';
 import { withEntryStatus, withListEntryStatus } from '@/features/library/watched';
+import { type CatalogResults, joinSearchPages } from '@/features/catalog/search-pages';
 import type { ApiEnvelope, ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
@@ -26,26 +36,48 @@ export const useLibraryItemIds = (): ReadonlySet<string> => {
 export const useLibraryEntry = (id: string): UseQueryResult<ApiResult<LibraryEntry>, ApiError> =>
   useApiRequest<LibraryEntry>({ key: QUERY_KEYS.library.entry(id), url: `/library/${id}`, enabled: id.length > 0 });
 
-/** Searches the catalog. An empty or one-letter query gives no results and sends nothing. */
-export const useCatalog = (q: string, kind: KindFilter, filters: CatalogFilters = {}): UseQueryResult<ApiResult<MediaItem[]>, ApiError> =>
-  useQuery<ApiResult<MediaItem[]>, ApiError>({
+/**
+ * Searches the catalog a page at a time; loadMore asks for the next page. An empty or one-letter
+ * query gives no results and sends nothing.
+ */
+export const useCatalog = (q: string, kind: KindFilter, filters: CatalogFilters = {}): CatalogResults => {
+  const query = useInfiniteQuery<CatalogSearchPage, ApiError, InfiniteData<CatalogSearchPage>, QueryKey, string | undefined>({
     queryKey: QUERY_KEYS.catalog({ q: q.trim(), kind, filters }),
     staleTime: 5 * 60_000,
-    queryFn: async ({ signal }) => {
+    initialPageParam: undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    queryFn: async ({ signal, pageParam }) => {
       try {
-        const { items, attribution } = await searchCatalogApi(q, kind, filters, signal);
+        const page = await searchCatalogApi(q, kind, filters, signal, pageParam);
 
-        rememberItems(items);
+        rememberItems(page.items);
 
-        return {
-          data: items,
-          meta: { page: 1, pageSize: items.length, total: items.length, totalPages: 1, source: 'api', ...(attribution ? { attribution } : {}) },
-        };
+        return page;
       } catch (error) {
         throw toApiError(error);
       }
     },
   });
+  const { data, isLoading, isError, isFetchNextPageError, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const joined = useMemo(() => (data ? joinSearchPages(data.pages) : undefined), [data]);
+
+  return {
+    data: joined,
+    isLoading,
+    isError: isError && !isFetchNextPageError,
+    isSuccess: joined !== undefined,
+    error,
+    refetch: () => void refetch(),
+    hasMore: hasNextPage,
+    isLoadingMore: isFetchingNextPage,
+    loadMoreFailed: isFetchNextPageError,
+    loadMore: () => {
+      if (hasNextPage && !isFetchingNextPage) {
+        void fetchNextPage();
+      }
+    },
+  };
+};
 
 /** Trending titles and music for the starter step, from the person's genres. */
 export const useSuggestions = (genres: string[]): UseQueryResult<ApiResult<MediaItem[]>, ApiError> =>

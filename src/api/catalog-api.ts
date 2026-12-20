@@ -22,6 +22,12 @@ export type CatalogKindQuery = MediaKind | 'all';
 
 export type CatalogApiResult = { items: MediaItem[]; attribution?: string };
 
+/** One page of a search, with the cursor for the next page when there is one. */
+export type CatalogSearchPage = CatalogApiResult & { nextCursor?: string };
+
+/** The cursor shape the service hands out; anything else is ignored, so the app never sends junk back. */
+const CURSOR_PATTERN = /^[msat]\d{1,3}(\.[msat]\d{1,3}){0,3}$/;
+
 const text = (value: unknown, max: number): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
 
@@ -60,8 +66,8 @@ export const toCatalogItem = (raw: unknown): MediaItem | null => {
   };
 };
 
-/** Keeps the first of each id, so a title the sources both return shows once. */
-const uniqueById = (items: MediaItem[]): MediaItem[] => {
+/** Keeps the first of each id, so a title the sources both return, or two pages both hold, shows once. */
+export const uniqueById = (items: MediaItem[]): MediaItem[] => {
   const seen = new Set<string>();
 
   return items.filter((item) => {
@@ -76,32 +82,40 @@ const uniqueById = (items: MediaItem[]): MediaItem[] => {
 };
 
 /**
- * Searches films, shows, albums and tracks through the API. A query shorter than the service
- * accepts gives no results without a request. Errors reach the caller, so the screen can say so.
+ * Searches films, shows, albums and tracks through the API, one page at a time: leave the cursor
+ * out for the first page, then pass the nextCursor the last page gave. A query shorter than the
+ * service accepts gives no results without a request. Errors reach the caller, so the screen can say so.
  */
 export const searchCatalogApi = async (
   query: string,
   kind: CatalogKindQuery,
   filters: CatalogFilters = {},
   signal?: AbortSignal,
-): Promise<CatalogApiResult> => {
+  cursor?: string,
+): Promise<CatalogSearchPage> => {
   const q = query.trim();
 
   if (q.length < CATALOG_API.minQueryLength) {
     return { items: [] };
   }
 
-  const response = await api.get<ApiEnvelope<unknown[]> & { meta: { attribution?: unknown } | null }>('/catalog/search', {
-    params: { q, kind, limit: CATALOG_API.maxLimit, ...filterParams(filters) },
-    timeout: CATALOG_API.timeoutMs,
-    signal,
-  });
+  const response = await api.get<ApiEnvelope<unknown[]> & { meta: { attribution?: unknown; nextCursor?: unknown } | null }>(
+    '/catalog/search',
+    {
+      params: { q, kind, limit: CATALOG_API.maxLimit, ...filterParams(filters), ...(cursor ? { cursor } : {}) },
+      timeout: CATALOG_API.timeoutMs,
+      signal,
+    },
+  );
   const rows = Array.isArray(response.data.data) ? response.data.data : [];
   const attribution = text(response.data.meta?.attribution, 200);
+  const next = response.data.meta?.nextCursor;
+  const nextCursor = typeof next === 'string' && CURSOR_PATTERN.test(next) ? next : undefined;
 
   return {
     items: uniqueById(rows.map(toCatalogItem).filter((item): item is MediaItem => item !== null)),
     ...(attribution ? { attribution } : {}),
+    ...(nextCursor ? { nextCursor } : {}),
   };
 };
 

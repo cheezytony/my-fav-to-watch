@@ -1,11 +1,10 @@
-import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { CATALOG_API } from '@/api/catalog-api';
 import { type CatalogFilters, genresFor } from '@/api/catalog-filters';
 import { recallItems } from '@/api/item-memory';
-import type { ApiError, MediaItem, MediaKind } from '@/types';
+import type { CatalogResults } from '@/features/catalog/search-pages';
+import type { MediaItem, MediaKind } from '@/types';
 import { useCatalog } from './api/use-library';
-import type { ApiResult } from './use-api-request';
 import { useDebouncedValue } from './use-debounced-value';
 
 type KindFilter = MediaKind | 'all';
@@ -17,7 +16,7 @@ export type CatalogSearchState = {
   onKind: (kind: KindFilter) => void;
   filters: CatalogFilters;
   onFilters: (filters: CatalogFilters) => void;
-  catalog: UseQueryResult<ApiResult<MediaItem[]>, ApiError>;
+  catalog: CatalogResults;
   /** True until the query is long enough to search. */
   isIdle: boolean;
 };

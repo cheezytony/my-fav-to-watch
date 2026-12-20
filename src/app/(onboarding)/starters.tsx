@@ -12,6 +12,7 @@ import { StepShell, backOr } from '@/features/onboarding/step-shell';
 import { useRegister } from '@/hooks/api/use-auth';
 import { useSuggestions } from '@/hooks/api/use-library';
 import { useCatalogSearch } from '@/hooks/use-catalog-search';
+import { singlePageResults } from '@/features/catalog/search-pages';
 import { SIZES, SPACING } from '@/theme';
 import type { ApiError } from '@/types';
 
@@ -25,7 +26,7 @@ const StartersStep = (): ReactElement => {
   const { catalog, isIdle, ...search } = useCatalogSearch();
   const suggestions = useSuggestions(draft.favoriteGenres);
   // Until they type, the grid shows popular titles shaped by the genres they picked.
-  const picker = isIdle ? { catalog: suggestions, isIdle: false } : { catalog, isIdle };
+  const picker = isIdle ? { catalog: singlePageResults(suggestions), isIdle: false } : { catalog, isIdle };
   const cardWidth = Math.min(width, SIZES.maxContentWidth) - SPACING.lg * 2 - SPACING.xl * 2;
 
   return (

@@ -3,7 +3,12 @@ import { type ReactElement, useMemo } from 'react';
 import { FormField, PosterPickerInput } from '@/components/form';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { StyleSheet, View } from 'react-native';
+import { AppText } from '@/components/ui/app-text';
+import { Button } from '@/components/ui/button';
+import type { CatalogResults } from '@/features/catalog/search-pages';
 import { type CatalogSearchState, usePickerItems } from '@/hooks/use-catalog-search';
+import { COLORS, SPACING } from '@/theme';
 
 type CatalogPickerFieldProps = {
   /** The form field that holds the picked ids. */
@@ -20,6 +25,30 @@ type CatalogPickerFieldProps = {
   lockedLabel?: string;
   emptyTitle?: string;
   emptyBody?: string;
+};
+
+/** The button under the grid that loads the next page, or says the last try failed and offers another. */
+const MoreResults = ({ catalog }: { catalog: CatalogResults }): ReactElement | null => {
+  if (catalog.loadMoreFailed) {
+    return (
+      <View style={styles.more} accessibilityRole="alert">
+        <AppText variant="body" color={COLORS.text.secondary} align="center">
+          {catalog.error?.message ?? 'More results didn’t load.'}
+        </AppText>
+        <Button label="Try again" tone="negative" size="md" fullWidth={false} onPress={catalog.loadMore} />
+      </View>
+    );
+  }
+
+  if (!catalog.hasMore) {
+    return null;
+  }
+
+  return (
+    <View style={styles.more}>
+      <Button label="Show more results" tone="light" size="md" fullWidth={false} loading={catalog.isLoadingMore} onPress={catalog.loadMore} />
+    </View>
+  );
 };
 
 /**
@@ -53,7 +82,7 @@ export const CatalogPickerField = ({
   return (
     <>
       {!isIdle && catalog.isLoading ? <LoadingState label="Searching" /> : null}
-      {!isIdle && catalog.isError ? <ErrorState message={catalog.error.message} onRetry={() => void catalog.refetch()} /> : null}
+      {!isIdle && catalog.isError ? <ErrorState message={catalog.error?.message ?? 'Search failed.'} onRetry={catalog.refetch} /> : null}
       {isIdle && items.length === 0 ? (
         <EmptyState
           illustration={<EmptyShelfIllustration size={140} />}
@@ -63,6 +92,11 @@ export const CatalogPickerField = ({
       ) : null}
       {searched && results.length === 0 ? <EmptyState illustration={<EmptyShelfIllustration size={140} />} title={emptyTitle} body={emptyBody} /> : null}
       {items.length > 0 ? <FormField name={name} label={label} input={<PosterPickerInput single={single} items={items} width={width} columns={columns} lockedIds={locked} lockedLabel={lockedLabel} />} /> : null}
+      {searched ? <MoreResults catalog={catalog} /> : null}
     </>
   );
 };
+
+const styles = StyleSheet.create({
+  more: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm },
+});

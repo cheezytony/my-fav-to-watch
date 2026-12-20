@@ -106,4 +106,23 @@ describe('searchCatalogApi', () => {
     expect(result.items[0]?.country).toBe('US');
     expect(toCatalogItem({ ...FALLOUT, country: 'usa' })?.country).toBeUndefined();
   });
+
+  it('asks for the page after a cursor and passes on the next cursor', async () => {
+    const get = jest.spyOn(api, 'get').mockResolvedValue({
+      data: { data: [FALLOUT], meta: { nextCursor: 'm10.a5' }, error: null },
+    });
+
+    const result = await searchCatalogApi('fallout', 'all', {}, undefined, 'm5.a0');
+
+    expect(get).toHaveBeenCalledWith('/catalog/search', expect.objectContaining({ params: { q: 'fallout', kind: 'all', limit: 20, cursor: 'm5.a0' } }));
+    expect(result.nextCursor).toBe('m10.a5');
+  });
+
+  it('ignores a next cursor in a shape the API never sends', async () => {
+    jest.spyOn(api, 'get').mockResolvedValue({
+      data: { data: [FALLOUT], meta: { nextCursor: '../../admin' }, error: null },
+    });
+
+    expect((await searchCatalogApi('fallout', 'all')).nextCursor).toBeUndefined();
+  });
 });
