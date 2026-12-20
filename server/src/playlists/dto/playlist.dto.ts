@@ -12,6 +12,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { PageQueryDto } from '../../common/pagination/pagination.js';
+import { MAX_TITLES_PER_ADD } from '../../common/validation/limits.js';
 import { trim } from '../../common/validation/transforms.js';
 import { VISIBILITIES, type Visibility } from '../playlist.entity.js';
 
@@ -60,7 +61,7 @@ export class UpdatePlaylistDto {
 export class AddPlaylistItemsDto {
   @IsArray()
   @ArrayMinSize(1, { message: 'Pick at least one title.' })
-  @ArrayMaxSize(50)
+  @ArrayMaxSize(MAX_TITLES_PER_ADD, { message: `Pick up to ${MAX_TITLES_PER_ADD} titles at a time.` })
   @IsString({ each: true })
   @MaxLength(48, { each: true })
   itemIds!: string[];

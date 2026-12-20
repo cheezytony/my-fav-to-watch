@@ -29,3 +29,12 @@ export const toLibraryEntryView = (row: LibraryEntryEntity): LibraryEntryView =>
     addedAt: row.createdAt.toISOString(),
   };
 };
+
+/** What a several-title add did with each pick. */
+export type AddEntriesView = {
+  /** In the order picked. */
+  added: LibraryEntryView[];
+  /** Picks the library already had. */
+  alreadyIds: string[];
+  failed: { itemId: string; code: string; message: string }[];
+};

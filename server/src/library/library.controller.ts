@@ -3,8 +3,8 @@ import { IdParam } from '../common/validation/id-param.js';
 import { AuthGuard, UserId } from '../auth/auth.guard.js';
 import { type Envelope, ok } from '../common/envelope.js';
 import { type PageMeta, toPage } from '../common/pagination/pagination.js';
-import { AddEntryDto, LibraryQueryDto, UpdateEntryDto } from './dto/library.dto.js';
-import type { LibraryEntryView } from './library-entry.view.js';
+import { AddEntriesDto, AddEntryDto, LibraryQueryDto, UpdateEntryDto } from './dto/library.dto.js';
+import type { AddEntriesView, LibraryEntryView } from './library-entry.view.js';
 import { LibraryService } from './library.service.js';
 
 @Controller('library')
@@ -33,6 +33,12 @@ export class LibraryController {
   @Post()
   async add(@UserId() userId: string, @Body() body: AddEntryDto): Promise<Envelope<LibraryEntryView, null>> {
     return ok(await this.library.add(userId, body), null);
+  }
+
+  /** Adds up to 100 titles at once and says what happened to each. */
+  @Post('batch')
+  async addMany(@UserId() userId: string, @Body() body: AddEntriesDto): Promise<Envelope<AddEntriesView, null>> {
+    return ok(await this.library.addMany(userId, body), null);
   }
 
   @Patch(':id')

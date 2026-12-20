@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import { configureApp } from '../src/bootstrap.js';
+import { MediaItemEntity } from '../src/media/media-item.entity.js';
 import { resetDatabase, TEST_DATABASE_URL } from './database.js';
 import { createTestModule } from './testing-module.js';
 
@@ -20,6 +22,33 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       .expect(201);
 
     return response.body.data as Session;
+  };
+
+  /** Saves `count` made-up films, as if a search had shown them, and gives back their ids. */
+  const seedTitles = async (prefix: string, count: number): Promise<string[]> => {
+    const ids = Array.from({ length: count }, (_, index) => `tmm_${prefix}${index}`);
+
+    await app
+      .get(DataSource)
+      .getRepository(MediaItemEntity)
+      .insert(
+        ids.map((id, index) => ({
+          id,
+          kind: 'movie',
+          title: `Bulk film ${index}`,
+          creator: 'Someone',
+          cast: null,
+          album: null,
+          year: 2000,
+          genres: ['Drama'],
+          country: 'NG',
+          detail: '',
+          imageUrl: null,
+          source: 'tmdb',
+        })),
+      );
+
+    return ids;
   };
 
   beforeAll(async () => {
@@ -235,9 +264,77 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
 
       await api().patch(`/api/v1/library/${id}`).set(auth(una)).send({ status: 'forgotten' }).expect(400);
     });
+
+    it('adds up to 100 titles at once and says what happened to each', async () => {
+      const vic = await register('vic', { starterItemIds: [] });
+      const bulk = await seedTitles('9100', 98);
+
+      await api().post('/api/v1/library').set(auth(vic)).send({ itemId: 'mbr_made-in-lagos' }).expect(201);
+
+      const picks = [...bulk, 'mbr_made-in-lagos', 'tmm_unknown'];
+      const response = await api()
+        .post('/api/v1/library/batch')
+        .set(auth(vic))
+        .send({ itemIds: picks, status: 'in-progress', rating: 4, note: 'Weekend plan', isPublic: false })
+        .expect(201);
+      const result = response.body.data as {
+        added: { item: { id: string }; status: string; rating: number; note: string; isPublic: boolean }[];
+        alreadyIds: string[];
+        failed: { itemId: string; code: string }[];
+      };
+
+      expect(result.added.map((entry) => entry.item.id)).toEqual(bulk);
+      expect(result.added[0]).toEqual(
+        expect.objectContaining({ status: 'in-progress', rating: 4, note: 'Weekend plan', isPublic: false }),
+      );
+      expect(result.alreadyIds).toEqual(['mbr_made-in-lagos']);
+      expect(result.failed).toEqual([expect.objectContaining({ itemId: 'tmm_unknown', code: 'UNKNOWN_TITLE' })]);
+
+      // The library lists them newest first in pick order, with no title on two pages or missing.
+      const first = await api().get('/api/v1/library?pageSize=50&page=1').set(auth(vic)).expect(200);
+      const second = await api().get('/api/v1/library?pageSize=50&page=2').set(auth(vic)).expect(200);
+      const listed = [...first.body.data, ...second.body.data].map((entry: { item: { id: string } }) => entry.item.id);
+
+      expect(listed).toEqual([...[...bulk].reverse(), 'mbr_made-in-lagos']);
+
+      const again = await api().post('/api/v1/library/batch').set(auth(vic)).send({ itemIds: bulk }).expect(201);
+
+      expect(again.body.data).toEqual({ added: [], alreadyIds: bulk, failed: [] });
+
+      await api()
+        .post('/api/v1/library/batch')
+        .set(auth(vic))
+        .send({ itemIds: [...bulk, 'tmm_954', 'tmm_56292', 'tmm_extra'] })
+        .expect(400);
+      await api().post('/api/v1/library/batch').set(auth(vic)).send({ itemIds: [] }).expect(400);
+    });
   });
 
   describe('playlists, groups and invite codes', () => {
+    it('takes up to 100 titles in one add, ranked in the order picked', async () => {
+      const owner = await register('bulk.owner');
+      const bulk = await seedTitles('9200', 100);
+      const created = await api()
+        .post('/api/v1/playlists')
+        .set(auth(owner))
+        .send({ title: 'Everything', visibility: 'private' })
+        .expect(201);
+      const id = (created.body.data as { id: string }).id;
+      const added = await api()
+        .post(`/api/v1/playlists/${id}/items`)
+        .set(auth(owner))
+        .send({ itemIds: bulk })
+        .expect(200);
+
+      expect(added.body.data.items.map((item: { id: string }) => item.id)).toEqual(bulk);
+
+      await api()
+        .post(`/api/v1/playlists/${id}/items`)
+        .set(auth(owner))
+        .send({ itemIds: [...bulk, 'tmm_954'] })
+        .expect(400);
+    });
+
     it('ranks titles #1, #2, #3 and lets members reorder them', async () => {
       const owner = await register('rank.owner');
       const stranger = await register('rank.stranger');
