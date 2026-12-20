@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { rememberItems } from '@/api/item-memory';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { Avatar } from '@/components/media/avatar';
 import { KindStats } from '@/components/media/kind-stats';
@@ -14,6 +13,7 @@ import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState } from '@/components/ui/state-views';
+import { useOpenTitle } from '@/hooks/use-open-title';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { PublicProfile } from '@/types';
 
@@ -28,6 +28,7 @@ type Shelf = 'library' | 'playlists';
 export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElement => {
   const { width } = useWindowDimensions();
   const [shelf, setShelf] = useState<Shelf>('library');
+  const openTitle = useOpenTitle();
   const { user, stats, library, playlists, isPrivate } = profile;
   const contentWidth = Math.min(width, SIZES.maxContentWidth) - SPACING.lg * 2;
   const columns = contentWidth > 520 ? 4 : 3;
@@ -92,10 +93,7 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
                   accessibilityRole="button"
                   accessibilityLabel={`${entry.item.title}, ${entry.rating} stars`}
                   style={{ width: posterWidth }}
-                  onPress={() => {
-                    rememberItems([entry.item]);
-                    router.push({ pathname: '/sheets/add-entry', params: { itemId: entry.item.id } });
-                  }}
+                  onPress={() => openTitle(entry.item)}
                 >
                   <Poster item={entry.item} width={posterWidth} />
                   <AppText variant="caption" numberOfLines={1} style={styles.caption}>

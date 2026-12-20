@@ -4,7 +4,8 @@ import { applyApiError, Form, FormField, FormStatus, SegmentedInput, SubmitButto
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { useSheets } from '@/context/sheet-context';
-import { useCreatePlaylist } from '@/hooks/api/use-playlists';
+import { useAddToPlaylists, useCreatePlaylist } from '@/hooks/api/use-playlists';
+import { useKnownItem } from '@/hooks/use-known-item';
 import type { ApiError, Visibility } from '@/types';
 import { PLAYLIST_SCHEMA } from '@/features/playlists/schemas';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
@@ -17,9 +18,11 @@ const VISIBILITY_OPTIONS: { value: Visibility; label: string }[] = [
 ];
 
 const CreatePlaylistSheet = (): ReactElement => {
-  const { groupId } = useLocalSearchParams<{ groupId?: string }>();
+  const { groupId, itemId } = useLocalSearchParams<{ groupId?: string; itemId?: string }>();
   const { notify } = useSheets();
   const create = useCreatePlaylist();
+  const addTitle = useAddToPlaylists();
+  const item = useKnownItem(typeof itemId === 'string' ? itemId : '');
 
   return (
     <Form<PlaylistValues>
@@ -34,6 +37,19 @@ const CreatePlaylistSheet = (): ReactElement => {
             groupId: typeof groupId === 'string' && groupId.length > 0 ? groupId : null,
           });
 
+          if (item) {
+            const outcome = await addTitle.mutateAsync({ item, playlistIds: [playlist.id] });
+
+            notify(
+              outcome.failed.length === 0
+                ? { title: 'Playlist made', body: `${item.title} is in it.`, tone: 'success' }
+                : { title: 'Playlist made', body: `${item.title} didn’t go in. Try adding it again.`, tone: 'error' },
+              { closeCurrent: true },
+            );
+
+            return;
+          }
+
           router.replace({ pathname: '/playlist/[id]', params: { id: playlist.id } });
           notify({ title: 'Playlist made', body: 'Add a few titles, then invite friends.', tone: 'success' });
         } catch (error) {
@@ -44,7 +60,11 @@ const CreatePlaylistSheet = (): ReactElement => {
       <SheetContainer
         illustration={<CassetteIllustration size={130} />}
         title={groupId ? 'New group playlist' : 'New playlist'}
-        subtitle="Private playlists are for members only. Public ones also show on your profile."
+        subtitle={
+          item
+            ? `${item.title} goes in once it’s made. Private playlists are for members only.`
+            : 'Private playlists are for members only. Public ones also show on your profile.'
+        }
       >
         <FormField name="title" label="Name" input={<TextInputField placeholder="Sunday comfort watches" autoCapitalize="sentences" />} />
         <FormField name="description" label="Description" input={<TextInputField multiline placeholder="What’s it for?" maxLength={160} />} />

@@ -4,9 +4,10 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { applyApiError, Form, FormField, FormStatus, RatingInput, SegmentedInput, SubmitButton, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
-import { itemByline, KIND_META, statusLabel, watchedActionLabel } from '@/components/media/kind-meta';
+import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
+import { statusLabel, watchedActionLabel } from '@/components/media/kind-meta';
 import { MediaLinksSection } from '@/components/media/media-links';
-import { Poster } from '@/components/media/poster';
+import { TitleHead } from '@/components/media/title-head';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
@@ -92,7 +93,6 @@ const EntrySheet = (): ReactElement => {
   }
 
   const data = entry.data.data;
-  const meta = KIND_META[data.item.kind];
 
   return (
     <Form<EditValues>
@@ -109,21 +109,9 @@ const EntrySheet = (): ReactElement => {
       }}
     >
       <SheetContainer>
-        <View style={styles.head}>
-          <Poster item={data.item} width={72} />
-          <View style={styles.flex}>
-            <AppText variant="heading" accessibilityRole="header">
-              {data.item.title}
-            </AppText>
-            <AppText variant="body" color={COLORS.text.secondary}>
-              {itemByline(data.item)}
-            </AppText>
-            <AppText variant="caption" color={COLORS.text.muted}>
-              {[meta.label, String(data.item.year), data.item.detail].filter(Boolean).join(' · ')}
-            </AppText>
-          </View>
-        </View>
+        <TitleHead item={data.item} />
         <MediaLinksSection item={data.item} />
+        <AddToPlaylistButton item={data.item} />
         <WatchStatusFields entry={data} />
         <FormField name="rating" label="Your rating" input={<RatingInput />} />
         <FormField name="note" label="Note" input={<TextInputField multiline maxLength={280} />} />
@@ -142,8 +130,6 @@ const EntrySheet = (): ReactElement => {
 };
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', gap: SPACING.md, alignItems: 'center' },
-  flex: { flex: 1, gap: 2 },
   watch: { gap: SPACING.sm },
 });
 

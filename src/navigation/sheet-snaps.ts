@@ -5,6 +5,7 @@
 export const SHEET_SNAPS = {
   addEntry: [0.88],
   addToPlaylist: [0.8],
+  pickPlaylists: [0.75],
   scan: [0.9],
   notifications: [0.6, 0.92],
 } satisfies Record<string, number[]>;

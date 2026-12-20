@@ -2,7 +2,8 @@ import { type UseMutationResult, type UseQueryResult, useMutation, useQueryClien
 import { api, toApiError } from '@/api/client';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { withoutPlaylistItem } from '@/features/playlists/remove-item';
-import type { ApiEnvelope, ApiError, Playlist, Visibility } from '@/types';
+import { type PlaylistsAddOutcome, settledPlaylists, sortPlaylistResults, withItemInPlaylists } from '@/features/playlists/add-to-playlists';
+import type { ApiEnvelope, ApiError, MediaItem, Playlist, Visibility } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
 
@@ -50,6 +51,65 @@ export const useAddToPlaylist = (): UseMutationResult<Playlist, ApiError, { id: 
     body: ({ itemIds }) => ({ itemIds }),
     invalidates: [QUERY_KEYS.playlists.all, QUERY_KEYS.profile.all],
   });
+
+type AddToPlaylistsInput = { item: MediaItem; playlistIds: string[] };
+type AddToPlaylistsContext = { previous: ApiResult<Playlist[]> | undefined };
+
+/**
+ * Puts one title in each picked playlist. The playlists show it at once; each playlist is its own
+ * request, so one that refuses doesn't stop the rest, and only the refused ones go back.
+ */
+export const useAddToPlaylists = (): UseMutationResult<PlaylistsAddOutcome, ApiError, AddToPlaylistsInput, AddToPlaylistsContext> => {
+  const queryClient = useQueryClient();
+  const listKey = QUERY_KEYS.playlists.list;
+
+  return useMutation<PlaylistsAddOutcome, ApiError, AddToPlaylistsInput, AddToPlaylistsContext>({
+    mutationFn: async ({ item, playlistIds }) => {
+      const results = await Promise.allSettled(
+        playlistIds.map(async (playlistId) => {
+          try {
+            const response = await api.post<ApiEnvelope<Playlist>>(`/playlists/${playlistId}/items`, { itemIds: [item.id] });
+
+            return response.data.data as Playlist;
+          } catch (error) {
+            throw toApiError(error);
+          }
+        }),
+      );
+
+      return sortPlaylistResults(playlistIds, results);
+    },
+    onMutate: async ({ item, playlistIds }) => {
+      await queryClient.cancelQueries({ queryKey: listKey });
+
+      const previous = queryClient.getQueryData<ApiResult<Playlist[]>>(listKey);
+
+      if (previous) {
+        queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, { ...previous, data: withItemInPlaylists(previous.data, playlistIds, item) });
+      }
+
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(listKey, context.previous);
+      }
+    },
+    onSuccess: (outcome, _input, context) => {
+      const current = queryClient.getQueryData<ApiResult<Playlist[]>>(listKey);
+
+      if (current && context?.previous) {
+        queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, { ...current, data: settledPlaylists(current.data, context.previous.data, outcome) });
+      }
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.playlists.all }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
+      ]);
+    },
+  });
+};
 
 type RemoveItemInput = { id: string; itemId: string };
 type RemoveItemContext = { previous: ApiResult<Playlist> | undefined };

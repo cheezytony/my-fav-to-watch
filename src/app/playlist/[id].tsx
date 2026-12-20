@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronUp, Share2, X } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
-import { rememberItems } from '@/api/item-memory';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -25,6 +24,7 @@ import { moveItem, rankLabel } from '@/features/playlists/move-item';
 import { removePlaylistItemConfirm } from '@/features/playlists/remove-item';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { MediaItem, Visibility } from '@/types';
+import { useOpenTitle } from '@/hooks/use-open-title';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 import { playlistLink } from '@/features/invites/invite-links';
 
@@ -38,6 +38,7 @@ const PlaylistScreen = (): ReactElement => {
   const isRemoving = (itemId: string): boolean => removeItem.isPending && removeItem.variables?.itemId === itemId;
   const leave = useLeavePlaylist();
   const reorder = useReorderPlaylist();
+  const openTitle = useOpenTitle();
 
   if (playlist.isLoading) {
     return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading playlist" />}</Screen>;
@@ -205,12 +206,9 @@ const PlaylistScreen = (): ReactElement => {
                   <PressableScale
                     pressScale={MOTION.press.scale.card}
                     accessibilityRole="button"
-                    accessibilityLabel={`${item.title}. Add to my library`}
+                    accessibilityLabel={`${item.title}. Open`}
                     style={styles.itemMain}
-                    onPress={() => {
-                    rememberItems([item]);
-                    router.push({ pathname: '/sheets/add-entry', params: { itemId: item.id } });
-                  }}
+                    onPress={() => openTitle(item)}
                   >
                     <Poster item={item} width={44} />
                     <View style={styles.flex}>
