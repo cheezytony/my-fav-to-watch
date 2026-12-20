@@ -201,6 +201,40 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       await api().get(`/api/v1/library/${id}`).set(auth(gus)).expect(404);
       await api().get('/api/v1/library/not-a-uuid').set(auth(gus)).expect(404);
     });
+
+    it('marks an entry unwatched and watched again, keeping its rating and note', async () => {
+      const una = await register('una', { starterItemIds: [] });
+      const added = await api()
+        .post('/api/v1/library')
+        .set(auth(una))
+        .send({ itemId: 'tmm_954', status: 'on-repeat', rating: 4, note: 'The vault scene' })
+        .expect(201);
+      const id = added.body.data.id as string;
+
+      await api()
+        .patch(`/api/v1/library/${id}`)
+        .set(auth(una))
+        .send({ status: 'unwatched' })
+        .expect(200)
+        .expect((response) =>
+          expect(response.body.data).toEqual(
+            expect.objectContaining({ status: 'unwatched', rating: 4, note: 'The vault scene' }),
+          ),
+        );
+
+      const library = await api().get('/api/v1/library').set(auth(una)).expect(200);
+
+      expect(library.body.data).toEqual([expect.objectContaining({ id, status: 'unwatched' })]);
+
+      await api()
+        .patch(`/api/v1/library/${id}`)
+        .set(auth(una))
+        .send({ status: 'finished' })
+        .expect(200)
+        .expect((response) => expect(response.body.data.status).toBe('finished'));
+
+      await api().patch(`/api/v1/library/${id}`).set(auth(una)).send({ status: 'forgotten' }).expect(400);
+    });
   });
 
   describe('playlists, groups and invite codes', () => {

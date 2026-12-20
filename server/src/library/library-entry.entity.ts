@@ -3,14 +3,14 @@ import { SoftDeletableEntity } from '../database/base.entity.js';
 import { MediaItemEntity } from '../media/media-item.entity.js';
 import { UserEntity } from '../users/user.entity.js';
 
-export const ENTRY_STATUSES = ['finished', 'in-progress', 'on-repeat'] as const;
+export const ENTRY_STATUSES = ['finished', 'in-progress', 'on-repeat', 'unwatched'] as const;
 
 export type EntryStatus = (typeof ENTRY_STATUSES)[number];
 
 /** A title in someone's library, with how far they got, their rating and a note. */
 @Entity('library_entries')
 @Index('library_entries_user_item_key', ['userId', 'itemId'], { unique: true, where: '"deleted_at" IS NULL' })
-@Check('library_entries_status_check', `"status" IN ('finished', 'in-progress', 'on-repeat')`)
+@Check('library_entries_status_check', `"status" IN ('finished', 'in-progress', 'on-repeat', 'unwatched')`)
 @Check('library_entries_rating_check', `"rating" BETWEEN 0 AND 5`)
 export class LibraryEntryEntity extends SoftDeletableEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -30,6 +30,7 @@ export class LibraryEntryEntity extends SoftDeletableEntity {
   @JoinColumn({ name: 'item_id' })
   item?: Relation<MediaItemEntity>;
 
+  /** How far they got. `unwatched` keeps the title, rating and note but takes back the watched or heard mark. */
   @Column({ type: 'varchar', length: 16 })
   status!: EntryStatus;
 

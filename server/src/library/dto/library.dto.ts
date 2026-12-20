@@ -15,7 +15,7 @@ export class LibraryQueryDto extends PageQueryDto {
 
 class EntryFields {
   @IsOptional()
-  @IsIn(ENTRY_STATUSES, { message: 'Choose finished, in progress or on repeat.' })
+  @IsIn(ENTRY_STATUSES, { message: 'Choose finished, in progress, on repeat or unwatched.' })
   status?: EntryStatus;
 
   @IsOptional()
