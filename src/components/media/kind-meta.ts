@@ -13,10 +13,21 @@ export const STATUS_LABEL: Record<EntryStatus, Record<'watch' | 'listen', string
   finished: { watch: 'Watched', listen: 'Listened' },
   'in-progress': { watch: 'Watching', listen: 'Listening' },
   'on-repeat': { watch: 'Rewatching', listen: 'On repeat' },
+  unwatched: { watch: 'Unwatched', listen: 'Unheard' },
 };
 
-export const statusLabel = (status: EntryStatus, kind: MediaKind): string =>
-  STATUS_LABEL[status][kind === 'movie' || kind === 'show' ? 'watch' : 'listen'];
+const watchOrListen = (kind: MediaKind): 'watch' | 'listen' => (kind === 'movie' || kind === 'show' ? 'watch' : 'listen');
+
+export const statusLabel = (status: EntryStatus, kind: MediaKind): string => STATUS_LABEL[status][watchOrListen(kind)];
+
+const WATCHED_ACTION_LABEL: Record<'mark' | 'unmark', Record<'watch' | 'listen', string>> = {
+  mark: { watch: 'Mark as watched', listen: 'Mark as heard' },
+  unmark: { watch: 'Mark as unwatched', listen: 'Mark as unheard' },
+};
+
+/** The button that flips an entry between watched (or heard) and not. */
+export const watchedActionLabel = (status: EntryStatus, kind: MediaKind): string =>
+  WATCHED_ACTION_LABEL[status === 'unwatched' ? 'mark' : 'unmark'][watchOrListen(kind)];
 
 /**
  * The line shown under a title: the lead cast for a movie, the artist and album for a

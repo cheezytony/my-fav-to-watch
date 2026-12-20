@@ -1,10 +1,11 @@
-import { type UseMutationResult, type UseQueryResult, useQuery } from '@tanstack/react-query';
+import { type QueryKey, type UseMutationResult, type UseQueryResult, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchSuggestions, searchCatalogApi } from '@/api/catalog-api';
 import type { CatalogFilters } from '@/api/catalog-filters';
-import { toApiError } from '@/api/client';
+import { api, toApiError } from '@/api/client';
 import { rememberItems } from '@/api/item-memory';
 import { QUERY_KEYS } from '@/api/query-keys';
-import type { ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
+import { withEntryStatus, withListEntryStatus } from '@/features/library/watched';
+import type { ApiEnvelope, ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
 
@@ -89,3 +90,64 @@ export const useRemoveEntry = (): UseMutationResult<{ id: string }, ApiError, st
     url: (id) => `/library/${id}`,
     invalidates: [QUERY_KEYS.library.all, QUERY_KEYS.profile.all],
   });
+
+export type WatchStatusInput = { id: string; status: EntryStatus };
+
+type WatchStatusContext = {
+  entry: ApiResult<LibraryEntry> | undefined;
+  lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][];
+};
+
+/**
+ * Marks an entry unwatched or watched again. The entry and every library list change at once on screen
+ * and go back if the server refuses.
+ */
+export const useSetWatchStatus = (): UseMutationResult<LibraryEntry, ApiError, WatchStatusInput, WatchStatusContext> => {
+  const queryClient = useQueryClient();
+  const listsKey = [...QUERY_KEYS.library.all, 'list'];
+
+  return useMutation<LibraryEntry, ApiError, WatchStatusInput, WatchStatusContext>({
+    mutationFn: async ({ id, status }) => {
+      try {
+        const response = await api.patch<ApiEnvelope<LibraryEntry>>(`/library/${id}`, { status });
+
+        return response.data.data as LibraryEntry;
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
+    onMutate: async ({ id, status }) => {
+      const entryKey = QUERY_KEYS.library.entry(id);
+
+      await Promise.all([queryClient.cancelQueries({ queryKey: entryKey }), queryClient.cancelQueries({ queryKey: listsKey })]);
+
+      const entry = queryClient.getQueryData<ApiResult<LibraryEntry>>(entryKey);
+      const lists = queryClient.getQueriesData<ApiResult<LibraryEntry[]>>({ queryKey: listsKey });
+
+      if (entry) {
+        queryClient.setQueryData(entryKey, withEntryStatus(entry, status));
+      }
+
+      lists.forEach(([key, list]) => {
+        if (list) {
+          queryClient.setQueryData(key, withListEntryStatus(list, id, status));
+        }
+      });
+
+      return { entry, lists };
+    },
+    onError: (_error, { id }, context) => {
+      if (context?.entry) {
+        queryClient.setQueryData(QUERY_KEYS.library.entry(id), context.entry);
+      }
+
+      context?.lists.forEach(([key, list]) => queryClient.setQueryData(key, list));
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.library.all }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
+      ]);
+    },
+  });
+};

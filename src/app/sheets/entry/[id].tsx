@@ -1,22 +1,71 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useFormikContext } from 'formik';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { applyApiError, Form, FormField, FormStatus, RatingInput, SegmentedInput, SubmitButton, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
-import { itemByline, KIND_META } from '@/components/media/kind-meta';
+import { itemByline, KIND_META, statusLabel, watchedActionLabel } from '@/components/media/kind-meta';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { Poster } from '@/components/media/poster';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useSheets } from '@/context/sheet-context';
-import { useLibraryEntry, useRemoveEntry, useUpdateEntry } from '@/hooks/api/use-library';
+import { useLibraryEntry, useRemoveEntry, useSetWatchStatus, useUpdateEntry } from '@/hooks/api/use-library';
 import { COLORS, SPACING } from '@/theme';
-import type { ApiError, EntryStatus } from '@/types';
+import type { ApiError, EntryStatus, LibraryEntry } from '@/types';
 import { ENTRY_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
+import { toggledWatchStatus } from '@/features/library/watched';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type EditValues = { itemIds: string[]; status: EntryStatus; rating: number; note: string; isPublic: boolean };
+
+/**
+ * The status segments, or a note that it is unwatched, and the button that takes back or gives back the
+ * watched mark. The button saves straight away; the rest of the form still waits for Save.
+ */
+const WatchStatusFields = ({ entry }: { entry: LibraryEntry }): ReactElement => {
+  const { values, setFieldValue } = useFormikContext<EditValues>();
+  const { notify } = useSheets();
+  const setWatchStatus = useSetWatchStatus();
+  const isUnwatched = values.status === 'unwatched';
+
+  const onToggle = async (): Promise<void> => {
+    const previous = values.status;
+    const status = toggledWatchStatus(previous);
+
+    await setFieldValue('status', status, false);
+
+    try {
+      await setWatchStatus.mutateAsync({ id: entry.id, status });
+
+      notify({ title: watchedActionLabel(previous, entry.item.kind).replace('Mark ', 'Marked '), body: entry.item.title, tone: 'success' });
+    } catch (error) {
+      await setFieldValue('status', previous, false);
+
+      notify({ title: 'Couldn’t change that', body: (error as ApiError).message, tone: 'error' });
+    }
+  };
+
+  return (
+    <View style={styles.watch}>
+      {isUnwatched ? (
+        <AppText variant="body" color={COLORS.text.secondary}>
+          {`${statusLabel('unwatched', entry.item.kind)}. It stays in your library with your rating and note.`}
+        </AppText>
+      ) : (
+        <FormField name="status" label="Status" input={<SegmentedInput options={STATUS_OPTIONS} />} />
+      )}
+      <Button
+        label={watchedActionLabel(values.status, entry.item.kind)}
+        tone="light"
+        size="md"
+        disabled={setWatchStatus.isPending}
+        onPress={() => void onToggle()}
+      />
+    </View>
+  );
+};
 
 const EntrySheet = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -92,7 +141,7 @@ const EntrySheet = (): ReactElement => {
           </View>
         </View>
         <MediaLinksSection item={data.item} />
-        <FormField name="status" label="Status" input={<SegmentedInput options={STATUS_OPTIONS} />} />
+        <WatchStatusFields entry={data} />
         <FormField name="rating" label="Your rating" input={<RatingInput />} />
         <FormField name="note" label="Note" input={<TextInputField multiline maxLength={280} />} />
         <FormField name="isPublic" label="Show on profile" input={<SwitchInput description="Friends who visit your profile can see this one." />} />
@@ -107,6 +156,7 @@ const EntrySheet = (): ReactElement => {
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', gap: SPACING.md, alignItems: 'center' },
   flex: { flex: 1, gap: 2 },
+  watch: { gap: SPACING.sm },
 });
 
 export default withSignedInUser(EntrySheet);

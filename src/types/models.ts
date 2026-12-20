@@ -1,6 +1,7 @@
 export type MediaKind = 'movie' | 'show' | 'album' | 'track';
 
-export type EntryStatus = 'finished' | 'in-progress' | 'on-repeat';
+/** How far someone got with a title. `unwatched` keeps the entry but takes back the watched or heard mark. */
+export type EntryStatus = 'finished' | 'in-progress' | 'on-repeat' | 'unwatched';
 
 export type Visibility = 'public' | 'private';
 

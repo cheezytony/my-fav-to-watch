@@ -16,6 +16,7 @@ type EntryRowProps = {
 export const EntryRow = ({ entry, onPress }: EntryRowProps): ReactElement => {
   const meta = KIND_META[entry.item.kind];
   const Icon = meta.icon;
+  const isUnwatched = entry.status === 'unwatched';
 
   return (
     <PressableScale
@@ -34,9 +35,9 @@ export const EntryRow = ({ entry, onPress }: EntryRowProps): ReactElement => {
           {`${itemByline(entry.item)} · ${entry.item.year}`}
         </AppText>
         <View style={styles.meta}>
-          <View style={[styles.kind, { backgroundColor: meta.color }]}>
-            <Icon size={12} color={COLORS.text.inverse} />
-            <AppText variant="overline" color={COLORS.text.inverse}>
+          <View style={[styles.kind, isUnwatched ? styles.unwatched : { backgroundColor: meta.color }]}>
+            <Icon size={12} color={isUnwatched ? COLORS.text.secondary : COLORS.text.inverse} />
+            <AppText variant="overline" color={isUnwatched ? COLORS.text.secondary : COLORS.text.inverse}>
               {statusLabel(entry.status, entry.item.kind)}
             </AppText>
           </View>
@@ -69,4 +70,5 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: SIZES.radius.pill,
   },
+  unwatched: { backgroundColor: COLORS.bg.chip, borderWidth: 1, borderColor: COLORS.border.subtle },
 });
