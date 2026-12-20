@@ -15,6 +15,7 @@ import { ErrorState } from '@/components/ui/state-views';
 import { useKnownItem } from '@/hooks/use-known-item';
 import { useLibraryEntryForItem } from '@/hooks/use-open-title';
 import { COLORS, PALETTE, SPACING } from '@/theme';
+import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 /**
@@ -29,14 +30,14 @@ const TitleSheet = (): ReactElement => {
 
   if (!item) {
     return (
-      <SheetContainer title="Couldn’t open this">
+      <SheetContainer snapPoints={SHEET_SNAPS.title} title="Couldn’t open this">
         <ErrorState message="Open the title again from a profile, a playlist or search." />
       </SheetContainer>
     );
   }
 
   return (
-    <SheetContainer>
+    <SheetContainer snapPoints={SHEET_SNAPS.title}>
       <Transition.ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <TitleHead item={item} />
         <MediaLinksSection item={item} />

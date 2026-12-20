@@ -42,12 +42,12 @@ const RootStack = (): ReactElement => (
     <BlankStack.Screen name="u/[handle]" />
     <BlankStack.Screen name="join/[code]" />
     <BlankStack.Screen name="sheets/add-entry" options={sheetTransition({ snapPoints: SHEET_SNAPS.addEntry })} />
-    <BlankStack.Screen name="sheets/entry/[id]" options={sheetTransition()} />
+    <BlankStack.Screen name="sheets/entry/[id]" options={sheetTransition({ snapPoints: SHEET_SNAPS.entry })} />
     <BlankStack.Screen name="sheets/create-playlist" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/create-group" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/add-to-playlist/[id]" options={sheetTransition({ snapPoints: SHEET_SNAPS.addToPlaylist })} />
     <BlankStack.Screen name="sheets/pick-playlists/[itemId]" options={sheetTransition({ snapPoints: SHEET_SNAPS.pickPlaylists })} />
-    <BlankStack.Screen name="sheets/title/[id]" options={sheetTransition()} />
+    <BlankStack.Screen name="sheets/title/[id]" options={sheetTransition({ snapPoints: SHEET_SNAPS.title })} />
     <BlankStack.Screen name="sheets/join" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/scan" options={sheetTransition({ snapPoints: SHEET_SNAPS.scan })} />
     <BlankStack.Screen name="sheets/invite" options={sheetTransition()} />

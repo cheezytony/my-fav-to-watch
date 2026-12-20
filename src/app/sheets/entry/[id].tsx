@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useFormikContext } from 'formik';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Transition from 'react-native-screen-transitions';
 import { applyApiError, Form, FormField, FormStatus, RatingInput, SegmentedInput, SubmitButton, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
@@ -18,6 +19,7 @@ import { COLORS, SPACING } from '@/theme';
 import type { ApiError, EntryStatus, LibraryEntry } from '@/types';
 import { ENTRY_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
 import { toggledWatchStatus } from '@/features/library/watched';
+import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type EditValues = { itemIds: string[]; status: EntryStatus; rating: number; note: string; isPublic: boolean };
@@ -78,7 +80,7 @@ const EntrySheet = (): ReactElement => {
 
   if (entry.isLoading) {
     return (
-      <SheetContainer>
+      <SheetContainer snapPoints={SHEET_SNAPS.entry}>
         <LoadingState />
       </SheetContainer>
     );
@@ -86,7 +88,7 @@ const EntrySheet = (): ReactElement => {
 
   if (entry.isError || !entry.data) {
     return (
-      <SheetContainer title="Couldn’t open this">
+      <SheetContainer snapPoints={SHEET_SNAPS.entry} title="Couldn’t open this">
         <ErrorState message={entry.error?.message ?? 'Try again.'} onRetry={() => void entry.refetch()} />
       </SheetContainer>
     );
@@ -108,28 +110,32 @@ const EntrySheet = (): ReactElement => {
         }
       }}
     >
-      <SheetContainer>
-        <TitleHead item={data.item} />
-        <MediaLinksSection item={data.item} />
-        <AddToPlaylistButton item={data.item} />
-        <WatchStatusFields entry={data} />
-        <FormField name="rating" label="Your rating" input={<RatingInput />} />
-        <FormField name="note" label="Note" input={<TextInputField multiline maxLength={280} />} />
-        <FormField name="isPublic" label="Show on profile" input={<SwitchInput description="Friends who visit your profile can see this one." />} />
-        <FormStatus />
-        <SubmitButton label="Save" />
-        <Button
-          label="Remove from library"
-          tone="negative"
-          loading={removingId === data.id}
-          onPress={() => void remove(data, { closeCurrent: true })}
-        />
+      <SheetContainer snapPoints={SHEET_SNAPS.entry}>
+        <Transition.ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          <TitleHead item={data.item} />
+          <MediaLinksSection item={data.item} />
+          <AddToPlaylistButton item={data.item} />
+          <WatchStatusFields entry={data} />
+          <FormField name="rating" label="Your rating" input={<RatingInput />} />
+          <FormField name="note" label="Note" input={<TextInputField multiline maxLength={280} />} />
+          <FormField name="isPublic" label="Show on profile" input={<SwitchInput description="Friends who visit your profile can see this one." />} />
+          <FormStatus />
+          <SubmitButton label="Save" />
+          <Button
+            label="Remove from library"
+            tone="negative"
+            loading={removingId === data.id}
+            onPress={() => void remove(data, { closeCurrent: true })}
+          />
+        </Transition.ScrollView>
       </SheetContainer>
     </Form>
   );
 };
 
 const styles = StyleSheet.create({
+  scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  content: { gap: SPACING.lg, paddingBottom: SPACING.md },
   watch: { gap: SPACING.sm },
 });
 
