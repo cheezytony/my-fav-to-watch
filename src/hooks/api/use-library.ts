@@ -1,9 +1,11 @@
 import { type QueryKey, type UseMutationResult, type UseQueryResult, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { fetchSuggestions, searchCatalogApi } from '@/api/catalog-api';
 import type { CatalogFilters } from '@/api/catalog-filters';
 import { api, toApiError } from '@/api/client';
 import { rememberItems } from '@/api/item-memory';
 import { QUERY_KEYS } from '@/api/query-keys';
+import { ADD_CONCURRENCY, type AddOutcome, settleInBatches, sortAddResults } from '@/features/library/add-entries';
 import { withEntryStatus, withListEntryStatus } from '@/features/library/watched';
 import type { ApiEnvelope, ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
@@ -13,6 +15,13 @@ type KindFilter = MediaKind | 'all';
 
 export const useLibrary = (kind: KindFilter): UseQueryResult<ApiResult<LibraryEntry[]>, ApiError> =>
   useApiRequest<LibraryEntry[]>({ key: QUERY_KEYS.library.list({ kind }), url: '/library', params: { kind, pageSize: 100 } });
+
+/** The catalog ids of titles already in the library, from its first page of 100. */
+export const useLibraryItemIds = (): ReadonlySet<string> => {
+  const library = useLibrary('all');
+
+  return useMemo(() => new Set(library.data?.data.map((entry) => entry.item.id) ?? []), [library.data]);
+};
 
 export const useLibraryEntry = (id: string): UseQueryResult<ApiResult<LibraryEntry>, ApiError> =>
   useApiRequest<LibraryEntry>({ key: QUERY_KEYS.library.entry(id), url: `/library/${id}`, enabled: id.length > 0 });
@@ -67,12 +76,38 @@ export type NewEntryInput = {
   isPublic: boolean;
 };
 
-export const useAddEntry = (): UseMutationResult<LibraryEntry, ApiError, NewEntryInput> =>
-  useApiMutation<NewEntryInput, LibraryEntry>({
-    method: 'post',
-    url: '/library',
-    invalidates: [QUERY_KEYS.library.all, QUERY_KEYS.profile.all],
+export type NewEntriesInput = Omit<NewEntryInput, 'itemId'> & { itemIds: string[] };
+
+/**
+ * Adds every picked title with the same status, rating, note and visibility. Each title is its own
+ * request, so one that is already in the library or fails doesn't stop the rest; the outcome says
+ * which went where. Lists refresh once, after the last add.
+ */
+export const useAddEntries = (): UseMutationResult<AddOutcome, ApiError, NewEntriesInput> => {
+  const queryClient = useQueryClient();
+
+  return useMutation<AddOutcome, ApiError, NewEntriesInput>({
+    mutationFn: async ({ itemIds, ...fields }) => {
+      const results = await settleInBatches(itemIds, ADD_CONCURRENCY, async (itemId) => {
+        try {
+          const response = await api.post<ApiEnvelope<LibraryEntry>>('/library', { itemId, ...fields });
+
+          return response.data.data as LibraryEntry;
+        } catch (error) {
+          throw toApiError(error);
+        }
+      });
+
+      return sortAddResults(itemIds, results);
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.library.all }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
+      ]);
+    },
   });
+};
 
 export type EntryUpdate = Partial<Omit<NewEntryInput, 'itemId'>> & { id: string };
 

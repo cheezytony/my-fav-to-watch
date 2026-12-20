@@ -15,6 +15,9 @@ type CatalogPickerFieldProps = {
   single?: boolean;
   /** Ids to leave out of the results, such as titles a playlist already has. */
   exclude?: ReadonlySet<string>;
+  /** Ids to show but not let anyone pick, with `lockedLabel` on them. */
+  locked?: ReadonlySet<string>;
+  lockedLabel?: string;
   emptyTitle?: string;
   emptyBody?: string;
 };
@@ -31,6 +34,8 @@ export const CatalogPickerField = ({
   columns,
   single = false,
   exclude,
+  locked,
+  lockedLabel,
   emptyTitle = 'Nothing matches',
   emptyBody = 'Try other words, or loosen a filter.',
 }: CatalogPickerFieldProps): ReactElement => {
@@ -57,7 +62,7 @@ export const CatalogPickerField = ({
         />
       ) : null}
       {searched && results.length === 0 ? <EmptyState illustration={<EmptyShelfIllustration size={140} />} title={emptyTitle} body={emptyBody} /> : null}
-      {items.length > 0 ? <FormField name={name} label={label} input={<PosterPickerInput single={single} items={items} width={width} columns={columns} />} /> : null}
+      {items.length > 0 ? <FormField name={name} label={label} input={<PosterPickerInput single={single} items={items} width={width} columns={columns} lockedIds={locked} lockedLabel={lockedLabel} />} /> : null}
     </>
   );
 };

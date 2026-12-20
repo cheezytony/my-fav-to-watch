@@ -1,67 +1,97 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import type { ReactElement } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { type ReactElement, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import Transition from 'react-native-screen-transitions';
-import { applyApiError, Form, FormField, FormStatus, RatingInput, SegmentedInput, SubmitButton, SwitchInput, TextInputField } from '@/components/form';
+import { applyApiError, Form, FormField, type FormStatusValue, FormStatus, RatingInput, SegmentedInput, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
+import { AddEntriesButton } from '@/components/media/add-entries-button';
 import { CatalogPickerField } from '@/components/media/catalog-picker-field';
 import { CatalogSearch } from '@/components/media/catalog-search';
 import { PickedItemLinks } from '@/components/media/picked-item-links';
-import { useSheets } from '@/context/sheet-context';
-import { useAddEntry } from '@/hooks/api/use-library';
+import { recallItems } from '@/api/item-memory';
+import { useAddEntries, useLibraryItemIds } from '@/hooks/api/use-library';
 import { useCatalogSearch } from '@/hooks/use-catalog-search';
 import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { SPACING } from '@/theme';
 import type { ApiError, EntryStatus } from '@/types';
-import { ENTRY_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
+import { addOutcomeMessages } from '@/features/library/add-entries';
+import { ADD_ENTRIES_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type EntryValues = { itemIds: string[]; status: EntryStatus; rating: number; note: string; isPublic: boolean };
 
+/**
+ * Adds one or more titles with the same status, rating, note and visibility. The sheet stays open
+ * after a save: the picks clear, what went in shows as added, and the person can keep going.
+ */
 const AddEntrySheet = (): ReactElement => {
   const { itemId } = useLocalSearchParams<{ itemId?: string }>();
-  const { notify } = useSheets();
   const width = useSheetWidth();
   const { catalog, isIdle, ...search } = useCatalogSearch();
-  const add = useAddEntry();
+  const add = useAddEntries();
+  const inLibrary = useLibraryItemIds();
+  const [addedHere, setAddedHere] = useState<ReadonlySet<string>>(new Set());
+  const locked = useMemo(() => new Set([...inLibrary, ...addedHere]), [inLibrary, addedHere]);
 
   return (
     <Form<EntryValues>
       initialValues={{ itemIds: typeof itemId === 'string' && itemId ? [itemId] : [], status: 'finished', rating: 0, note: '', isPublic: true }}
-      validationSchema={ENTRY_SCHEMA}
+      validationSchema={ADD_ENTRIES_SCHEMA}
       onSubmit={async (values, helpers) => {
+        helpers.setStatus(undefined);
+
         try {
-          const entry = await add.mutateAsync({
-            itemId: values.itemIds[0],
+          const outcome = await add.mutateAsync({
+            itemIds: values.itemIds,
             status: values.status,
             rating: values.rating,
             note: values.note.trim(),
             isPublic: values.isPublic,
           });
+          const done = [...outcome.added.map((entry) => entry.item.id), ...outcome.alreadyIds];
+          const status: FormStatusValue = addOutcomeMessages(outcome, (id) => recallItems([id])[0]?.title);
 
-          router.back();
-          notify({ title: `Added ${entry.item.title}`, body: values.isPublic ? 'It’s on your public profile too.' : 'Only you can see it.', tone: 'success' });
+          setAddedHere((current) => new Set([...current, ...done]));
+
+          if (done.length === 0) {
+            helpers.setStatus(status);
+
+            return;
+          }
+
+          helpers.resetForm({
+            values: { ...values, itemIds: outcome.failed.map((failure) => failure.itemId), rating: 0, note: '' },
+            status,
+          });
         } catch (error) {
           applyApiError(helpers, error as ApiError);
         }
       }}
     >
-      <SheetContainer snapPoints={SHEET_SNAPS.addEntry} title="Add to your library" subtitle="Pick a title, then say how it went.">
+      <SheetContainer snapPoints={SHEET_SNAPS.addEntry} title="Add to your library" subtitle="Pick one or more titles, then say how it went.">
         <Transition.ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <CatalogSearch
             {...search}
             source={catalog.data?.meta?.source}
             attribution={catalog.data?.meta?.attribution}
           />
-          <CatalogPickerField name="itemIds" label="Title" single search={{ catalog, isIdle }} width={width} columns={width > 480 ? 5 : 4} />
+          <CatalogPickerField
+            name="itemIds"
+            label="Titles"
+            search={{ catalog, isIdle }}
+            locked={locked}
+            lockedLabel="In library"
+            width={width}
+            columns={width > 480 ? 5 : 4}
+          />
           <PickedItemLinks name="itemIds" />
           <FormField name="status" label="Status" input={<SegmentedInput options={STATUS_OPTIONS} />} />
           <FormField name="rating" label="Your rating" input={<RatingInput />} />
-          <FormField name="note" label="Note" hint="Optional. Shows on your profile if the title is public." input={<TextInputField multiline maxLength={280} placeholder="Cried at the ending." />} />
+          <FormField name="note" label="Note" hint="Optional. Goes on every title you pick, and shows on your profile if the title is public." input={<TextInputField multiline maxLength={280} placeholder="Cried at the ending." />} />
           <FormField name="isPublic" label="Show on profile" input={<SwitchInput description="Friends who visit your profile can see this one." />} />
           <FormStatus />
-          <SubmitButton label="Add to library" />
+          <AddEntriesButton name="itemIds" />
         </Transition.ScrollView>
       </SheetContainer>
     </Form>

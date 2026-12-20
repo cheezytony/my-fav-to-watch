@@ -14,14 +14,24 @@ export const FormStatus = (): ReactElement | null => {
     return null;
   }
 
-  const isError = Boolean(value.error);
+  return (
+    <>
+      {value.success ? <StatusBox tone="success" text={value.success} /> : null}
+      {value.error ? <StatusBox tone="error" text={value.error} /> : null}
+    </>
+  );
+};
+
+/** One line of form feedback. A partial save shows a success line and an error line together. */
+const StatusBox = ({ tone, text }: { tone: 'success' | 'error'; text: string }): ReactElement => {
+  const isError = tone === 'error';
   const Icon = isError ? CircleAlert : CircleCheck;
 
   return (
     <View accessibilityRole="alert" style={[styles.box, isError ? styles.error : styles.success]}>
       <Icon size={18} color={isError ? COLORS.action.danger : COLORS.action.positive} />
       <AppText variant="label" style={styles.text}>
-        {value.error ?? value.success}
+        {text}
       </AppText>
     </View>
   );
