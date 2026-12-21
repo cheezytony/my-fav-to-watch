@@ -5,7 +5,7 @@ import { ConflictException, NotFoundException } from '../common/errors/app-excep
 import { type Page, type PageMeta, pageMeta } from '../common/pagination/pagination.js';
 import { MediaItemsService } from '../media/media-items.service.js';
 import type { AddEntriesDto, AddEntryDto, UpdateEntryDto } from './dto/library.dto.js';
-import { LibraryEntryEntity } from './library-entry.entity.js';
+import { DEFAULT_ENTRY_STATUS, LibraryEntryEntity } from './library-entry.entity.js';
 import { type AddEntriesView, type LibraryEntryView, toLibraryEntryView } from './library-entry.view.js';
 import type { LibraryFacets, LibraryFilters, LibraryListQuery, LibrarySort } from './library-query.js';
 
@@ -158,7 +158,7 @@ export class LibraryService {
       this.entries.create({
         userId,
         itemId: input.itemId,
-        status: input.status ?? 'finished',
+        status: input.status ?? DEFAULT_ENTRY_STATUS,
         rating: input.rating ?? 0,
         note: input.note ?? '',
         isPublic: input.isPublic ?? true,
@@ -220,7 +220,7 @@ export class LibraryService {
         itemIds.map((itemId, index) => ({
           userId,
           itemId,
-          status: fields.status ?? 'finished',
+          status: fields.status ?? DEFAULT_ENTRY_STATUS,
           rating: fields.rating ?? 0,
           note: fields.note ?? '',
           isPublic: fields.isPublic ?? true,

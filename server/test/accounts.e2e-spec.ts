@@ -194,6 +194,21 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
   });
 
   describe('library', () => {
+    it('starts new titles as unwatched when the add gives no status', async () => {
+      const wes = await register('wes', { starterItemIds: [] });
+      const one = await api().post('/api/v1/library').set(auth(wes)).send({ itemId: 'tmm_954' }).expect(201);
+
+      expect(one.body.data.status).toBe('unwatched');
+
+      const many = await api()
+        .post('/api/v1/library/batch')
+        .set(auth(wes))
+        .send({ itemIds: ['mbr_made-in-lagos', 'tmm_56292'] })
+        .expect(201);
+
+      expect((many.body.data.added as { status: string }[]).map((entry) => entry.status)).toEqual(['unwatched', 'unwatched']);
+    });
+
     it('adds, changes and removes entries, and only known titles', async () => {
       const gus = await register('gus', { starterItemIds: [] });
 

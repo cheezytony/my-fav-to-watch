@@ -7,6 +7,9 @@ export const ENTRY_STATUSES = ['finished', 'in-progress', 'on-repeat', 'unwatche
 
 export type EntryStatus = (typeof ENTRY_STATUSES)[number];
 
+/** What a new entry starts as when the add doesn't say: not watched or heard yet, so marking it is a choice. */
+export const DEFAULT_ENTRY_STATUS: EntryStatus = 'unwatched';
+
 /** A title in someone's library, with how far they got, their rating and a note. */
 @Entity('library_entries')
 @Index('library_entries_user_item_key', ['userId', 'itemId'], { unique: true, where: '"deleted_at" IS NULL' })
