@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, ChevronUp, Share2, X } from 'lucide-react-native';
+import { Share2, X } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Segmented } from '@/components/ui/segmented';
+import { SortableList } from '@/components/ui/sortable-list';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
@@ -217,8 +218,8 @@ const PlaylistScreen = (): ReactElement => {
         {canMove && !ranked ? (
           <AppText variant="caption" color={COLORS.text.secondary}>
             {hasListFilters(query.filters)
-              ? `Showing ${shown.length} of ${data.items.length}. To move titles, clear the filters and sort by Rank, #1 first.`
-              : 'To move titles, sort by Rank, #1 first.'}
+              ? `Showing ${shown.length} of ${data.items.length}. To drag titles into a new order, clear the filters and sort by Rank, #1 first.`
+              : 'To drag titles into a new order, sort by Rank, #1 first.'}
           </AppText>
         ) : null}
         {data.items.length === 0 ? (
@@ -232,80 +233,59 @@ const PlaylistScreen = (): ReactElement => {
           />
         ) : (
           <GlassSurface style={styles.list}>
-            {shown.map(({ item, rank }, position) => {
-              const meta = KIND_META[item.kind];
-              const index = rank;
+            <SortableList
+              data={shown}
+              keyOf={({ item }) => item.id}
+              enabled={canMove && ranked}
+              onMove={onMove}
+              handleLabel={({ item }, position) => `Reorder ${item.title}, number ${position + 1}`}
+              rowStyle={(position) => [styles.itemRow, position > 0 && styles.divider]}
+              renderItem={({ item, rank: index }) => {
+                const meta = KIND_META[item.kind];
 
-              return (
-                <View key={item.id} style={[styles.itemRow, position > 0 && styles.divider]}>
-                  <AppText variant="bodyStrong" color={index < 3 ? COLORS.text.primary : COLORS.text.muted} style={styles.rank} accessibilityLabel={`Number ${index + 1}`}>
-                    {rankLabel(index)}
-                  </AppText>
-                  <PressableScale
-                    pressScale={MOTION.press.scale.card}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${item.title}. Open`}
-                    style={styles.itemMain}
-                    onPress={() => openTitle(item)}
-                  >
-                    <Poster item={item} width={44} />
-                    <View style={styles.flex}>
-                      <AppText variant="bodyStrong" numberOfLines={1}>
-                        {item.title}
-                      </AppText>
-                      <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
-                        {itemByline(item)}
-                      </AppText>
-                      <AppText variant="caption" color={COLORS.text.muted} numberOfLines={1}>
-                        {`${meta.label} · ${item.year}`}
-                      </AppText>
-                    </View>
-                  </PressableScale>
-                  {canMove && ranked ? (
-                    <View style={styles.moves}>
-                      <PressableScale
-                        pressScale={MOTION.press.scale.card}
-                        accessibilityRole="button"
-                        accessibilityLabel={index > 0 ? `Move ${item.title} up to number ${index}` : `${item.title} is number 1`}
-                        accessibilityState={{ disabled: index === 0 }}
-                        disabled={index === 0}
-                        hitSlop={6}
-                        onPress={() => onMove(index, index - 1)}
-                        style={[styles.move, index === 0 && styles.moveOff]}
-                      >
-                        <ChevronUp size={16} color={COLORS.text.secondary} />
-                      </PressableScale>
-                      <PressableScale
-                        pressScale={MOTION.press.scale.card}
-                        accessibilityRole="button"
-                        accessibilityLabel={index < data.items.length - 1 ? `Move ${item.title} down to number ${index + 2}` : `${item.title} is last`}
-                        accessibilityState={{ disabled: index === data.items.length - 1 }}
-                        disabled={index === data.items.length - 1}
-                        hitSlop={6}
-                        onPress={() => onMove(index, index + 1)}
-                        style={[styles.move, index === data.items.length - 1 && styles.moveOff]}
-                      >
-                        <ChevronDown size={16} color={COLORS.text.secondary} />
-                      </PressableScale>
-                    </View>
-                  ) : null}
-                  {isMember ? (
+                return (
+                  <View style={styles.itemInner}>
+                    <AppText variant="bodyStrong" color={index < 3 ? COLORS.text.primary : COLORS.text.muted} style={styles.rank} accessibilityLabel={`Number ${index + 1}`}>
+                      {rankLabel(index)}
+                    </AppText>
                     <PressableScale
                       pressScale={MOTION.press.scale.card}
                       accessibilityRole="button"
-                      accessibilityLabel={`Remove ${item.title} from the playlist`}
-                      hitSlop={10}
-                      accessibilityState={{ busy: isRemoving(item.id), disabled: isRemoving(item.id) }}
-                      disabled={isRemoving(item.id)}
-                      onPress={() => void onRemoveItem(item)}
-                      style={styles.remove}
+                      accessibilityLabel={`${item.title}. Open`}
+                      style={styles.itemMain}
+                      onPress={() => openTitle(item)}
                     >
-                      {isRemoving(item.id) ? <ActivityIndicator size="small" color={COLORS.text.muted} /> : <X size={16} color={COLORS.text.muted} />}
+                      <Poster item={item} width={44} />
+                      <View style={styles.flex}>
+                        <AppText variant="bodyStrong" numberOfLines={1}>
+                          {item.title}
+                        </AppText>
+                        <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
+                          {itemByline(item)}
+                        </AppText>
+                        <AppText variant="caption" color={COLORS.text.muted} numberOfLines={1}>
+                          {`${meta.label} · ${item.year}`}
+                        </AppText>
+                      </View>
                     </PressableScale>
-                  ) : null}
-                </View>
-              );
-            })}
+                    {isMember ? (
+                      <PressableScale
+                        pressScale={MOTION.press.scale.card}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${item.title} from the playlist`}
+                        hitSlop={10}
+                        accessibilityState={{ busy: isRemoving(item.id), disabled: isRemoving(item.id) }}
+                        disabled={isRemoving(item.id)}
+                        onPress={() => void onRemoveItem(item)}
+                        style={styles.remove}
+                      >
+                        {isRemoving(item.id) ? <ActivityIndicator size="small" color={COLORS.text.muted} /> : <X size={16} color={COLORS.text.muted} />}
+                      </PressableScale>
+                    ) : null}
+                  </View>
+                );
+              }}
+            />
           </GlassSurface>
         )}
 
@@ -325,13 +305,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   note: { borderRadius: SIZES.radius.lg, padding: SPACING.lg },
   list: { borderRadius: SIZES.radius.lg, paddingHorizontal: SPACING.md },
-  itemRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm },
+  itemRow: { gap: SPACING.xs, paddingVertical: SPACING.sm },
+  itemInner: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border.subtle },
   rank: { minWidth: 30, textAlign: 'center' },
-  moves: { gap: 4 },
-  move: { width: 28, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
-  moveOff: { opacity: 0.35 },
   remove: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
 });
 

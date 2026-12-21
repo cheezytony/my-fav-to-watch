@@ -1,8 +1,12 @@
-import type { ReactElement, ReactNode } from 'react';
-import { ScrollView, type ScrollViewProps, StyleSheet, View } from 'react-native';
+import { type ReactElement, type ReactNode, useCallback, useMemo, useRef } from 'react';
+import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type ScrollViewProps, StyleSheet, View } from 'react-native';
+// Gesture Handler's ScrollView lets a drag that starts on a handle inside it win over scrolling.
+import { ScrollView } from 'react-native-gesture-handler';
+import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
 import { MeshBackground } from './mesh-background';
+import { type ScreenScroll, ScreenScrollContext } from './screen-scroll';
 
 type ScreenProps = {
   children: ReactNode;
@@ -19,6 +23,28 @@ type ScreenProps = {
 export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true, header, footer, withTabBar = false, refreshControl }: ScreenProps): ReactElement => {
   const insets = useSafeAreaInsets();
   const bottomPad = insets.bottom + (withTabBar ? SIZES.tabBarHeight + SPACING.xxl : SPACING.xxl);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const offset = useSharedValue(0);
+  const metrics = useRef({ offset: 0, content: 0, viewport: 0 });
+
+  const scrollBy = useCallback((delta: number): void => {
+    const { content, viewport } = metrics.current;
+    const next = Math.min(Math.max(metrics.current.offset + delta, 0), Math.max(content - viewport, 0));
+
+    if (next !== metrics.current.offset) {
+      metrics.current.offset = next;
+      scrollRef.current?.scrollTo({ y: next, animated: false });
+    }
+  }, []);
+
+  const screenScroll = useMemo<ScreenScroll>(() => ({ offset, scrollBy }), [offset, scrollBy]);
+
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
+    const { y } = event.nativeEvent.contentOffset;
+
+    metrics.current.offset = y;
+    offset.set(y);
+  };
 
   return (
     <View style={CONTAINERS.screen}>
@@ -26,13 +52,22 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
       <View style={{ paddingTop: insets.top + SPACING.sm }}>{header}</View>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           style={styles.fill}
           contentContainerStyle={[CONTAINERS.content, { paddingBottom: bottomPad }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           refreshControl={refreshControl}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          onContentSizeChange={(_width, height) => {
+            metrics.current.content = height;
+          }}
+          onLayout={(event: LayoutChangeEvent) => {
+            metrics.current.viewport = event.nativeEvent.layout.height;
+          }}
         >
-          {children}
+          <ScreenScrollContext.Provider value={screenScroll}>{children}</ScreenScrollContext.Provider>
         </ScrollView>
       ) : (
         <View style={[styles.fill, CONTAINERS.content, { paddingBottom: bottomPad }]}>{children}</View>
