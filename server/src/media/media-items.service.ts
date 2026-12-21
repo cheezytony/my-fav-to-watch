@@ -54,7 +54,10 @@ export class MediaItemsService implements CatalogItemSink {
     }
 
     try {
-      await this.items.createQueryBuilder().insert().values(items.map(fromCatalogItem)).orIgnore().execute();
+      // A page can list one title twice (a director who also wrote it); save each once.
+      const unique = [...new Map(items.map((item) => [item.id, item])).values()];
+
+      await this.items.createQueryBuilder().insert().values(unique.map(fromCatalogItem)).orIgnore().execute();
     } catch (error) {
       this.logger.warn(
         { msg: 'Could not save browsed titles', count: items.length, err: (error as Error).message },

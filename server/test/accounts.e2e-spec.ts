@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { configureApp } from '../src/bootstrap.js';
 import { MediaItemEntity } from '../src/media/media-item.entity.js';
 import { resetDatabase, TEST_DATABASE_URL } from './database.js';
+import { ARTIST_WIZKID, REC_GHETTO_LOVE, REC_TRUE_LOVE, RG_ESSENCE_SINGLE, RG_MORE_LOVE } from './browse-fixtures.js';
 import { REC_ESSENCE, RG_MADE_IN_LAGOS } from './fixtures.js';
 import { createTestModule } from './testing-module.js';
 
@@ -714,6 +715,43 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       .expect(201);
 
     expect(added.body.data.item.genres).toEqual([]);
+  });
+
+  it('adds titles picked from a person page, an artist page and a tracklist without opening each one', async () => {
+    const pia = await register('pia', { starterItemIds: [] });
+
+    await api().get('/api/v1/catalog/people/tmp_6193').expect(200);
+    await api().get(`/api/v1/catalog/artists/mbr_${ARTIST_WIZKID}`).expect(200);
+    await api().get(`/api/v1/catalog/items/mba_${RG_MADE_IN_LAGOS}`).expect(200);
+
+    const films = ['tmm_597', 'tmt_4000', 'tmm_64690'];
+    const releases = [`mba_${RG_MORE_LOVE}`, `mba_${RG_ESSENCE_SINGLE}`];
+    const tracks = [`mbt_${REC_TRUE_LOVE}`, `mbt_${REC_GHETTO_LOVE}`];
+    const response = await api()
+      .post('/api/v1/library/batch')
+      .set(auth(pia))
+      .send({ itemIds: [...films, ...releases, ...tracks] })
+      .expect(201);
+
+    expect(response.body.data.failed).toEqual([]);
+    expect(response.body.data.added.map((entry: { item: { id: string } }) => entry.item.id)).toEqual([
+      ...films,
+      ...releases,
+      ...tracks,
+    ]);
+
+    const playlist = await api()
+      .post('/api/v1/playlists')
+      .set(auth(pia))
+      .send({ title: 'Picked from pages', visibility: 'public' })
+      .expect(201);
+    const filled = await api()
+      .post(`/api/v1/playlists/${playlist.body.data.id}/items`)
+      .set(auth(pia))
+      .send({ itemIds: tracks })
+      .expect(200);
+
+    expect(filled.body.data.items.map((item: { id: string }) => item.id)).toEqual(tracks);
   });
 
   it('names a saved title from the database when the app sends no title for its links', async () => {

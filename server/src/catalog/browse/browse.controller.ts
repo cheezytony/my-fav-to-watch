@@ -12,6 +12,8 @@ type BrowseMeta = { cached: boolean; source: BrowseSource; attribution: string }
 /**
  * Pages to browse from a title: the title with its people, a person's films and shows, an artist's
  * discography. Short versions of titles on these pages open as full titles through items/:id.
+ * Every title a page lists is saved (without overwriting a saved one), so several can be picked
+ * from the page and added to the library or a playlist by id without opening each one.
  */
 @Controller('catalog')
 export class BrowseController {
@@ -30,7 +32,7 @@ export class BrowseController {
   ): Promise<Envelope<TitleDetails, BrowseMeta>> {
     const { value, source, cached } = await this.browse.title(id, hints);
 
-    await this.sink?.rememberNew([value.item]);
+    await this.sink?.rememberNew([value.item, ...(value.tracks ?? [])]);
 
     return this.answer(response, value, source, cached);
   }
@@ -43,6 +45,8 @@ export class BrowseController {
   ): Promise<Envelope<PersonPage, BrowseMeta>> {
     const { value, source, cached } = await this.browse.person(id);
 
+    await this.sink?.rememberNew([...value.acting, ...value.crew].map((credit) => credit.item));
+
     return this.answer(response, value, source, cached);
   }
 
@@ -54,6 +58,8 @@ export class BrowseController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<Envelope<ArtistPage, BrowseMeta>> {
     const { value, source, cached } = await this.browse.artist(id, hints);
+
+    await this.sink?.rememberNew([...value.albums, ...value.eps, ...value.singles]);
 
     return this.answer(response, value, source, cached);
   }
