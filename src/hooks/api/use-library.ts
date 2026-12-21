@@ -125,7 +125,8 @@ export const useSuggestions = (genres: string[]): UseQueryResult<ApiResult<Media
 
 export type NewEntryInput = {
   itemId: string;
-  status: EntryStatus;
+  /** Leave it out and the title goes in as unwatched. */
+  status?: EntryStatus;
   rating: number;
   note: string;
   isPublic: boolean;

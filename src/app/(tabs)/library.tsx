@@ -112,7 +112,7 @@ const LibraryTab = (): ReactElement => {
           <EmptyState
             illustration={<EmptyShelfIllustration size={200} />}
             title={emptyTitle(kinds)}
-            body="Add something you watched or listened to and it shows up here and on your profile."
+            body="Add something you watched, listened to or want to get to, and it shows up here and on your profile."
             action={<Button label="Add a title" tone="positive" fullWidth={false} onPress={() => router.push('/sheets/add-entry')} />}
           />
         ) : null}

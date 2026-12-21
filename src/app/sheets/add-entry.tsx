@@ -3,7 +3,7 @@ import { type ReactElement, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import Transition from 'react-native-screen-transitions';
-import { applyApiError, Form, FormField, type FormStatusValue, FormStatus, RatingInput, SegmentedInput, SwitchInput, TextInputField } from '@/components/form';
+import { applyApiError, ChipSelectInput, Form, FormField, type FormStatusValue, FormStatus, RatingInput, SwitchInput, TextInputField } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { PickCountButton } from '@/components/form';
@@ -17,13 +17,14 @@ import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { COLORS, SPACING } from '@/theme';
 import type { ApiError, EntryStatus } from '@/types';
 import { type AddProgress, addButtonLabel, addOutcomeMessages, addProgressLabel, MAX_PICKS } from '@/features/library/add-entries';
-import { ADD_ENTRIES_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
+import { ADD_ENTRIES_SCHEMA, ADD_STATUS_OPTIONS, DEFAULT_ADD_STATUS } from '@/features/library/schemas';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type EntryValues = { itemIds: string[]; status: EntryStatus; rating: number; note: string; isPublic: boolean };
 
 /**
- * Adds one or more titles with the same status, rating, note and visibility. The sheet stays open
+ * Adds one or more titles with the same status, rating, note and visibility. Status starts at
+ * "Not yet" and goes back to it after each save, so watched is always picked on purpose. The sheet stays open
  * after a save: the picks clear, what went in shows as added, and the person can keep going.
  */
 const AddEntrySheet = (): ReactElement => {
@@ -39,7 +40,7 @@ const AddEntrySheet = (): ReactElement => {
 
   return (
     <Form<EntryValues>
-      initialValues={{ itemIds: typeof itemId === 'string' && itemId ? [itemId] : [], status: 'finished', rating: 0, note: '', isPublic: true }}
+      initialValues={{ itemIds: typeof itemId === 'string' && itemId ? [itemId] : [], status: DEFAULT_ADD_STATUS, rating: 0, note: '', isPublic: true }}
       validationSchema={ADD_ENTRIES_SCHEMA}
       onSubmit={async (values, helpers) => {
         helpers.setStatus(undefined);
@@ -64,7 +65,7 @@ const AddEntrySheet = (): ReactElement => {
           }
 
           helpers.resetForm({
-            values: { ...values, itemIds: outcome.failed.map((failure) => failure.itemId), rating: 0, note: '' },
+            values: { ...values, itemIds: outcome.failed.map((failure) => failure.itemId), status: DEFAULT_ADD_STATUS, rating: 0, note: '' },
             status,
           });
         } catch (error) {
@@ -72,7 +73,7 @@ const AddEntrySheet = (): ReactElement => {
         }
       }}
     >
-      <SheetContainer snapPoints={SHEET_SNAPS.addEntry} title="Add to your library" subtitle={`Pick up to ${MAX_PICKS} titles, then say how it went.`}>
+      <SheetContainer snapPoints={SHEET_SNAPS.addEntry} title="Add to your library" subtitle={`Pick up to ${MAX_PICKS} titles. They go in as not watched yet unless you say otherwise.`}>
         <Transition.ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <CatalogSearch
             {...search}
@@ -90,7 +91,7 @@ const AddEntrySheet = (): ReactElement => {
             max={MAX_PICKS}
           />
           <PickedItemLinks name="itemIds" />
-          <FormField name="status" label="Status" input={<SegmentedInput options={STATUS_OPTIONS} />} />
+          <FormField name="status" label="Watched or heard yet?" input={<ChipSelectInput options={ADD_STATUS_OPTIONS} />} />
           <FormField name="rating" label="Your rating" input={<RatingInput />} />
           <FormField name="note" label="Note" hint="Optional. Goes on every title you pick, and shows on your profile if the title is public." input={<TextInputField multiline maxLength={280} placeholder="Cried at the ending." />} />
           <FormField name="isPublic" label="Show on profile" input={<SwitchInput description="Friends who visit your profile can see this one." />} />
