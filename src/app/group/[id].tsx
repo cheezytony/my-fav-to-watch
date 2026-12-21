@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, Globe, Lock } from 'lucide-react-native';
+import { ChevronRight, Globe, Lock, Pencil } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
@@ -12,12 +12,16 @@ import { MemberList } from '@/components/shared/member-list';
 import { SectionTitle } from '@/components/shared/section-title';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useGroup, useLeaveGroup } from '@/hooks/api/use-groups';
+import { useSetGroupEditor } from '@/hooks/api/use-member-editors';
+import { canEditAs, editorIdsOf } from '@/features/members/editors';
+import type { PublicUser } from '@/types';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
@@ -27,6 +31,7 @@ const GroupScreen = (): ReactElement => {
   const { confirm, notify } = useSheets();
   const group = useGroup(id);
   const leave = useLeaveGroup();
+  const setEditor = useSetGroupEditor();
 
   if (group.isLoading) {
     return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading group" />}</Screen>;
@@ -43,6 +48,17 @@ const GroupScreen = (): ReactElement => {
   const data = group.data.data;
   const isOwner = data.owner.id === user.id;
   const isMember = data.members.some((member) => member.id === user.id);
+  const canEdit = isMember && canEditAs(data, user.id);
+
+  const onEditorChange = (member: PublicUser, next: boolean): void => {
+    setEditor.mutate(
+      { id: data.id, memberId: member.id, canEdit: next },
+      {
+        onSuccess: () => notify({ title: next ? `${member.name} can edit` : `${member.name} can only view`, tone: 'success' }),
+        onError: (error) => notify({ title: 'Couldn’t change that', body: error.message, tone: 'error' }),
+      },
+    );
+  };
 
   const onLeave = async (): Promise<void> => {
     const yes = await confirm({
@@ -75,7 +91,24 @@ const GroupScreen = (): ReactElement => {
   };
 
   return (
-    <Screen mesh="lilac" base="dusk" header={<ScreenHeader back />}>
+    <Screen
+      mesh="lilac"
+      base="dusk"
+      header={
+        <ScreenHeader
+          back
+          right={
+            canEdit ? (
+              <IconButton
+                label="Edit group name and description"
+                icon={<Pencil size={18} color={COLORS.text.primary} />}
+                onPress={() => router.push({ pathname: '/sheets/edit-group/[id]', params: { id: data.id } })}
+              />
+            ) : null
+          }
+        />
+      }
+    >
       <View style={styles.stack}>
         <DetailHero
           eyebrow="Group"
@@ -98,15 +131,29 @@ const GroupScreen = (): ReactElement => {
             <View style={styles.flex}>
               <Button label="Invite friends" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'group', id: data.id } })} />
             </View>
-            <View style={styles.flex}>
-              <Button label="New playlist" tone="light" size="md" onPress={() => router.push({ pathname: '/sheets/create-playlist', params: { groupId: data.id } })} />
-            </View>
+            {canEdit ? (
+              <View style={styles.flex}>
+                <Button label="New playlist" tone="light" size="md" onPress={() => router.push({ pathname: '/sheets/create-playlist', params: { groupId: data.id } })} />
+              </View>
+            ) : null}
           </View>
+        ) : null}
+
+        {isMember && !canEdit ? (
+          <GlassSurface style={styles.note}>
+            <AppText variant="body" color={COLORS.text.secondary}>
+              {`You can view this group. Ask ${data.owner.name} to let you edit it and start playlists in it.`}
+            </AppText>
+          </GlassSurface>
         ) : null}
 
         <SectionTitle title="Group playlists" />
         {data.playlists.length === 0 ? (
-          <EmptyState illustration={<CassetteIllustration size={160} />} title="No playlists yet" body="Start one for the group. Everyone here can find it." />
+          <EmptyState
+            illustration={<CassetteIllustration size={160} />}
+            title="No playlists yet"
+            body={canEdit ? 'Start one for the group. Everyone here can find it.' : 'Playlists started for the group show up here.'}
+          />
         ) : (
           <GlassSurface style={styles.list}>
             {data.playlists.map((playlist, index) => {
@@ -134,7 +181,12 @@ const GroupScreen = (): ReactElement => {
         )}
 
         <SectionTitle title="Members" />
-        <MemberList members={data.members} ownerId={data.owner.id} />
+        {isOwner && data.members.length > 1 ? (
+          <AppText variant="caption" color={COLORS.text.secondary}>
+            Everyone in the group can see it. Turn on Can edit for the people who may rename it and start playlists in it.
+          </AppText>
+        ) : null}
+        <MemberList members={data.members} ownerId={data.owner.id} editorIds={editorIdsOf(data)} onEditorChange={isOwner ? onEditorChange : undefined} />
 
         {isMember ? <Button label={isOwner ? 'Delete group' : 'Leave group'} tone="negative" loading={leave.isPending} onPress={() => void onLeave()} /> : null}
       </View>
@@ -147,6 +199,7 @@ const styles = StyleSheet.create({
   heroFooter: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
   actions: { flexDirection: 'row', gap: SPACING.sm },
   flex: { flex: 1 },
+  note: { borderRadius: SIZES.radius.lg, padding: SPACING.lg },
   list: { borderRadius: SIZES.radius.lg, paddingHorizontal: SPACING.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.md },
   swatch: { width: 36, height: 36, borderRadius: SIZES.radius.sm },

@@ -1,21 +1,15 @@
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
-import * as Yup from 'yup';
 import { applyApiError, Form, FormField, FormStatus, SegmentedInput, SubmitButton, TextInputField } from '@/components/form';
 import { ShareIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { useSheets } from '@/context/sheet-context';
 import { useCreateGroup } from '@/hooks/api/use-groups';
 import type { ApiError, Visibility } from '@/types';
+import { GROUP_SCHEMA } from '@/features/groups/schemas';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type GroupValues = { name: string; description: string; visibility: Visibility };
-
-const SCHEMA = Yup.object({
-  name: Yup.string().trim().required('Give the group a name.').max(60, 'Use up to 60 characters.'),
-  description: Yup.string().max(160, 'Keep it under 160 characters.'),
-  visibility: Yup.mixed<Visibility>().oneOf(['public', 'private']).required(),
-});
 
 const CreateGroupSheet = (): ReactElement => {
   const { notify } = useSheets();
@@ -24,7 +18,7 @@ const CreateGroupSheet = (): ReactElement => {
   return (
     <Form<GroupValues>
       initialValues={{ name: '', description: '', visibility: 'private' }}
-      validationSchema={SCHEMA}
+      validationSchema={GROUP_SCHEMA}
       onSubmit={async (values, helpers) => {
         try {
           const group = await create.mutateAsync({ name: values.name.trim(), description: values.description.trim(), visibility: values.visibility });

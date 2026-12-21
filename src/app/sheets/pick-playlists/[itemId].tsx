@@ -11,12 +11,14 @@ import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useAddToPlaylists, usePlaylists } from '@/hooks/api/use-playlists';
 import { useKnownItems } from '@/hooks/use-known-items';
 import { COLORS, SPACING } from '@/theme';
 import type { ApiError, MediaItem } from '@/types';
 import { joinItemIds, splitItemIds, titlesLabel } from '@/features/catalog/picks';
+import { canEditAs } from '@/features/members/editors';
 import { addToPlaylistsLabel, playlistsAddMessages, playlistsHolding } from '@/features/playlists/add-to-playlists';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
@@ -50,7 +52,9 @@ const PickPlaylistsSheet = (): ReactElement => {
   const items = useKnownItems(ids);
   const playlists = usePlaylists();
   const add = useAddToPlaylists();
-  const list = useMemo(() => playlists.data?.data ?? [], [playlists.data]);
+  const user = useCurrentUser();
+  // Only playlists the person can edit take new titles.
+  const list = useMemo(() => (playlists.data?.data ?? []).filter((playlist) => canEditAs(playlist, user.id)), [playlists.data, user.id]);
   const held = useMemo(() => playlistsHolding(list, items.map((item) => item.id)), [list, items]);
   const several = items.length > 1;
   const subject = titlesLabel(items);

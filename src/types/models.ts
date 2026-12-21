@@ -69,6 +69,10 @@ export type Playlist = {
   visibility: Visibility;
   owner: PublicUser;
   members: PublicUser[];
+  /** Members who may rename it and change its titles, the owner first. Missing from copies saved before editors existed. */
+  editorIds?: string[];
+  /** Whether the viewer is one of the editors. Missing from copies saved before editors existed. */
+  canEdit?: boolean;
   items: MediaItem[];
   /**
    * When each title went in and the viewer's own library rating (0 when not rated), keyed by item
@@ -88,6 +92,10 @@ export type Group = {
   visibility: Visibility;
   owner: PublicUser;
   members: PublicUser[];
+  /** Members who may rename it and start playlists in it, the owner first. Missing from copies saved before editors existed. */
+  editorIds?: string[];
+  /** Whether the viewer is one of the editors. Missing from copies saved before editors existed. */
+  canEdit?: boolean;
   playlists: Pick<Playlist, 'id' | 'title' | 'palette' | 'visibility'>[];
   inviteCode: string;
   palette: [string, string];

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Share2, X } from 'lucide-react-native';
+import { Pencil, Share2, X } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
@@ -14,6 +14,7 @@ import { MemberList } from '@/components/shared/member-list';
 import { SectionTitle } from '@/components/shared/section-title';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Segmented } from '@/components/ui/segmented';
@@ -26,8 +27,10 @@ import { moveItem, rankLabel } from '@/features/playlists/move-item';
 import { removePlaylistItemConfirm } from '@/features/playlists/remove-item';
 import { applyListQuery, defaultQuery, facetsOf, hasListFilters, isRankedView, type ListQuery, type ListRow, PLAYLIST_SORTS } from '@/features/lists/list-query';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
-import type { MediaItem, Visibility } from '@/types';
+import type { MediaItem, PublicUser, Visibility } from '@/types';
 import { useOpenTitle } from '@/hooks/use-open-title';
+import { useSetPlaylistEditor } from '@/hooks/api/use-member-editors';
+import { canEditAs, editorIdsOf } from '@/features/members/editors';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 import { playlistLink } from '@/features/invites/invite-links';
 
@@ -41,6 +44,7 @@ const PlaylistScreen = (): ReactElement => {
   const isRemoving = (itemId: string): boolean => removeItem.isPending && removeItem.variables?.itemId === itemId;
   const leave = useLeavePlaylist();
   const reorder = useReorderPlaylist();
+  const setEditor = useSetPlaylistEditor();
   const openTitle = useOpenTitle();
   const [query, setQuery] = useState<ListQuery>(() => defaultQuery('rank'));
 
@@ -59,6 +63,7 @@ const PlaylistScreen = (): ReactElement => {
   const data = playlist.data.data;
   const isOwner = data.owner.id === user.id;
   const isMember = data.members.some((member) => member.id === user.id);
+  const canEdit = isMember && canEditAs(data, user.id);
   const rows: ListRow[] = data.items.map((item, index) => ({
     item,
     rank: index,
@@ -67,7 +72,7 @@ const PlaylistScreen = (): ReactElement => {
   }));
   const shown = applyListQuery(rows, query);
   const ranked = isRankedView(query);
-  const canMove = isMember && data.items.length > 1;
+  const canMove = canEdit && data.items.length > 1;
 
   const onLeave = async (): Promise<void> => {
     const yes = await confirm({
@@ -137,6 +142,16 @@ const PlaylistScreen = (): ReactElement => {
     );
   };
 
+  const onEditorChange = (member: PublicUser, next: boolean): void => {
+    setEditor.mutate(
+      { id: data.id, memberId: member.id, canEdit: next },
+      {
+        onSuccess: () => notify({ title: next ? `${member.name} can edit` : `${member.name} can only view`, tone: 'success' }),
+        onError: (error) => notify({ title: 'Couldn’t change that', body: error.message, tone: 'error' }),
+      },
+    );
+  };
+
   const onVisibility = async (visibility: Visibility): Promise<void> => {
     try {
       await update.mutateAsync({ id: data.id, visibility });
@@ -147,7 +162,23 @@ const PlaylistScreen = (): ReactElement => {
   };
 
   return (
-    <Screen mesh="sunrise" header={<ScreenHeader back />}>
+    <Screen
+      mesh="sunrise"
+      header={
+        <ScreenHeader
+          back
+          right={
+            canEdit ? (
+              <IconButton
+                label="Edit playlist name and description"
+                icon={<Pencil size={18} color={COLORS.text.primary} />}
+                onPress={() => router.push({ pathname: '/sheets/edit-playlist/[id]', params: { id: data.id } })}
+              />
+            ) : null
+          }
+        />
+      }
+    >
       <View style={styles.stack}>
         <DetailHero
           eyebrow={`Playlist by ${data.owner.name}`}
@@ -175,9 +206,11 @@ const PlaylistScreen = (): ReactElement => {
                 size="md"
                 onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'playlist', id: data.id } })} />
             </View>
-            <View style={styles.flex}>
-              <Button label="Add titles" tone="light" size="md" onPress={() => router.push({ pathname: '/sheets/add-to-playlist/[id]', params: { id: data.id } })} />
-            </View>
+            {canEdit ? (
+              <View style={styles.flex}>
+                <Button label="Add titles" tone="light" size="md" onPress={() => router.push({ pathname: '/sheets/add-to-playlist/[id]', params: { id: data.id } })} />
+              </View>
+            ) : null}
           </View>
         ) : (
           <View style={styles.stack}>
@@ -189,6 +222,14 @@ const PlaylistScreen = (): ReactElement => {
             <Button label="Share link" icon={<Share2 size={18} color={COLORS.text.primary} />} tone="light" size="md" onPress={() => void onShareLink()} />
           </View>
         )}
+
+        {isMember && !canEdit ? (
+          <GlassSurface style={styles.note}>
+            <AppText variant="body" color={COLORS.text.secondary}>
+              {`You can view this playlist. Ask ${data.owner.name} to let you edit it.`}
+            </AppText>
+          </GlassSurface>
+        ) : null}
 
         {isOwner ? (
           <Segmented<Visibility>
@@ -223,7 +264,11 @@ const PlaylistScreen = (): ReactElement => {
           </AppText>
         ) : null}
         {data.items.length === 0 ? (
-          <EmptyState illustration={<CassetteIllustration size={160} />} title="Nothing here yet" body="Add movies, shows or music for everyone in the playlist." />
+          <EmptyState
+            illustration={<CassetteIllustration size={160} />}
+            title="Nothing here yet"
+            body={canEdit ? 'Add movies, shows or music for everyone in the playlist.' : 'Titles added to this playlist show up here.'}
+          />
         ) : shown.length === 0 ? (
           <EmptyState
             illustration={<CassetteIllustration size={160} />}
@@ -268,7 +313,7 @@ const PlaylistScreen = (): ReactElement => {
                         </AppText>
                       </View>
                     </PressableScale>
-                    {isMember ? (
+                    {canEdit ? (
                       <PressableScale
                         pressScale={MOTION.press.scale.card}
                         accessibilityRole="button"
@@ -290,7 +335,12 @@ const PlaylistScreen = (): ReactElement => {
         )}
 
         <SectionTitle title="Members" />
-        <MemberList members={data.members} ownerId={data.owner.id} />
+        {isOwner && data.members.length > 1 ? (
+          <AppText variant="caption" color={COLORS.text.secondary}>
+            Everyone in the playlist can see it. Turn on Can edit for the people who may rename it and add, remove or move titles.
+          </AppText>
+        ) : null}
+        <MemberList members={data.members} ownerId={data.owner.id} editorIds={editorIdsOf(data)} onEditorChange={isOwner ? onEditorChange : undefined} />
 
         {isMember ? <Button label={isOwner ? 'Delete playlist' : 'Leave playlist'} tone="negative" loading={leave.isPending} onPress={() => void onLeave()} /> : null}
       </View>

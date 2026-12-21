@@ -23,6 +23,16 @@ export const useCreateGroup = (): UseMutationResult<Group, ApiError, NewGroupInp
     invalidates: [QUERY_KEYS.groups.all],
   });
 
+export type GroupUpdate = Partial<NewGroupInput> & { id: string };
+
+export const useUpdateGroup = (): UseMutationResult<Group, ApiError, GroupUpdate> =>
+  useApiMutation<GroupUpdate, Group>({
+    method: 'patch',
+    url: ({ id }) => `/groups/${id}`,
+    body: ({ id: _id, ...rest }) => rest,
+    invalidates: [QUERY_KEYS.groups.all, QUERY_KEYS.playlists.all],
+  });
+
 export const useLeaveGroup = (): UseMutationResult<{ id: string }, ApiError, string> =>
   useApiMutation<string, { id: string }>({
     method: 'delete',
