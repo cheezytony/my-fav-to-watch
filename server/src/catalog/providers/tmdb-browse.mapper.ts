@@ -17,6 +17,9 @@ export const MAX_PERSON_CREDITS = 150;
  */
 const APPEARANCE_GENRES = new Set([10763, 10764, 10767]);
 
+/** A character that says the person appears as themselves: award shows, documentaries, "Self - Guest". */
+const AS_THEMSELVES = /^(self|himself|herself|themselves|themself)\b/i;
+
 /** Crew jobs that say someone was thanked, not that they worked on it. */
 const THANKS = /thanks/i;
 
@@ -155,7 +158,8 @@ const crewRole = (entry: TmdbPersonCredit): string => trimmed(entry.job);
 
 /**
  * A person's page, or null for someone TMDB marks as an adult performer or has no name for. Acting
- * and crew credits are listed apart; X-rated titles and talk-show appearances are left out.
+ * and crew credits are listed apart; X-rated titles, talk shows and appearances as themselves are
+ * left out.
  */
 export const mapPersonPage = (person: TmdbPerson, imageBase: string): PersonPage | null => {
   const id = personId(person.id);
@@ -179,7 +183,11 @@ export const mapPersonPage = (person: TmdbPerson, imageBase: string): PersonPage
       ...(born ? { born } : {}),
       ...(birthplace ? { birthplace } : {}),
     },
-    acting: groupCredits(credits.cast ?? [], imageBase, actingRole),
+    acting: groupCredits(
+      (credits.cast ?? []).filter((entry) => !AS_THEMSELVES.test(entry.character?.trim() ?? '')),
+      imageBase,
+      actingRole,
+    ),
     crew: groupCredits(
       (credits.crew ?? []).filter((entry) => !THANKS.test(entry.job ?? '')),
       imageBase,

@@ -158,7 +158,7 @@ describe('Browse API (e2e)', () => {
   });
 
   describe('person pages', () => {
-    it('lists acting and crew credits apart, most popular first, without X-rated titles, talk shows or undated ones', async () => {
+    it('lists acting and crew credits apart, most popular first, without X-rated titles, talk shows, appearances as themselves or undated ones', async () => {
       const response = await get('people/tmp_6193').expect(200);
       const { person, acting, crew } = response.body.data;
 
@@ -238,7 +238,11 @@ describe('Browse API (e2e)', () => {
       // The clean and explicit versions of one album show once.
       expect(albums.map((album: { title: string }) => album.title)).toEqual(['Made in Lagos']);
       expect(eps.map((ep: { title: string }) => ep.title)).toEqual(['Soundman, Vol. 1']);
-      expect(singles.map((single: { title: string }) => single.title)).toEqual(['Essence (feat. Tems)']);
+      // A one-track release with no suffix is a single too.
+      expect(singles.map((single: { title: string }) => single.title)).toEqual([
+        'Essence (feat. Tems)',
+        'The Way (feat. Wizkid)',
+      ]);
     });
 
     it('is a 404 for an artist id that is not one', async () => {

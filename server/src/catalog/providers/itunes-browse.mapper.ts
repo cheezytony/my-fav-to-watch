@@ -6,6 +6,9 @@ import type { ItunesResult } from './itunes.types.js';
 /** iTunes names a single "Title - Single" and an EP "Title - EP". */
 const RELEASE_SUFFIX = /\s+-\s+(Single|EP)$/i;
 
+/** A release with no suffix and this many tracks or fewer is a single, whatever iTunes calls it. */
+const MAX_SINGLE_TRACKS = 3;
+
 const artistCredit = (result: ItunesResult | undefined): CatalogCredit[] =>
   result?.artistId && result.artistName?.trim()
     ? [{ id: `itr_${result.artistId}`, name: result.artistName.trim(), role: 'artist' }]
@@ -65,8 +68,14 @@ export const mapItunesArtistPage = (results: ItunesResult[]): ArtistPage | null 
   const singles: CatalogItem[] = [];
   const seen = new Set<string>();
 
-  for (const item of mapItunesAlbums(results.filter((result) => result.wrapperType === 'collection'))) {
-    const type = RELEASE_SUFFIX.exec(item.title)?.[1]?.toLowerCase();
+  const collections = results.filter((result) => result.wrapperType === 'collection');
+  const trackCounts = new Map(collections.map((result) => [`ita_${result.collectionId}`, result.trackCount ?? 0]));
+
+  for (const item of mapItunesAlbums(collections)) {
+    const tracks = trackCounts.get(item.id) ?? 0;
+    const type =
+      RELEASE_SUFFIX.exec(item.title)?.[1]?.toLowerCase() ??
+      (tracks > 0 && tracks <= MAX_SINGLE_TRACKS ? 'single' : undefined);
     const title = item.title.replace(RELEASE_SUFFIX, '');
     // iTunes lists clean and explicit versions apart; one of each name is enough.
     const key = `${type ?? 'album'}|${title.toLowerCase()}`;

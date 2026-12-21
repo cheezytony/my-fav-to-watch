@@ -94,6 +94,14 @@ export const TMDB_DICAPRIO = {
       { id: 777001, media_type: 'movie', title: 'Adult film', release_date: '2001-01-01', adult: true, popularity: 95 },
       { id: 9999, media_type: 'movie', title: 'Untitled project', release_date: '', popularity: 70 },
       {
+        id: 4500,
+        media_type: 'tv',
+        name: 'The Oscars',
+        first_air_date: '1953-03-19',
+        character: 'Self - Nominee',
+        popularity: 98,
+      },
+      {
         id: 4000,
         media_type: 'tv',
         name: 'Growing Pains',
@@ -314,6 +322,7 @@ export const ITUNES_LOOKUPS: Record<string, object[]> = {
     collection(1440833098, 'Made in Lagos', '2020-10-30T07:00:00Z'),
     collection(1, 'Essence (feat. Tems) - Single', '2021-04-09T07:00:00Z'),
     collection(2, 'Soundman, Vol. 1 - EP', '2019-12-12T07:00:00Z'),
+    collection(4, 'The Way (feat. Wizkid)', '2014-01-01T07:00:00Z', { trackCount: 1 }),
     collection(3, 'Made in Lagos', '2020-10-30T07:00:00Z'),
   ],
 };

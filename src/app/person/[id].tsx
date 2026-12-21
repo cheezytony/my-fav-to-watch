@@ -122,7 +122,7 @@ const PersonScreen = (): ReactElement => {
         )}
 
         <AppText variant="caption" color={COLORS.text.muted}>
-          Film and show data from TMDB. Talk shows and X-rated titles are left out.
+          Film and show data from TMDB. Talk shows, appearances as themselves and X-rated titles are left out.
         </AppText>
       </View>
     </Screen>
