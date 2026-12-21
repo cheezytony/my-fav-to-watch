@@ -117,10 +117,13 @@ const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyl
         return;
       }
 
-      state.travel.set(event.absoluteY - pressY.get());
+      const travel = event.absoluteY - pressY.get();
 
-      const depthTop = edges.top - event.absoluteY;
-      const depthBottom = event.absoluteY - edges.bottom;
+      state.travel.set(travel);
+
+      // Scroll only toward the way the row is going, so a drag that starts near an edge doesn't scroll by itself.
+      const depthTop = travel < 0 ? edges.top - event.absoluteY : 0;
+      const depthBottom = travel > 0 ? event.absoluteY - edges.bottom : 0;
       const next = depthTop > 0 ? -(depthTop > EDGE / 2 ? FAST : SLOW) : depthBottom > 0 ? (depthBottom > EDGE / 2 ? FAST : SLOW) : 0;
 
       if (next !== speed.get()) {
