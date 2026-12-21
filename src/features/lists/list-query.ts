@@ -1,8 +1,11 @@
 import { DECADES, MAX_FILTER_VALUES, sameSpan, spanParam, type YearSpan } from '@/api/catalog-filters';
 import type { EntryStatus, MediaItem, MediaKind } from '@/types';
 
-/** rank is a playlist's own order; the rest work on libraries and playlists alike. */
-export type ListSort = 'rank' | 'added' | 'rating' | 'title' | 'year';
+/**
+ * rank is a playlist's own order and popular a person's credits from TMDB's popularity; the rest
+ * work on libraries and playlists alike.
+ */
+export type ListSort = 'rank' | 'popular' | 'added' | 'rating' | 'title' | 'year';
 
 export type SortOrder = 'asc' | 'desc';
 
@@ -19,18 +22,24 @@ export type ListFilters = {
   genres?: string[];
   /** ISO 3166-1 alpha-2 codes, such as NG or GB. */
   countries?: string[];
+  /**
+   * A list's own groups, such as a crew member's jobs or an artist's release types. Only lists whose
+   * rows carry tags offer it; the library service never gets it.
+   */
+  tags?: string[];
 };
 
 export type ListQuery = { sort: ListSort; order: SortOrder; filters: ListFilters };
 
-/** Genres and countries a list could be filtered by. */
-export type ListFacets = { genres: string[]; countries: string[] };
+/** Genres, countries and tags a list could be filtered by. */
+export type ListFacets = { genres: string[]; countries: string[]; tags?: string[] };
 
 export const EMPTY_FACETS: ListFacets = { genres: [], countries: [] };
 
 /** Newest and best first, names A to Z, and a playlist from #1 down. */
 export const DEFAULT_ORDER: Record<ListSort, SortOrder> = {
   rank: 'asc',
+  popular: 'desc',
   added: 'desc',
   rating: 'desc',
   title: 'asc',
@@ -39,6 +48,7 @@ export const DEFAULT_ORDER: Record<ListSort, SortOrder> = {
 
 export const SORT_LABEL: Record<ListSort, string> = {
   rank: 'Rank',
+  popular: 'Popularity',
   added: 'Date added',
   rating: 'Rating',
   title: 'Name',
@@ -47,6 +57,7 @@ export const SORT_LABEL: Record<ListSort, string> = {
 
 const ORDER_LABEL: Record<ListSort, Record<SortOrder, string>> = {
   rank: { asc: '#1 first', desc: 'Last first' },
+  popular: { asc: 'Least popular first', desc: 'Most popular first' },
   added: { asc: 'Oldest first', desc: 'Newest first' },
   rating: { asc: 'Lowest first', desc: 'Highest first' },
   title: { asc: 'A to Z', desc: 'Z to A' },
@@ -116,13 +127,14 @@ export const activeFilterCount = (filters: ListFilters): number =>
   (filters.ratings?.length ?? 0) +
   (filters.years?.length ?? 0) +
   (filters.genres?.length ?? 0) +
-  (filters.countries?.length ?? 0);
+  (filters.countries?.length ?? 0) +
+  (filters.tags?.length ?? 0);
 
 export const hasListFilters = (filters: ListFilters): boolean => activeFilterCount(filters) > 0;
 
 /** The query as the library service takes it, as comma lists, leaving out what is not set. */
 export const libraryParams = ({ sort, order, filters }: ListQuery): Record<string, string> => ({
-  sort: sort === 'rank' ? 'added' : sort,
+  sort: sort === 'rank' || sort === 'popular' ? 'added' : sort,
   order,
   ...(filters.kinds?.length ? { kind: filters.kinds.join(',') } : {}),
   ...(filters.statuses?.length ? { status: filters.statuses.join(',') } : {}),
@@ -141,6 +153,10 @@ export type ListRow = {
   /** 0 when not rated. */
   rating: number;
   status?: EntryStatus;
+  /** TMDB's popularity, for a person's credits. */
+  popularity?: number;
+  /** The row's own groups that the tags filter picks from. */
+  tags?: string[];
 };
 
 const inSpan = (year: number, { from, to }: YearSpan): boolean => (from === undefined || year >= from) && (to === undefined || year <= to);
@@ -152,10 +168,12 @@ export const matchesListFilters = (row: ListRow, filters: ListFilters): boolean 
   (!filters.ratings?.length || filters.ratings.includes(row.rating)) &&
   (!filters.years?.length || filters.years.some((span) => inSpan(row.item.year, span))) &&
   (!filters.genres?.length || filters.genres.some((genre) => row.item.genres.includes(genre))) &&
-  (!filters.countries?.length || (row.item.country !== undefined && filters.countries.includes(row.item.country)));
+  (!filters.countries?.length || (row.item.country !== undefined && filters.countries.includes(row.item.country))) &&
+  (!filters.tags?.length || filters.tags.some((tag) => row.tags?.includes(tag) ?? false));
 
 const KEY: Record<ListSort, (row: ListRow) => string | number | null> = {
   rank: (row) => row.rank,
+  popular: (row) => row.popularity ?? null,
   added: (row) => Date.parse(row.addedAt) || 0,
   // Not rated goes last whichever way the order runs.
   rating: (row) => (row.rating > 0 ? row.rating : null),
@@ -192,6 +210,25 @@ export const facetsOf = (items: readonly MediaItem[]): ListFacets => ({
   genres: [...new Set(items.flatMap((item) => item.genres))].sort((a, b) => a.localeCompare(b)),
   countries: [...new Set(items.flatMap((item) => (item.country ? [item.country] : [])))].sort(),
 });
+
+/** Lower case with accents taken off, so "beyonce" finds "Beyoncé". */
+const foldText = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
+    .trim();
+
+/** True when every word typed is found in one of the fields. An empty search matches everything. */
+export const matchesText = (search: string, fields: readonly (string | undefined)[]): boolean => {
+  const words = foldText(search).split(/\s+/).filter(Boolean);
+  const haystack = fields.filter(Boolean).map((field) => foldText(field as string)).join(' ');
+
+  return words.every((word) => haystack.includes(word));
+};
+
+/** The tags the rows carry, in the order first seen, for the tags filter. */
+export const tagsOf = (rows: readonly ListRow[]): string[] => [...new Set(rows.flatMap((row) => row.tags ?? []))];
 
 /** Whether a playlist shows in its own ranked order, so its titles can be moved. */
 export const isRankedView = (query: ListQuery): boolean => query.sort === 'rank' && query.order === 'asc' && !hasListFilters(query.filters);

@@ -1,13 +1,5 @@
-import type { Credit, PersonCredit } from '@/api/browse-api';
+import type { Credit } from '@/api/browse-api';
 import type { MediaKind } from '@/types';
-
-export type CreditOrder = 'popular' | 'newest';
-
-/** Most popular first as the service sends them, or newest first with popularity breaking ties. */
-export const sortPersonCredits = (credits: PersonCredit[], order: CreditOrder): PersonCredit[] =>
-  order === 'popular'
-    ? [...credits].sort((a, b) => b.popularity - a.popularity || b.item.year - a.item.year)
-    : [...credits].sort((a, b) => b.item.year - a.item.year || b.popularity - a.popularity);
 
 export type CreditGroup = { title: string; credits: Credit[] };
 

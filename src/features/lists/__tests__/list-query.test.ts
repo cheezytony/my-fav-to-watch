@@ -8,8 +8,10 @@ import {
   libraryParams,
   type ListRow,
   matchesListFilters,
+  matchesText,
   orderLabel,
   sortRows,
+  tagsOf,
   toggleFilter,
   toggleYear,
   withSort,
@@ -139,5 +141,41 @@ it('collects the genres and countries a list has, A to Z', () => {
   expect(facetsOf(rows.map((row) => row.item))).toEqual({
     genres: ['Afrobeats', 'Comedy', 'Crime', 'Romance'],
     countries: ['FR', 'NG', 'US'],
+  });
+});
+
+describe('popularity, tags and text search', () => {
+  const credits: ListRow[] = [
+    { ...rows[0], popularity: 12, tags: ['Director', 'Writer'] },
+    { ...rows[1], popularity: 80, tags: ['Producer'] },
+    { ...rows[3], tags: ['Director'] },
+  ];
+
+  it('puts the most popular first and rows with no popularity last either way', () => {
+    expect(ids(sortRows(credits, { sort: 'popular', order: 'desc' }))).toEqual(['b', 'a', 'd']);
+    expect(ids(sortRows(credits, { sort: 'popular', order: 'asc' }))).toEqual(['a', 'b', 'd']);
+    expect(orderLabel({ sort: 'popular', order: 'desc' })).toBe('Most popular first');
+  });
+
+  it('keeps rows with any picked tag, and counts tags as filters', () => {
+    expect(ids(applyListQuery(credits, { ...defaultQuery('popular'), filters: { tags: ['Director'] } }))).toEqual(['a', 'd']);
+    expect(ids(applyListQuery(credits, { ...defaultQuery('popular'), filters: { tags: ['Writer', 'Producer'] } }))).toEqual(['b', 'a']);
+    expect(activeFilterCount({ tags: ['Director'], genres: ['Crime'] })).toBe(2);
+  });
+
+  it('never sends a popularity sort or tags to the library service', () => {
+    expect(libraryParams({ sort: 'popular', order: 'desc', filters: { tags: ['Director'] } })).toEqual({ sort: 'added', order: 'desc' });
+  });
+
+  it('matches every word typed, ignoring case and accents', () => {
+    expect(matchesText('', ['Heat'])).toBe(true);
+    expect(matchesText('amelie', ['Amélie'])).toBe(true);
+    expect(matchesText('cobb incep', ['Inception', 'as Dom Cobb'])).toBe(true);
+    expect(matchesText('cobb heat', ['Inception', 'as Dom Cobb'])).toBe(false);
+    expect(matchesText('  ', [undefined])).toBe(true);
+  });
+
+  it('lists the tags in the order first seen', () => {
+    expect(tagsOf(credits)).toEqual(['Director', 'Writer', 'Producer']);
   });
 });

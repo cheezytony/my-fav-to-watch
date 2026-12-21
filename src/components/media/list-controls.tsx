@@ -28,7 +28,7 @@ import type { EntryStatus, MediaKind } from '@/types';
 import { KIND_META, STATUS_LABEL } from './kind-meta';
 
 /** The filter rows a list can offer. */
-export type FilterRow = 'kind' | 'status' | 'rating' | 'year' | 'genre' | 'country';
+export type FilterRow = 'kind' | 'status' | 'rating' | 'year' | 'genre' | 'country' | 'tag';
 
 type ListControlsProps = {
   query: ListQuery;
@@ -40,6 +40,10 @@ type ListControlsProps = {
   subject: string;
   /** What the rating sort and filter are called: "Rating", or "Your rating" where it is the viewer's own. */
   ratingName?: string;
+  /** The types the Type row offers. Every type when left out. */
+  kinds?: MediaKind[];
+  /** What the tag row is called, such as "Job" or "Release type". */
+  tagName?: string;
 };
 
 const KINDS = Object.keys(KIND_META) as MediaKind[];
@@ -60,7 +64,17 @@ const rowLabel = (label: string, picked: number): string => (picked >= MAX_FILTE
  * Sort chips with an order switch, and a Filters chip that opens rows of filter chips. Each row takes
  * several picks; a title has to match one pick in every row that has any.
  */
-export const ListControls = ({ query, onQuery, sorts, rows, facets, subject, ratingName = 'Rating' }: ListControlsProps): ReactElement => {
+export const ListControls = ({
+  query,
+  onQuery,
+  sorts,
+  rows,
+  facets,
+  subject,
+  ratingName = 'Rating',
+  kinds = KINDS,
+  tagName = 'Group',
+}: ListControlsProps): ReactElement => {
   const [open, setOpen] = useState(false);
   const { filters } = query;
   const count = activeFilterCount(filters);
@@ -107,7 +121,7 @@ export const ListControls = ({ query, onQuery, sorts, rows, facets, subject, rat
         <View style={styles.panel}>
           {offers('kind') ? (
             <ChipRow label="Type">
-              {KINDS.map((kind) => (
+              {kinds.map((kind) => (
                 <Chip
                   key={kind}
                   label={KIND_META[kind].plural}
@@ -162,6 +176,18 @@ export const ListControls = ({ query, onQuery, sorts, rows, facets, subject, rat
                   label={COUNTRY_NAMES[code] ?? code}
                   selected={filters.countries?.includes(code) ?? false}
                   onPress={() => setFilters(toggleFilter(filters, 'countries', code))}
+                />
+              ))}
+            </ChipRow>
+          ) : null}
+          {offers('tag') && (facets.tags?.length ?? 0) > 1 ? (
+            <ChipRow label={rowLabel(tagName, filters.tags?.length ?? 0)}>
+              {(facets.tags ?? []).map((tag) => (
+                <Chip
+                  key={tag}
+                  label={tag}
+                  selected={filters.tags?.includes(tag) ?? false}
+                  onPress={() => setFilters(toggleFilter(filters, 'tags', tag))}
                 />
               ))}
             </ChipRow>

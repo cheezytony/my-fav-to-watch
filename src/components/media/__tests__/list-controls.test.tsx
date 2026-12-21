@@ -76,3 +76,33 @@ describe('ListControls', () => {
     expect(screen.queryByText('Type')).toBeNull();
   });
 });
+
+describe('ListControls with its own types and tags', () => {
+  it('offers only the types given, and a named tag row', async () => {
+    const onQuery = jest.fn();
+
+    await render(
+      <ListControls
+        query={defaultQuery('popular')}
+        onQuery={onQuery}
+        sorts={['popular', 'year', 'title']}
+        rows={['kind', 'tag']}
+        facets={{ genres: [], countries: [], tags: ['Director', 'Writer'] }}
+        kinds={['movie', 'show']}
+        tagName="Job"
+        subject="films and shows"
+      />,
+    );
+
+    expect(screen.getByText('Popularity')).toBeTruthy();
+    expect(screen.getByText('Most popular first')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Filters'));
+    expect(screen.queryByText('Albums')).toBeNull();
+    expect(screen.getByText('Shows')).toBeTruthy();
+    expect(screen.getByText('Job')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Writer'));
+    expect(onQuery).toHaveBeenLastCalledWith({ sort: 'popular', order: 'desc', filters: { tags: ['Writer'] } });
+  });
+});

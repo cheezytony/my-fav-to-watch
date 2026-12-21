@@ -1,39 +1,6 @@
-import type { Credit, PersonCredit } from '@/api/browse-api';
-import type { MediaItem } from '@/types';
+import type { Credit } from '@/api/browse-api';
 import { creditRoute, titleRoute } from '../browse-routes';
-import { creditCaption, groupCredits, initials, peopleHeading, sortPersonCredits } from '../credits';
-
-const item = (id: string, year: number): MediaItem => ({
-  id,
-  kind: 'movie',
-  title: id,
-  creator: '',
-  year,
-  genres: [],
-  palette: ['#000000', '#ffffff'],
-  motif: 0,
-  detail: '',
-});
-
-const credit = (id: string, year: number, popularity: number): PersonCredit => ({ item: item(id, year), role: '', popularity });
-
-describe('sortPersonCredits', () => {
-  const credits = [credit('old-hit', 1997, 90), credit('new', 2023, 10), credit('mid', 2010, 80), credit('mid-quiet', 2010, 5)];
-
-  it('puts the most popular first', () => {
-    expect(sortPersonCredits(credits, 'popular').map((each) => each.item.id)).toEqual(['old-hit', 'mid', 'new', 'mid-quiet']);
-  });
-
-  it('puts the newest first, with popularity breaking ties within a year', () => {
-    expect(sortPersonCredits(credits, 'newest').map((each) => each.item.id)).toEqual(['new', 'mid', 'mid-quiet', 'old-hit']);
-  });
-
-  it('leaves the list it was given alone', () => {
-    sortPersonCredits(credits, 'newest');
-
-    expect(credits[0].item.id).toBe('old-hit');
-  });
-});
+import { creditCaption, groupCredits, initials, peopleHeading } from '../credits';
 
 describe('groupCredits', () => {
   const people: Credit[] = [

@@ -1,0 +1,49 @@
+import { Search, X } from 'lucide-react-native';
+import type { ReactElement } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { COLORS, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
+import { PressableScale } from './pressable-scale';
+
+type SearchFieldProps = {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  /** What the field searches, for screen readers. */
+  accessibilityLabel: string;
+};
+
+/** A rounded search box with a clear button once something is typed. */
+export const SearchField = ({ value, onChange, placeholder, accessibilityLabel }: SearchFieldProps): ReactElement => (
+  <View style={styles.box}>
+    <Search size={18} color={COLORS.text.muted} />
+    <TextInput
+      accessibilityLabel={accessibilityLabel}
+      value={value}
+      onChangeText={onChange}
+      placeholder={placeholder}
+      placeholderTextColor={COLORS.text.muted}
+      autoCorrect={false}
+      autoCapitalize="none"
+      returnKeyType="search"
+      style={styles.input}
+    />
+    {value ? (
+      <PressableScale accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => onChange('')}>
+        <X size={18} color={COLORS.text.muted} />
+      </PressableScale>
+    ) : null}
+  </View>
+);
+
+const styles = StyleSheet.create({
+  box: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    height: SIZES.control.md,
+    paddingHorizontal: SPACING.md,
+    borderRadius: SIZES.radius.pill,
+    backgroundColor: COLORS.bg.surface,
+  },
+  input: { flex: 1, ...TYPOGRAPHY.body, color: COLORS.text.primary, height: '100%' },
+});

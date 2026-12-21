@@ -1,19 +1,29 @@
 import { useLocalSearchParams } from 'expo-router';
 import { type ReactElement, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { PersonCredit } from '@/api/browse-api';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { BrowseList, TitleRow } from '@/components/media/browse-rows';
 import { CreditAvatar } from '@/components/media/credit-avatar';
 import { KIND_META } from '@/components/media/kind-meta';
+import { type FilterRow, ListControls } from '@/components/media/list-controls';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { SearchField } from '@/components/ui/search-field';
 import { Segmented } from '@/components/ui/segmented';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
-import { type CreditOrder, sortPersonCredits } from '@/features/browse/credits';
+import {
+  isNarrowed,
+  PERSON_KINDS,
+  PERSON_SORTS,
+  personRows,
+  type PortfolioRow,
+  portfolioFacets,
+  queryPortfolio,
+} from '@/features/browse/portfolio';
+import { defaultQuery, type ListQuery } from '@/features/lists/list-query';
 import { usePersonPage } from '@/hooks/api/use-browse';
 import { type PagePicks, usePagePicks } from '@/hooks/use-page-picks';
 import { COLORS, SPACING } from '@/theme';
@@ -23,7 +33,7 @@ type Half = 'acting' | 'crew';
 /** Credits drawn at first; the rest come with Show all, so a long career doesn't load as one huge list. */
 const FIRST_SHOWN = 40;
 
-const CreditList = ({ credits, picks }: { credits: PersonCredit[]; picks: PagePicks }): ReactElement => {
+const CreditList = ({ credits, picks }: { credits: PortfolioRow[]; picks: PagePicks }): ReactElement => {
   const [showAll, setShowAll] = useState(false);
   const shown = useMemo(() => (showAll ? credits : credits.slice(0, FIRST_SHOWN)), [credits, showAll]);
   const shownItems = useMemo(() => shown.map((credit) => credit.item), [shown]);
@@ -54,21 +64,40 @@ const CreditList = ({ credits, picks }: { credits: PersonCredit[]; picks: PagePi
   );
 };
 
+const FILTER_ROWS: FilterRow[] = ['kind', 'year', 'genre', 'country'];
+
 /**
- * A person's page: their films and shows in front of the camera and behind it, most popular or
- * newest first. Each title opens its own page, where it can be added to the library or a playlist;
- * Select picks several to add in one go, and picks stay while switching halves or order.
+ * A person's page: their films and shows in front of the camera and behind it. Each half can be
+ * searched by title or role, sorted by popularity, year or name, and filtered by type, decade, genre,
+ * country and, behind the camera, by job. Each title opens its own page, where it can be added to
+ * the library or a playlist; Select picks several to add in one go, and picks stay while searching,
+ * filtering or switching halves.
  */
 const PersonScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const page = usePersonPage(typeof id === 'string' ? id : '');
   const [half, setHalf] = useState<Half | null>(null);
-  const [order, setOrder] = useState<CreditOrder>('popular');
+  const [query, setQuery] = useState<ListQuery>(() => defaultQuery('popular'));
+  const [search, setSearch] = useState('');
   const picks = usePagePicks();
   const data = page.data;
   // Start on whichever half they're known for, else whichever has credits.
   const chosen: Half = half ?? (data && (data.person.department === 'Acting' || data.crew.length === 0) && data.acting.length > 0 ? 'acting' : 'crew');
-  const credits = useMemo(() => sortPersonCredits(data?.[chosen] ?? [], order), [data, chosen, order]);
+  const rows = useMemo(() => personRows(data?.[chosen] ?? [], chosen === 'crew'), [data, chosen]);
+  const facets = useMemo(() => portfolioFacets(rows), [rows]);
+  const credits = useMemo(() => queryPortfolio(rows, query, search), [rows, query, search]);
+  const narrowed = isNarrowed(query, search);
+  // Jobs belong to one half, so switching halves drops a job filter.
+  const pickHalf = (next: Half): void => {
+    const { tags: _jobs, ...filters } = query.filters;
+
+    setHalf(next);
+    setQuery({ ...query, filters });
+  };
+  const clear = (): void => {
+    setSearch('');
+    setQuery({ ...query, filters: {} });
+  };
 
   if (page.isLoading) {
     return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading filmography" />}</Screen>;
@@ -110,7 +139,7 @@ const PersonScreen = (): ReactElement => {
           <Segmented<Half>
             accessibilityLabel="Which credits to show"
             value={chosen}
-            onChange={setHalf}
+            onChange={pickHalf}
             options={[
               { value: 'acting', label: `Acting · ${acting.length}` },
               { value: 'crew', label: `Behind the camera · ${crew.length}` },
@@ -118,20 +147,42 @@ const PersonScreen = (): ReactElement => {
           />
         ) : null}
 
-        {credits.length > 1 ? (
-          <Segmented<CreditOrder>
-            accessibilityLabel="Order"
-            value={order}
-            onChange={setOrder}
-            options={[
-              { value: 'popular', label: 'Most popular' },
-              { value: 'newest', label: 'Newest' },
-            ]}
-          />
+        {rows.length > 1 || narrowed ? (
+          <>
+            <SearchField
+              value={search}
+              onChange={setSearch}
+              placeholder={chosen === 'acting' ? 'Search titles or characters' : 'Search titles or jobs'}
+              accessibilityLabel={`Search ${person.name}’s films and shows`}
+            />
+            <ListControls
+              query={query}
+              onQuery={setQuery}
+              sorts={PERSON_SORTS}
+              rows={chosen === 'crew' ? [...FILTER_ROWS, 'tag'] : FILTER_ROWS}
+              facets={facets}
+              kinds={PERSON_KINDS}
+              tagName="Job"
+              subject="films and shows"
+            />
+          </>
+        ) : null}
+
+        {narrowed && credits.length > 0 ? (
+          <AppText variant="caption" color={COLORS.text.secondary}>
+            {`${credits.length} of ${rows.length} match`}
+          </AppText>
         ) : null}
 
         {credits.length ? (
-          <CreditList key={`${chosen}-${order}`} credits={credits} picks={picks} />
+          <CreditList key={`${chosen}-${query.sort}-${query.order}-${search}-${JSON.stringify(query.filters)}`} credits={credits} picks={picks} />
+        ) : rows.length ? (
+          <EmptyState
+            illustration={<EmptyShelfIllustration size={160} />}
+            title="Nothing matches"
+            body="No film or show here fits your search and every filter you picked."
+            action={<Button label="Clear search and filters" tone="light" fullWidth={false} onPress={clear} />}
+          />
         ) : (
           <EmptyState illustration={<EmptyShelfIllustration size={160} />} title="No films or shows yet" body="TMDB has no credits listed for them." />
         )}
