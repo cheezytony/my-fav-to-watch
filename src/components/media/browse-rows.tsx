@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { Check, ChevronRight } from 'lucide-react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Credit } from '@/api/browse-api';
@@ -8,7 +8,7 @@ import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { creditRoute, titleRoute } from '@/features/browse/browse-routes';
 import { creditCaption } from '@/features/browse/credits';
-import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
+import { COLORS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
 import type { MediaItem } from '@/types';
 import { CreditAvatar } from './credit-avatar';
 import { Poster } from './poster';
@@ -27,17 +27,31 @@ type TitleRowProps = {
   /** Leaves out the poster, for tracklists that share one cover. */
   hidePoster?: boolean;
   first?: boolean;
+  /**
+   * While the page is picking titles, tapping the row picks it or lets it go instead of opening it.
+   * `blocked` means the most one add takes are picked, so an unpicked row can't be picked.
+   */
+  pick?: { picked: boolean; onToggle: () => void; blocked?: boolean };
 };
 
-/** A title in a list. Tapping it opens the title's page. */
-export const TitleRow = ({ item, subtitle, meta, leading, hidePoster = false, first = false }: TitleRowProps): ReactElement => (
+/** The round tick at the end of a row while the page is picking titles. */
+const PickMark = ({ picked, blocked }: { picked: boolean; blocked: boolean }): ReactElement => (
+  <View style={[styles.mark, picked && styles.markPicked, blocked && !picked && styles.markBlocked]}>
+    {picked ? <Check size={14} color={PALETTE.white} strokeWidth={3} /> : null}
+  </View>
+);
+
+/** A title in a list. Tapping it opens the title's page, or picks it while the page is picking. */
+export const TitleRow = ({ item, subtitle, meta, leading, hidePoster = false, first = false, pick }: TitleRowProps): ReactElement => (
   <PressableScale
     pressScale={MOTION.press.scale.card}
-    accessibilityRole="button"
+    accessibilityRole={pick ? 'checkbox' : 'button'}
+    accessibilityState={pick ? { checked: pick.picked, disabled: Boolean(pick.blocked) && !pick.picked } : undefined}
     accessibilityLabel={[leading ? `Number ${leading}` : '', item.title, subtitle ?? '', meta ?? ''].filter(Boolean).join('. ')}
-    accessibilityHint="Opens this title"
+    accessibilityHint={pick ? (pick.blocked && !pick.picked ? 'You’ve picked the most one add takes.' : undefined) : 'Opens this title'}
+    disabled={Boolean(pick?.blocked) && !pick?.picked}
     style={[styles.row, !first && styles.divider]}
-    onPress={() => router.push(titleRoute(item))}
+    onPress={pick ? pick.onToggle : () => router.push(titleRoute(item))}
   >
     {leading ? (
       <AppText variant="label" color={COLORS.text.muted} style={styles.leading}>
@@ -60,7 +74,7 @@ export const TitleRow = ({ item, subtitle, meta, leading, hidePoster = false, fi
         </AppText>
       ) : null}
     </View>
-    <ChevronRight size={18} color={COLORS.text.muted} />
+    {pick ? <PickMark picked={pick.picked} blocked={Boolean(pick.blocked)} /> : <ChevronRight size={18} color={COLORS.text.muted} />}
   </PressableScale>
 );
 
@@ -93,4 +107,15 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border.subtle },
   leading: { minWidth: 22, textAlign: 'right' },
   flex: { flex: 1, gap: 1 },
+  mark: {
+    width: 24,
+    height: 24,
+    borderRadius: SIZES.radius.pill,
+    borderWidth: 2,
+    borderColor: COLORS.text.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markPicked: { backgroundColor: COLORS.action.positive, borderColor: COLORS.action.positive },
+  markBlocked: { opacity: 0.35 },
 });

@@ -4,7 +4,7 @@ import {
   playlistsHolding,
   settledPlaylists,
   sortPlaylistResults,
-  withItemInPlaylists,
+  withItemsInPlaylists,
 } from '@/features/playlists/add-to-playlists';
 import type { ApiError, MediaItem, Playlist } from '@/types';
 
@@ -44,13 +44,29 @@ describe('playlistsHolding', () => {
 
     expect([...held]).toEqual(['a', 'c']);
   });
+
+  it('counts a playlist as holding several titles only when it holds every one', () => {
+    const held = playlistsHolding([playlist('a', ['x']), playlist('b', ['y', 'x']), playlist('c')], ['x', 'y']);
+
+    expect([...held]).toEqual(['b']);
+    expect([...playlistsHolding([playlist('a')], [])]).toEqual([]);
+  });
 });
 
-describe('withItemInPlaylists', () => {
+describe('withItemsInPlaylists', () => {
   it('adds the title at the end of each picked playlist, once', () => {
-    const next = withItemInPlaylists([playlist('a', ['y']), playlist('b', ['x']), playlist('c')], ['a', 'b'], item('x'));
+    const next = withItemsInPlaylists([playlist('a', ['y']), playlist('b', ['x']), playlist('c')], ['a', 'b'], [item('x')]);
 
     expect(next.map((list) => list.items.map((held) => held.id))).toEqual([['y', 'x'], ['x'], []]);
+  });
+
+  it('adds several titles in pick order, leaving out ones a playlist holds and repeats', () => {
+    const next = withItemsInPlaylists([playlist('a', ['y']), playlist('b')], ['a', 'b'], [item('x'), item('y'), item('z'), item('x')]);
+
+    expect(next.map((list) => list.items.map((held) => held.id))).toEqual([
+      ['y', 'x', 'z'],
+      ['x', 'y', 'z'],
+    ]);
   });
 });
 
@@ -70,7 +86,7 @@ describe('sortPlaylistResults', () => {
 describe('settledPlaylists', () => {
   it('keeps what the server saved and puts refused playlists back as they were', () => {
     const before = [playlist('a'), playlist('b'), playlist('c')];
-    const optimistic = withItemInPlaylists(before, ['a', 'b'], item('x'));
+    const optimistic = withItemsInPlaylists(before, ['a', 'b'], [item('x')]);
     const saved = { ...playlist('a', ['x']), updatedAt: '2026-12-21T00:00:00.000Z' };
     const next = settledPlaylists(optimistic, before, { added: [saved], failed: [{ playlistId: 'b', error: refused }] });
 
@@ -99,6 +115,12 @@ describe('playlistsAddMessages', () => {
     expect(playlistsAddMessages({ added: [playlist('a')], failed: [{ playlistId: 'b', error: refused }] }, titleOf)).toEqual({
       success: 'Added to “List a”.',
       error: 'Couldn’t add it to “List b”. You aren’t in that playlist.',
+    });
+  });
+
+  it('speaks of several titles as them', () => {
+    expect(playlistsAddMessages({ added: [], failed: [{ playlistId: 'b', error: refused }] }, titleOf, 3)).toEqual({
+      error: 'Couldn’t add them to “List b”. You aren’t in that playlist.',
     });
   });
 

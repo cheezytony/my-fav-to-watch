@@ -17,13 +17,15 @@ import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { COLORS, SPACING } from '@/theme';
 import type { ApiError, EntryStatus } from '@/types';
 import { type AddProgress, addButtonLabel, addOutcomeMessages, addProgressLabel, MAX_PICKS } from '@/features/library/add-entries';
+import { splitItemIds } from '@/features/catalog/picks';
 import { ADD_ENTRIES_SCHEMA, ADD_STATUS_OPTIONS, DEFAULT_ADD_STATUS } from '@/features/library/schemas';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type EntryValues = { itemIds: string[]; status: EntryStatus; rating: number; note: string; isPublic: boolean };
 
 /**
- * Adds one or more titles with the same status, rating, note and visibility. Status starts at
+ * Adds one or more titles with the same status, rating, note and visibility. It can open with
+ * titles already picked: one id, or several joined with commas, in `itemId`. Status starts at
  * "Not yet" and goes back to it after each save, so watched is always picked on purpose. The sheet stays open
  * after a save: the picks clear, what went in shows as added, and the person can keep going.
  */
@@ -40,7 +42,7 @@ const AddEntrySheet = (): ReactElement => {
 
   return (
     <Form<EntryValues>
-      initialValues={{ itemIds: typeof itemId === 'string' && itemId ? [itemId] : [], status: DEFAULT_ADD_STATUS, rating: 0, note: '', isPublic: true }}
+      initialValues={{ itemIds: splitItemIds(itemId).slice(0, MAX_PICKS), status: DEFAULT_ADD_STATUS, rating: 0, note: '', isPublic: true }}
       validationSchema={ADD_ENTRIES_SCHEMA}
       onSubmit={async (values, helpers) => {
         helpers.setStatus(undefined);

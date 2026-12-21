@@ -11,6 +11,7 @@ import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
 import { BrowseList, CreditRow, TitleRow } from '@/components/media/browse-rows';
 import { itemByline, KIND_META } from '@/components/media/kind-meta';
 import { MediaLinksSection } from '@/components/media/media-links';
+import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
 import { Poster } from '@/components/media/poster';
 import { SectionTitle } from '@/components/shared/section-title';
 import { AppText } from '@/components/ui/app-text';
@@ -19,6 +20,7 @@ import { ErrorState, LoadingState } from '@/components/ui/state-views';
 import { groupCredits } from '@/features/browse/credits';
 import { useTitleDetails } from '@/hooks/api/use-browse';
 import { useLibraryEntryForItem } from '@/hooks/use-open-title';
+import { usePagePicks } from '@/hooks/use-page-picks';
 import { COLORS, SPACING } from '@/theme';
 import type { MediaItem } from '@/types';
 
@@ -39,6 +41,8 @@ const TitleScreen = (): ReactElement => {
   const details = useTitleDetails(id ? { id, title: param(params.title), creator: param(params.creator) } : undefined);
   // The page's id can differ from the item's when MusicBrainz was down and iTunes answered.
   const entry = useLibraryEntryForItem(details.data?.item.id ?? id);
+  // Tracks picked from an album's tracklist, to add several at once.
+  const picks = usePagePicks();
 
   if (details.isLoading) {
     return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading title" />}</Screen>;
@@ -62,7 +66,7 @@ const TitleScreen = (): ReactElement => {
   };
 
   return (
-    <Screen mesh="sunrise" header={<ScreenHeader back />}>
+    <Screen mesh="sunrise" header={<ScreenHeader back />} footer={tracks.length ? <PickBar picks={picks} /> : undefined}>
       <View style={styles.stack}>
         <View style={styles.head}>
           <Poster item={item} width={112} />
@@ -108,7 +112,19 @@ const TitleScreen = (): ReactElement => {
 
         {tracks.length ? (
           <>
-            <SectionTitle title="Tracklist" right={<Disc3 size={18} color={COLORS.text.muted} />} />
+            <SectionTitle
+              title="Tracklist"
+              right={
+                tracks.length > 1 ? (
+                  <View style={styles.trackActions}>
+                    <PickAllButton picks={picks} items={tracks} noun="all tracks" />
+                    <SelectButton picks={picks} label="Select tracks" />
+                  </View>
+                ) : (
+                  <Disc3 size={18} color={COLORS.text.muted} />
+                )
+              }
+            />
             <BrowseList>
               {tracks.map((track, index) => (
                 <TitleRow
@@ -118,6 +134,7 @@ const TitleScreen = (): ReactElement => {
                   leading={String(index + 1)}
                   item={track}
                   subtitle={[track.creator !== albumArtist ? track.creator : '', track.detail].filter(Boolean).join(' · ') || undefined}
+                  pick={picks.selecting ? { picked: picks.isPicked(track.id), onToggle: () => picks.toggle(track), blocked: picks.full } : undefined}
                 />
               ))}
             </BrowseList>
@@ -147,6 +164,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   actions: { gap: SPACING.sm },
   group: { gap: SPACING.sm },
+  trackActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
 });
 
 export default TitleScreen;

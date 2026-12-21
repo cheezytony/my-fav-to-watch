@@ -2,7 +2,7 @@ import { type UseMutationResult, type UseQueryResult, useMutation, useQueryClien
 import { api, toApiError } from '@/api/client';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { withoutPlaylistItem } from '@/features/playlists/remove-item';
-import { type PlaylistsAddOutcome, settledPlaylists, sortPlaylistResults, withItemInPlaylists } from '@/features/playlists/add-to-playlists';
+import { type PlaylistsAddOutcome, settledPlaylists, sortPlaylistResults, withItemsInPlaylists } from '@/features/playlists/add-to-playlists';
 import type { ApiEnvelope, ApiError, MediaItem, Playlist, Visibility } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
@@ -52,23 +52,29 @@ export const useAddToPlaylist = (): UseMutationResult<Playlist, ApiError, { id: 
     invalidates: [QUERY_KEYS.playlists.all, QUERY_KEYS.profile.all],
   });
 
-type AddToPlaylistsInput = { item: MediaItem; playlistIds: string[] };
+/** One title (`item`) or several (`items`, up to 100), into each picked playlist. */
+type AddToPlaylistsInput = ({ item: MediaItem; items?: never } | { items: MediaItem[]; item?: never }) & { playlistIds: string[] };
+
+const inputItems = (input: AddToPlaylistsInput): MediaItem[] => input.items ?? [input.item];
 type AddToPlaylistsContext = { previous: ApiResult<Playlist[]> | undefined };
 
 /**
- * Puts one title in each picked playlist. The playlists show it at once; each playlist is its own
- * request, so one that refuses doesn't stop the rest, and only the refused ones go back.
+ * Puts one title, or several, in each picked playlist. The playlists show them at once; each
+ * playlist is its own request, so one that refuses doesn't stop the rest, and only the refused
+ * ones go back.
  */
 export const useAddToPlaylists = (): UseMutationResult<PlaylistsAddOutcome, ApiError, AddToPlaylistsInput, AddToPlaylistsContext> => {
   const queryClient = useQueryClient();
   const listKey = QUERY_KEYS.playlists.list;
 
   return useMutation<PlaylistsAddOutcome, ApiError, AddToPlaylistsInput, AddToPlaylistsContext>({
-    mutationFn: async ({ item, playlistIds }) => {
+    mutationFn: async (input) => {
+      const { playlistIds } = input;
+      const itemIds = inputItems(input).map((item) => item.id);
       const results = await Promise.allSettled(
         playlistIds.map(async (playlistId) => {
           try {
-            const response = await api.post<ApiEnvelope<Playlist>>(`/playlists/${playlistId}/items`, { itemIds: [item.id] });
+            const response = await api.post<ApiEnvelope<Playlist>>(`/playlists/${playlistId}/items`, { itemIds });
 
             return response.data.data as Playlist;
           } catch (error) {
@@ -79,13 +85,13 @@ export const useAddToPlaylists = (): UseMutationResult<PlaylistsAddOutcome, ApiE
 
       return sortPlaylistResults(playlistIds, results);
     },
-    onMutate: async ({ item, playlistIds }) => {
+    onMutate: async (input) => {
       await queryClient.cancelQueries({ queryKey: listKey });
 
       const previous = queryClient.getQueryData<ApiResult<Playlist[]>>(listKey);
 
       if (previous) {
-        queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, { ...previous, data: withItemInPlaylists(previous.data, playlistIds, item) });
+        queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, { ...previous, data: withItemsInPlaylists(previous.data, input.playlistIds, inputItems(input)) });
       }
 
       return { previous };
