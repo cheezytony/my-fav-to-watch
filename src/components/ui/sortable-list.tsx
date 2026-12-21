@@ -59,6 +59,8 @@ type RowProps = {
 const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyle, onLayoutSlot, onBegin, onSpeed, onRelease, onStep, children }: RowProps): ReactElement => {
   const position = useSharedValue(index);
   const speed = useSharedValue(0);
+  /** Where the press began. Travel counts from here, since the pan's own translation can skip what moved before it took over. */
+  const pressY = useSharedValue(0);
 
   useEffect(() => {
     position.set(index);
@@ -72,8 +74,11 @@ const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyl
       return;
     }
 
-    const to = state.target.get();
+    // Worked out again here: a quick let-go can come before the landing place catches up with the last move.
     const slots = state.slots.get();
+    const to = landingIndex(slots, from, state.travel.get() + state.scroll.get() - state.scrollStart.get());
+
+    state.target.set(to);
     const glide = landingTravel(slots, from, to) - (state.scroll.get() - state.scrollStart.get());
 
     speed.set(0);
@@ -90,6 +95,10 @@ const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyl
     enabled,
     minDistance: 1,
     activeCursor: 'grabbing',
+    onBegin: (event) => {
+      'worklet';
+      pressY.set(event.absoluteY);
+    },
     onActivate: () => {
       'worklet';
       if (state.active.get() >= 0) {
@@ -108,7 +117,7 @@ const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyl
         return;
       }
 
-      state.travel.set(event.translationY);
+      state.travel.set(event.absoluteY - pressY.get());
 
       const depthTop = edges.top - event.absoluteY;
       const depthBottom = event.absoluteY - edges.bottom;
@@ -119,8 +128,13 @@ const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyl
         scheduleOnRN(onSpeed, next);
       }
     },
-    onDeactivate: () => {
+    onDeactivate: (event) => {
       'worklet';
+      // The let-go can carry movement that no update reported yet.
+      if (state.active.get() === position.get() && !state.settling.get()) {
+        state.travel.set(event.absoluteY - pressY.get());
+      }
+
       stop();
     },
     onFinalize: () => {
