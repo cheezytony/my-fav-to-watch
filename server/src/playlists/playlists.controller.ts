@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { AuthGuard, OptionalAuth, UserId, ViewerId } from '../auth/auth.guard.js';
 import { type Envelope, ok } from '../common/envelope.js';
 import { type PageMeta, toPage } from '../common/pagination/pagination.js';
+import { SetEditorDto } from '../common/members/set-editor.dto.js';
 import { IdParam } from '../common/validation/id-param.js';
 import {
   AddPlaylistItemsDto,
@@ -82,6 +83,17 @@ export class PlaylistsController {
     @Param('itemId') itemId: string,
   ): Promise<Envelope<PlaylistView, null>> {
     return ok(await this.playlists.removeItem(userId, id, itemId), null);
+  }
+
+  /** The owner lets a member edit the playlist, or takes that away. */
+  @Patch(':id/members/:memberId')
+  async setEditor(
+    @UserId() userId: string,
+    @IdParam('id', PLAYLIST) id: string,
+    @IdParam('memberId', 'That member') memberId: string,
+    @Body() body: SetEditorDto,
+  ): Promise<Envelope<PlaylistView, null>> {
+    return ok(await this.playlists.setEditor(userId, id, memberId, body.canEdit), null);
   }
 
   @Post(':id/invite')

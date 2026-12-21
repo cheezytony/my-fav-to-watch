@@ -197,7 +197,9 @@ const seedDemo = async (): Promise<void> => {
 
       await manager
         .getRepository(GroupMemberEntity)
-        .insert(people.slice(0, 4).map((person) => ({ groupId: group.id, userId: person.id })));
+        .insert(
+          people.slice(0, 4).map((person, index) => ({ groupId: group.id, userId: person.id, canEdit: index < 2 })),
+        );
 
       const playlist = await manager.getRepository(PlaylistEntity).save({
         title: 'Friday movies',
@@ -209,9 +211,13 @@ const seedDemo = async (): Promise<void> => {
         groupId: group.id,
       });
 
-      await manager
-        .getRepository(PlaylistMemberEntity)
-        .insert([owner, ...others.slice(0, 2)].map((person) => ({ playlistId: playlist.id, userId: person.id })));
+      await manager.getRepository(PlaylistMemberEntity).insert(
+        [owner, ...others.slice(0, 2)].map((person, index) => ({
+          playlistId: playlist.id,
+          userId: person.id,
+          canEdit: index < 2,
+        })),
+      );
       await manager.getRepository(PlaylistItemEntity).insert(
         DEMO_TITLES.filter((title) => title.kind === 'movie').map((title, position) => ({
           playlistId: playlist.id,

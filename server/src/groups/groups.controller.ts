@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, OptionalAuth, UserId, ViewerId } from '../auth/auth.guard.js';
 import { type Envelope, ok } from '../common/envelope.js';
 import { type PageMeta, toPage } from '../common/pagination/pagination.js';
+import { SetEditorDto } from '../common/members/set-editor.dto.js';
 import { IdParam } from '../common/validation/id-param.js';
-import { CreateGroupDto, GroupsQueryDto } from './dto/group.dto.js';
+import { CreateGroupDto, GroupsQueryDto, UpdateGroupDto } from './dto/group.dto.js';
 import type { GroupView } from './group.view.js';
 import { GroupsService } from './groups.service.js';
 
@@ -31,6 +32,26 @@ export class GroupsController {
   @Post()
   async create(@UserId() userId: string, @Body() body: CreateGroupDto): Promise<Envelope<GroupView, null>> {
     return ok(await this.groups.create(userId, body), null);
+  }
+
+  @Patch(':id')
+  async update(
+    @UserId() userId: string,
+    @IdParam('id', 'That group') id: string,
+    @Body() body: UpdateGroupDto,
+  ): Promise<Envelope<GroupView, null>> {
+    return ok(await this.groups.update(userId, id, body), null);
+  }
+
+  /** The owner lets a member edit the group, or takes that away. */
+  @Patch(':id/members/:memberId')
+  async setEditor(
+    @UserId() userId: string,
+    @IdParam('id', 'That group') id: string,
+    @IdParam('memberId', 'That member') memberId: string,
+    @Body() body: SetEditorDto,
+  ): Promise<Envelope<GroupView, null>> {
+    return ok(await this.groups.setEditor(userId, id, memberId, body.canEdit), null);
   }
 
   @Delete(':id')

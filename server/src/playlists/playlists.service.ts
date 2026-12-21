@@ -9,6 +9,7 @@ import { InviteCodesService } from '../invites/invite-codes.service.js';
 import { pickPalette } from '../media/cover-style.js';
 import { LibraryEntryEntity } from '../library/library-entry.entity.js';
 import { MediaItemsService } from '../media/media-items.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import type { CreatePlaylistDto, UpdatePlaylistDto } from './dto/playlist.dto.js';
 import { PlaylistItemEntity } from './playlist-item.entity.js';
 import { PlaylistMemberEntity } from './playlist-member.entity.js';
@@ -27,6 +28,7 @@ export class PlaylistsService {
     @InjectRepository(LibraryEntryEntity) private readonly libraryEntries: Repository<LibraryEntryEntity>,
     private readonly media: MediaItemsService,
     private readonly codes: InviteCodesService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Playlists the person belongs to, most recently changed first. */
@@ -78,7 +80,7 @@ export class PlaylistsService {
     const groupId = input.groupId || null;
 
     if (groupId) {
-      await this.requireGroupMember(groupId, userId);
+      await this.requireGroupEditor(groupId, userId);
     }
 
     const id = await this.dataSource.transaction(async (manager) => {
@@ -94,7 +96,7 @@ export class PlaylistsService {
         }),
       );
 
-      await manager.getRepository(PlaylistMemberEntity).insert({ playlistId: playlist.id, userId });
+      await manager.getRepository(PlaylistMemberEntity).insert({ playlistId: playlist.id, userId, canEdit: true });
 
       return playlist.id;
     });
@@ -102,11 +104,14 @@ export class PlaylistsService {
     return this.get(id, userId);
   }
 
+  /** Editors can rename it and change its description; only the owner decides who can see it. */
   async update(userId: string, id: string, changes: UpdatePlaylistDto): Promise<PlaylistView> {
     const playlist = await this.findBare(id);
 
-    if (playlist.ownerId !== userId) {
-      throw new ForbiddenException('Only the person who made this playlist can change it.');
+    await this.requireEditor(playlist, userId);
+
+    if (changes.visibility !== undefined && changes.visibility !== playlist.visibility && playlist.ownerId !== userId) {
+      throw new ForbiddenException('Only the person who made this playlist can change who sees it.');
     }
 
     Object.assign(playlist, Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)));
@@ -132,8 +137,7 @@ export class PlaylistsService {
 
   /** Adds known titles that aren't there yet, ranked after the ones already in it. */
   async addItems(userId: string, id: string, itemIds: string[]): Promise<PlaylistView> {
-    await this.findBare(id);
-    await this.requireMember(id, userId);
+    await this.requireEditor(await this.findBare(id), userId);
 
     const known = await this.media.knownIds([...new Set(itemIds)]);
 
@@ -163,8 +167,7 @@ export class PlaylistsService {
 
   /** Removes a title and closes the gap, so the ranks stay #1, #2, #3. */
   async removeItem(userId: string, id: string, itemId: string): Promise<PlaylistView> {
-    await this.findBare(id);
-    await this.requireMember(id, userId);
+    await this.requireEditor(await this.findBare(id), userId);
 
     await this.dataSource.transaction(async (manager) => {
       await this.lock(manager, id);
@@ -182,8 +185,7 @@ export class PlaylistsService {
 
   /** Ranks every title in the order given. The list has to hold each title in the playlist once. */
   async reorderItems(userId: string, id: string, itemIds: string[]): Promise<PlaylistView> {
-    await this.findBare(id);
-    await this.requireMember(id, userId);
+    await this.requireEditor(await this.findBare(id), userId);
 
     await this.dataSource.transaction(async (manager) => {
       await this.lock(manager, id);
@@ -209,6 +211,50 @@ export class PlaylistsService {
         [id, itemIds],
       );
       await this.touch(manager, id);
+    });
+
+    return this.get(id, userId);
+  }
+
+  /** The owner lets a member edit the playlist, or takes that away. The member hears about it when they get it. */
+  async setEditor(userId: string, id: string, memberId: string, canEdit: boolean): Promise<PlaylistView> {
+    const playlist = await this.findBare(id);
+
+    if (playlist.ownerId !== userId) {
+      throw new ForbiddenException('Only the person who made this playlist can choose who edits it.');
+    }
+
+    if (memberId === playlist.ownerId) {
+      throw new ConflictException('OWNER_ALWAYS_EDITS', 'You made this playlist, so you can always edit it.');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      const repository = manager.getRepository(PlaylistMemberEntity);
+      const member = await repository.findOne({ where: { playlistId: id, userId: memberId } });
+
+      if (!member) {
+        throw new NotFoundException('That member', 'NOT_A_MEMBER', 'That person isn’t in this playlist any more.');
+      }
+
+      if (member.canEdit === canEdit) {
+        return;
+      }
+
+      await repository.update({ playlistId: id, userId: memberId }, { canEdit });
+
+      if (canEdit) {
+        await this.notifications.notify(
+          [
+            {
+              userId: memberId,
+              title: `You can edit ${playlist.title}`,
+              body: 'Rename it, add titles, take them out and put them in order.',
+              link: `/playlist/${id}`,
+            },
+          ],
+          manager,
+        );
+      }
     });
 
     return this.get(id, userId);
@@ -289,15 +335,44 @@ export class PlaylistsService {
     }
   }
 
-  private async requireGroupMember(groupId: string, userId: string): Promise<void> {
-    const manager = this.dataSource.manager;
+  /** The owner, or a member the owner lets edit. */
+  private async requireEditor(playlist: PlaylistEntity, userId: string): Promise<void> {
+    if (playlist.ownerId === userId) {
+      return;
+    }
 
-    if (!(await manager.getRepository(GroupEntity).exists({ where: { id: groupId } }))) {
+    const member = await this.members.findOne({ where: { playlistId: playlist.id, userId } });
+
+    if (!member) {
+      throw new ForbiddenException('Join with an invite code first.');
+    }
+
+    if (!member.canEdit) {
+      throw new ForbiddenException('Ask the person who made this playlist to let you edit it.');
+    }
+  }
+
+  /** Starting a playlist in a group is a change to the group, so it takes a group editor. */
+  private async requireGroupEditor(groupId: string, userId: string): Promise<void> {
+    const manager = this.dataSource.manager;
+    const group = await manager.getRepository(GroupEntity).findOne({ where: { id: groupId } });
+
+    if (!group) {
       throw new NotFoundException('That group');
     }
 
-    if (!(await manager.getRepository(GroupMemberEntity).exists({ where: { groupId, userId } }))) {
+    if (group.ownerId === userId) {
+      return;
+    }
+
+    const member = await manager.getRepository(GroupMemberEntity).findOne({ where: { groupId, userId } });
+
+    if (!member) {
       throw new ForbiddenException('Join that group with an invite code first.');
+    }
+
+    if (!member.canEdit) {
+      throw new ForbiddenException('Ask the person who made this group to let you add playlists to it.');
     }
   }
 

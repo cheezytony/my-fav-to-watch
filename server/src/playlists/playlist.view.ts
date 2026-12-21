@@ -17,6 +17,10 @@ export type PlaylistView = {
   visibility: Visibility;
   owner: PublicUserView;
   members: PublicUserView[];
+  /** Members who may rename the playlist and change its titles. The owner is always one. */
+  editorIds: string[];
+  /** Whether the viewer is one of the editors. */
+  canEdit: boolean;
   items: MediaItemView[];
   /** Keyed by item id, one for every title in items. */
   itemDetails: Record<string, PlaylistItemDetails>;
@@ -28,6 +32,12 @@ export type PlaylistView = {
 };
 
 export type PlaylistSummaryView = Pick<PlaylistView, 'id' | 'title' | 'palette' | 'visibility'>;
+
+/** The owner first, then every member the owner lets edit. */
+export const editorIdsOf = (members: { userId: string; canEdit: boolean }[], ownerId: string): string[] => [
+  ownerId,
+  ...members.filter((member) => member.canEdit && member.userId !== ownerId).map((member) => member.userId),
+];
 
 export const palettePair = (values: string[]): [string, string] => [values[0] ?? '#FF4D2E', values[1] ?? '#FFC21A'];
 
@@ -46,6 +56,7 @@ export const toPlaylistView = (
 
   const members = row.members.flatMap((member) => (member.user ? [member.user] : []));
   const isMember = viewerId !== null && row.members.some((member) => member.userId === viewerId);
+  const editorIds = editorIdsOf(row.members, row.ownerId);
   const ranked = [...row.items].sort((a, b) => a.position - b.position).filter((entry) => entry.item);
 
   return {
@@ -55,6 +66,8 @@ export const toPlaylistView = (
     visibility: row.visibility,
     owner: toPublicUserView(row.owner),
     members: members.map(toPublicUserView),
+    editorIds,
+    canEdit: viewerId !== null && editorIds.includes(viewerId),
     items: ranked.flatMap((entry) => (entry.item ? [toMediaItemView(entry.item)] : [])),
     itemDetails: Object.fromEntries(
       ranked.map((entry) => [

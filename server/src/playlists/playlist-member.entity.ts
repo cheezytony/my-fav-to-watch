@@ -1,4 +1,4 @@
-import { Entity, Index, JoinColumn, ManyToOne, PrimaryColumn, type Relation } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn, type Relation } from 'typeorm';
 import { TimestampedEntity } from '../database/base.entity.js';
 import { UserEntity } from '../users/user.entity.js';
 import { PlaylistEntity } from './playlist.entity.js';
@@ -16,6 +16,10 @@ export class PlaylistMemberEntity extends TimestampedEntity {
   @ManyToOne(() => PlaylistEntity, (playlist) => playlist.members, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'playlist_id' })
   playlist?: Relation<PlaylistEntity>;
+
+  /** The owner always can; anyone else only once the owner lets them. */
+  @Column({ type: 'boolean', default: false })
+  canEdit!: boolean;
 
   @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })

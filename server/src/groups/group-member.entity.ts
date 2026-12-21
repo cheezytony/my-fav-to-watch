@@ -1,4 +1,4 @@
-import { Entity, Index, JoinColumn, ManyToOne, PrimaryColumn, type Relation } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn, type Relation } from 'typeorm';
 import { TimestampedEntity } from '../database/base.entity.js';
 import { UserEntity } from '../users/user.entity.js';
 import { GroupEntity } from './group.entity.js';
@@ -15,6 +15,10 @@ export class GroupMemberEntity extends TimestampedEntity {
   @ManyToOne(() => GroupEntity, (group) => group.members, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'group_id' })
   group?: Relation<GroupEntity>;
+
+  /** The owner always can; anyone else only once the owner lets them. */
+  @Column({ type: 'boolean', default: false })
+  canEdit!: boolean;
 
   @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })

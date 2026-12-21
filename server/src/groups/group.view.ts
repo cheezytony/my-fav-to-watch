@@ -1,5 +1,5 @@
 import type { Visibility } from '../playlists/playlist.entity.js';
-import { palettePair, type PlaylistSummaryView } from '../playlists/playlist.view.js';
+import { editorIdsOf, palettePair, type PlaylistSummaryView } from '../playlists/playlist.view.js';
 import { type PublicUserView, toPublicUserView } from '../users/user.view.js';
 import type { GroupEntity } from './group.entity.js';
 
@@ -10,6 +10,10 @@ export type GroupView = {
   visibility: Visibility;
   owner: PublicUserView;
   members: PublicUserView[];
+  /** Members who may rename the group and start playlists in it. The owner is always one. */
+  editorIds: string[];
+  /** Whether the viewer is one of the editors. */
+  canEdit: boolean;
   playlists: PlaylistSummaryView[];
   /** Only members see the code; anyone else gets an empty string. */
   inviteCode: string;
@@ -24,6 +28,7 @@ export const toGroupView = (row: GroupEntity, playlists: PlaylistSummaryView[], 
   }
 
   const isMember = viewerId !== null && row.members.some((member) => member.userId === viewerId);
+  const editorIds = editorIdsOf(row.members, row.ownerId);
 
   return {
     id: row.id,
@@ -32,6 +37,8 @@ export const toGroupView = (row: GroupEntity, playlists: PlaylistSummaryView[], 
     visibility: row.visibility,
     owner: toPublicUserView(row.owner),
     members: row.members.flatMap((member) => (member.user ? [toPublicUserView(member.user)] : [])),
+    editorIds,
+    canEdit: viewerId !== null && editorIds.includes(viewerId),
     playlists,
     inviteCode: isMember ? row.inviteCode : '',
     palette: palettePair(row.palette),

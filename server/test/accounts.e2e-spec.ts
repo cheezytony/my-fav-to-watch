@@ -457,7 +457,7 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       expect(anonymous.body.data.itemDetails.tmm_954.myRating).toBe(0);
     });
 
-    it('ranks titles #1, #2, #3 and lets members reorder them', async () => {
+    it('ranks titles #1, #2, #3 and lets editors reorder them', async () => {
       const owner = await register('rank.owner');
       const stranger = await register('rank.stranger');
       const created = await api()
@@ -574,6 +574,22 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
 
       expect(ownerNotes.body.data.filter((note: { title: string }) => note.title.includes('joined'))).toHaveLength(1);
 
+      const joined = await api().get(`/api/v1/playlists/${playlist.id}`).set(auth(friend)).expect(200);
+
+      expect(joined.body.data).toEqual(
+        expect.objectContaining({ canEdit: false, editorIds: [joined.body.data.owner.id] }),
+      );
+      await api()
+        .post(`/api/v1/playlists/${playlist.id}/items`)
+        .set(auth(friend))
+        .send({ itemIds: ['tmm_954'] })
+        .expect(403);
+      await api()
+        .patch(`/api/v1/playlists/${playlist.id}/members/${friend.user.id}`)
+        .set(auth(owner))
+        .send({ canEdit: true })
+        .expect(200);
+
       const withItems = await api()
         .post(`/api/v1/playlists/${playlist.id}/items`)
         .set(auth(friend))
@@ -583,7 +599,11 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       expect(withItems.body.data.items.map((item: { id: string }) => item.id)).toEqual(['tmm_56292', 'tmm_954']);
       expect(withItems.body.data.members).toHaveLength(2);
 
-      await api().patch(`/api/v1/playlists/${playlist.id}`).set(auth(friend)).send({ title: 'Mine now' }).expect(403);
+      await api()
+        .patch(`/api/v1/playlists/${playlist.id}`)
+        .set(auth(friend))
+        .send({ visibility: 'public' })
+        .expect(403);
 
       const reset = await api().post(`/api/v1/playlists/${playlist.id}/invite`).set(auth(owner)).expect(200);
 
@@ -609,7 +629,7 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       await api().get(`/api/v1/playlists/${playlist.id}`).set(auth(owner)).expect(404);
     });
 
-    it('lets group members file playlists under the group', async () => {
+    it('lets group editors file playlists under the group', async () => {
       const owner = await register('kai');
       const friend = await register('lou');
       const group = (
@@ -622,6 +642,12 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
 
       await api().post('/api/v1/playlists').set(auth(friend)).send({ title: 'Ours', groupId: group.id }).expect(403);
       await api().post('/api/v1/invites/accept').set(auth(friend)).send({ code: group.inviteCode }).expect(200);
+      await api().post('/api/v1/playlists').set(auth(friend)).send({ title: 'Ours', groupId: group.id }).expect(403);
+      await api()
+        .patch(`/api/v1/groups/${group.id}/members/${friend.user.id}`)
+        .set(auth(owner))
+        .send({ canEdit: true })
+        .expect(200);
       await api()
         .post('/api/v1/playlists')
         .set(auth(friend))
@@ -641,6 +667,124 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       const playlists = await api().get('/api/v1/playlists').set(auth(friend)).expect(200);
 
       expect(playlists.body.data[0]).toEqual(expect.objectContaining({ title: 'Ours', groupId: null }));
+    });
+
+    it('lets the owner choose who edits a playlist, and lets editors rename it', async () => {
+      const owner = await register('ed.owner');
+      const editor = await register('ed.editor');
+      const viewer = await register('ed.viewer');
+      const stranger = await register('ed.stranger');
+      const created = (
+        await api()
+          .post('/api/v1/playlists')
+          .set(auth(owner))
+          .send({ title: 'Late night', visibility: 'private' })
+          .expect(201)
+      ).body.data as { id: string; inviteCode: string; canEdit: boolean; editorIds: string[] };
+      const base = `/api/v1/playlists/${created.id}`;
+      const member = (session: Session): string => `${base}/members/${session.user.id}`;
+
+      expect(created.canEdit).toBe(true);
+      expect(created.editorIds).toEqual([owner.user.id]);
+
+      for (const session of [editor, viewer]) {
+        await api().post('/api/v1/invites/accept').set(auth(session)).send({ code: created.inviteCode }).expect(200);
+      }
+
+      await api().patch(member(stranger)).set(auth(owner)).send({ canEdit: true }).expect(404);
+      await api().patch(member(owner)).set(auth(owner)).send({ canEdit: false }).expect(409);
+      await api().patch(member(viewer)).set(auth(viewer)).send({ canEdit: true }).expect(403);
+      await api().patch(member(viewer)).set(auth(owner)).send({ canEdit: 'yes' }).expect(400);
+
+      const granted = await api().patch(member(editor)).set(auth(owner)).send({ canEdit: true }).expect(200);
+
+      expect(granted.body.data.editorIds).toEqual([owner.user.id, editor.user.id]);
+      expect(granted.body.data.canEdit).toBe(true);
+
+      // Granting twice changes nothing and sends no second note.
+      await api().patch(member(editor)).set(auth(owner)).send({ canEdit: true }).expect(200);
+
+      const notes = await api().get('/api/v1/notifications').set(auth(editor)).expect(200);
+
+      expect(
+        notes.body.data.filter((note: { title: string }) => note.title === 'You can edit Late night'),
+      ).toHaveLength(1);
+
+      const renamed = await api()
+        .patch(base)
+        .set(auth(editor))
+        .send({ title: 'Late night picks', description: 'After 10pm only.' })
+        .expect(200);
+
+      expect(renamed.body.data).toEqual(
+        expect.objectContaining({ title: 'Late night picks', description: 'After 10pm only.', visibility: 'private' }),
+      );
+      await api().patch(base).set(auth(editor)).send({ visibility: 'public' }).expect(403);
+      await api().patch(base).set(auth(editor)).send({ title: '   ' }).expect(400);
+      await api().patch(base).set(auth(viewer)).send({ title: 'Mine now' }).expect(403);
+      await api()
+        .post(`${base}/items`)
+        .set(auth(editor))
+        .send({ itemIds: ['tmm_954', 'tmm_56292'] })
+        .expect(200);
+      await api()
+        .post(`${base}/items`)
+        .set(auth(viewer))
+        .send({ itemIds: ['mbr_made-in-lagos'] })
+        .expect(403);
+      await api().delete(`${base}/items/tmm_954`).set(auth(viewer)).expect(403);
+      await api()
+        .put(`${base}/items/order`)
+        .set(auth(viewer))
+        .send({ itemIds: ['tmm_56292', 'tmm_954'] })
+        .expect(403);
+
+      const seenByViewer = await api().get(base).set(auth(viewer)).expect(200);
+
+      expect(seenByViewer.body.data.canEdit).toBe(false);
+      expect(seenByViewer.body.data.items).toHaveLength(2);
+
+      const revoked = await api().patch(member(editor)).set(auth(owner)).send({ canEdit: false }).expect(200);
+
+      expect(revoked.body.data.editorIds).toEqual([owner.user.id]);
+      await api().delete(`${base}/items/tmm_954`).set(auth(editor)).expect(403);
+      await api().patch(base).set(auth(owner)).send({ visibility: 'public' }).expect(200);
+    });
+
+    it('lets the owner choose who edits a group, and lets editors rename it', async () => {
+      const owner = await register('ged.owner');
+      const editor = await register('ged.editor');
+      const group = (
+        await api()
+          .post('/api/v1/groups')
+          .set(auth(owner))
+          .send({ name: 'Movie club', visibility: 'private' })
+          .expect(201)
+      ).body.data as { id: string; inviteCode: string; canEdit: boolean; editorIds: string[] };
+      const base = `/api/v1/groups/${group.id}`;
+
+      expect(group).toEqual(expect.objectContaining({ canEdit: true, editorIds: [owner.user.id] }));
+
+      await api().post('/api/v1/invites/accept').set(auth(editor)).send({ code: group.inviteCode }).expect(200);
+      await api().patch(base).set(auth(editor)).send({ name: 'Our club' }).expect(403);
+      await api().patch(`${base}/members/${editor.user.id}`).set(auth(editor)).send({ canEdit: true }).expect(403);
+      await api().patch(`${base}/members/${editor.user.id}`).set(auth(owner)).send({ canEdit: true }).expect(200);
+
+      const renamed = await api()
+        .patch(base)
+        .set(auth(editor))
+        .send({ name: 'Our club', description: 'Sundays.' })
+        .expect(200);
+
+      expect(renamed.body.data).toEqual(
+        expect.objectContaining({ name: 'Our club', description: 'Sundays.', canEdit: true }),
+      );
+      await api().patch(base).set(auth(editor)).send({ visibility: 'public' }).expect(403);
+      await api().patch(base).set(auth(owner)).send({ visibility: 'public', name: 'Our film club' }).expect(200);
+
+      const notes = await api().get('/api/v1/notifications').set(auth(editor)).expect(200);
+
+      expect(notes.body.data.some((note: { title: string }) => note.title === 'You can edit Movie club')).toBe(true);
     });
   });
 
