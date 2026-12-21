@@ -58,7 +58,8 @@ export const orderLabel = ({ sort, order }: Pick<ListQuery, 'sort' | 'order'>): 
 
 export const LIBRARY_SORTS: ListSort[] = ['added', 'rating', 'title', 'year'];
 
-export const PLAYLIST_SORTS: ListSort[] = ['rank', 'added', 'rating', 'title', 'year'];
+/** No rating sort here: a playlist's Rank already says what comes first. */
+export const PLAYLIST_SORTS: ListSort[] = ['rank', 'added', 'title', 'year'];
 
 export const defaultQuery = (sort: ListSort): ListQuery => ({ sort, order: DEFAULT_ORDER[sort], filters: {} });
 

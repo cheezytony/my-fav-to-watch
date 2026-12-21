@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState, type ReactElement } from 'react';
-import { defaultQuery, type ListQuery } from '@/features/lists/list-query';
+import { defaultQuery, type ListQuery, PLAYLIST_SORTS } from '@/features/lists/list-query';
 import { ListControls } from '../list-controls';
 
 /** ListControls with real state, reporting every change. */
@@ -14,7 +14,7 @@ const Harness = ({ onChange }: { onChange: (query: ListQuery) => void }): ReactE
         setQuery(next);
         onChange(next);
       }}
-      sorts={['rank', 'added', 'rating', 'title', 'year']}
+      sorts={PLAYLIST_SORTS}
       rows={['kind', 'rating', 'year', 'genre', 'country']}
       facets={{ genres: ['Crime', 'Drama'], countries: ['NG'] }}
       subject="playlist"
@@ -28,6 +28,9 @@ describe('ListControls', () => {
     const onChange = jest.fn();
 
     await render(<Harness onChange={onChange} />);
+
+    // Rank already orders a playlist, so it offers no rating sort.
+    expect(screen.queryByText('Your rating')).toBeNull();
 
     await fireEvent.press(screen.getByText('Name'));
     expect(onChange).toHaveBeenLastCalledWith({ sort: 'title', order: 'asc', filters: {} });
