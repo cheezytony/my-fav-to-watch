@@ -21,8 +21,8 @@ export type TitleDetails = {
 };
 
 /**
- * One film or show in a person's credits. The item is a short version (no director, runtime or
- * genres); opening it as a title gives the full one.
+ * One film or show in a person's credits. The item is a short version (no director or runtime, and
+ * genres from TMDB's ids); opening it as a title gives the full one.
  */
 export type PersonCredit = { item: CatalogItem; role: string; popularity: number };
 

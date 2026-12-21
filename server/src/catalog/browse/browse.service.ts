@@ -289,7 +289,7 @@ export class BrowseService {
       const page = await this.musicBrainz.lookup<MbReleaseGroupBrowse>('release-group', {
         artist: mbid,
         type: 'album|ep|single',
-        inc: 'artist-credits',
+        inc: 'artist-credits+genres',
         limit: String(RELEASE_GROUP_PAGE),
         ...(groups.length ? { offset: String(groups.length) } : {}),
       });

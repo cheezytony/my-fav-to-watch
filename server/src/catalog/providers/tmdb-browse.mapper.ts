@@ -23,6 +23,42 @@ const AS_THEMSELVES = /^(self|himself|herself|themselves|themself)\b/i;
 /** Crew jobs that say someone was thanked, not that they worked on it. */
 const THANKS = /thanks/i;
 
+/**
+ * TMDB's genre ids for films and shows, by name. Credits carry only the ids. A show's joined genres,
+ * such as "Action & Adventure", are split so films and shows share one set of names to filter by.
+ */
+const TMDB_GENRES: Record<number, string[]> = {
+  28: ['Action'],
+  12: ['Adventure'],
+  16: ['Animation'],
+  35: ['Comedy'],
+  80: ['Crime'],
+  99: ['Documentary'],
+  18: ['Drama'],
+  10751: ['Family'],
+  14: ['Fantasy'],
+  36: ['History'],
+  27: ['Horror'],
+  10402: ['Music'],
+  9648: ['Mystery'],
+  10749: ['Romance'],
+  878: ['Science Fiction'],
+  10770: ['TV Movie'],
+  53: ['Thriller'],
+  10752: ['War'],
+  37: ['Western'],
+  10759: ['Action', 'Adventure'],
+  10762: ['Kids'],
+  10765: ['Science Fiction', 'Fantasy'],
+  10766: ['Soap'],
+  10768: ['War', 'Politics'],
+};
+
+/** Genre names from a credit's genre ids, in TMDB's order, each once. Unknown ids are left out. */
+export const tmdbGenreNames = (ids: number[] | undefined): string[] => [
+  ...new Set((ids ?? []).flatMap((id) => TMDB_GENRES[id] ?? [])),
+];
+
 const personId = (id: number | undefined): string | null => (typeof id === 'number' && id > 0 ? `tmp_${id}` : null);
 
 const trimmed = (text: string | undefined | null): string => text?.trim() ?? '';
@@ -80,7 +116,7 @@ const uniqueCredits = (credits: (CatalogCredit | null)[]): CatalogCredit[] => {
   });
 };
 
-/** A short title from a credit: enough to show and to open, without the details call each one would need. */
+/** A short title from a credit: enough to show, filter and open, without the details call each one would need. */
 const creditItem = (entry: TmdbPersonCredit, imageBase: string): CatalogItem | null => {
   const isShow = entry.media_type === 'tv';
   const title = trimmed(isShow ? entry.name : entry.title);
@@ -98,7 +134,7 @@ const creditItem = (entry: TmdbPersonCredit, imageBase: string): CatalogItem | n
     title,
     creator: '',
     year,
-    genres: [],
+    genres: tmdbGenreNames(entry.genre_ids),
     ...(country ? { country } : {}),
     detail: '',
     ...poster(imageBase, entry.poster_path),

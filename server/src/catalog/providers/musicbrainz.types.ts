@@ -10,6 +10,8 @@ export type MbReleaseGroupRef = {
   'secondary-types'?: string[];
   'first-release-date'?: string;
   'artist-credit'?: MbArtistCredit;
+  /** Genres voted on the group, when a browse asks for them. */
+  genres?: MbTag[];
 };
 
 export type MbRelease = {

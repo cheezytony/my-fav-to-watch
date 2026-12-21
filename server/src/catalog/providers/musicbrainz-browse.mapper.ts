@@ -166,7 +166,7 @@ const releaseItem = (group: MbReleaseGroupRef, fallbackCreator: string, coverBas
     title,
     creator: artistName(group['artist-credit']) || fallbackCreator,
     year,
-    genres: [],
+    genres: topTags(group.genres),
     detail: label ?? '',
     ...coverUrl(coverBase, id),
     source: 'musicbrainz',
