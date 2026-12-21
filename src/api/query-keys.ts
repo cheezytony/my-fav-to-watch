@@ -11,6 +11,12 @@ export const QUERY_KEYS = {
   mediaLinks: (id: string, region: string | undefined) => ['catalog', 'links', id, region ?? 'auto'] as const,
   watchRegion: ['watch-region'] as const,
   catalog: (params: { q: string; kind: KindFilter; filters: CatalogFilters }) => ['catalog', params] as const,
+  /** Title, person and artist pages. Under catalog, so they stay off the device like searches. */
+  browse: {
+    title: (id: string) => ['catalog', 'title', id] as const,
+    person: (id: string) => ['catalog', 'person', id] as const,
+    artist: (id: string) => ['catalog', 'artist', id] as const,
+  },
   library: {
     all: ['library'] as const,
     list: (params: Record<string, string>) => ['library', 'list', params] as const,

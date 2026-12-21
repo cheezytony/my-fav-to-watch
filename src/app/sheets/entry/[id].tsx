@@ -9,6 +9,7 @@ import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
 import { statusLabel, watchedActionLabel } from '@/components/media/kind-meta';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { TitleHead } from '@/components/media/title-head';
+import { TitlePeopleLinks } from '@/components/media/title-people-links';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
@@ -113,6 +114,7 @@ const EntrySheet = (): ReactElement => {
       <SheetContainer snapPoints={SHEET_SNAPS.entry}>
         <Transition.ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           <TitleHead item={data.item} />
+          <TitlePeopleLinks item={data.item} />
           <MediaLinksSection item={data.item} />
           <AddToPlaylistButton item={data.item} />
           <WatchStatusFields entry={data} />

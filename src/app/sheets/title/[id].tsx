@@ -9,6 +9,7 @@ import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
 import { statusLabel } from '@/components/media/kind-meta';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { TitleHead } from '@/components/media/title-head';
+import { TitlePeopleLinks } from '@/components/media/title-people-links';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/ui/state-views';
@@ -40,6 +41,7 @@ const TitleSheet = (): ReactElement => {
     <SheetContainer snapPoints={SHEET_SNAPS.title}>
       <Transition.ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <TitleHead item={item} />
+        <TitlePeopleLinks item={item} />
         <MediaLinksSection item={item} />
         {entry ? (
           <>

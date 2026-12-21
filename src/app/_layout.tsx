@@ -40,6 +40,9 @@ const RootStack = (): ReactElement => (
     <BlankStack.Screen name="playlist/[id]" />
     <BlankStack.Screen name="group/[id]" />
     <BlankStack.Screen name="u/[handle]" />
+    <BlankStack.Screen name="title/[id]" />
+    <BlankStack.Screen name="person/[id]" />
+    <BlankStack.Screen name="artist/[id]" />
     <BlankStack.Screen name="join/[code]" />
     <BlankStack.Screen name="sheets/add-entry" options={sheetTransition({ snapPoints: SHEET_SNAPS.addEntry })} />
     <BlankStack.Screen name="sheets/entry/[id]" options={sheetTransition({ snapPoints: SHEET_SNAPS.entry })} />
