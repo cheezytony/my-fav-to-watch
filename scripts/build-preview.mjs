@@ -65,4 +65,6 @@ walk(join(out, 'bundle')).filter((path) => path.endsWith('.js')).forEach((path) 
 });
 
 rmSync(join(out, 'metadata.json'), { force: true });
+// The service worker's file list assumes the site root, so a preview in a sub-folder goes without it.
+rmSync(join(out, 'sw.js'), { force: true });
 console.log(`Preview written to ${out}`);

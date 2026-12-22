@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BlankStack } from 'react-native-screen-transitions/expo-router';
 import { watchAppFocus } from '@/api/app-focus';
 import { CACHE_BUSTER, CACHE_MAX_AGE, queryClient, queryPersister, shouldKeepOnDevice } from '@/api/query-client';
+import { registerServiceWorker } from '@/config/service-worker';
 import { lockWebViewport } from '@/config/web-viewport';
 import { AuthProvider } from '@/context/auth-context';
 import { SheetProvider } from '@/context/sheet-context';
@@ -71,6 +72,7 @@ const RootLayout = (): ReactElement | null => {
   useEffect(loadWebFonts, []);
   useEffect(lockWebViewport, []);
   useEffect(watchAppFocus, []);
+  useEffect(registerServiceWorker, []);
 
   if (!fontsLoaded && Platform.OS !== 'web') {
     return <View style={{ flex: 1, backgroundColor: COLORS.bg.base }} />;

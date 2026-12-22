@@ -55,10 +55,11 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "build:web": "expo export -p web",
+    "build:web": "expo export -p web && node scripts/pwa/build-service-worker.mjs",
     "pwa:icons": "node scripts/pwa/make-icons.mjs",
     "typecheck": "tsc --noEmit",
     "test": "jest",
+    "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
     "postinstall": "patch-package",
     "build:preview": "npm run build:web && node scripts/build-preview.mjs"
   },
@@ -77,7 +78,8 @@
     ],
     "testPathIgnorePatterns": [
       "/node_modules/",
-      "<rootDir>/server/"
+      "<rootDir>/server/",
+      "<rootDir>/scripts/"
     ],
     "modulePathIgnorePatterns": [
       "<rootDir>/server/"
