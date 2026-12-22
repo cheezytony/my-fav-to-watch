@@ -21,8 +21,8 @@ const watchOrListen = (kind: MediaKind): 'watch' | 'listen' => (kind === 'movie'
 export const statusLabel = (status: EntryStatus, kind: MediaKind): string => STATUS_LABEL[status][watchOrListen(kind)];
 
 const WATCHED_ACTION_LABEL: Record<'mark' | 'unmark', Record<'watch' | 'listen', string>> = {
-  mark: { watch: 'Mark as watched', listen: 'Mark as heard' },
-  unmark: { watch: 'Mark as unwatched', listen: 'Mark as unheard' },
+  mark: { watch: 'Watched it', listen: 'Heard it' },
+  unmark: { watch: 'Haven\'t watched it, yet.', listen: 'Haven\'t heard it, yet.' },
 };
 
 /** The button that flips an entry between watched (or heard) and not. */
