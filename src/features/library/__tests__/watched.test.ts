@@ -25,10 +25,10 @@ describe('watched status', () => {
   it('labels films and shows as watched, and music as heard', () => {
     expect(statusLabel('unwatched', 'movie')).toBe('Unwatched');
     expect(statusLabel('unwatched', 'track')).toBe('Unheard');
-    expect(watchedActionLabel('finished', 'show')).toBe('Mark as unwatched');
-    expect(watchedActionLabel('on-repeat', 'track')).toBe('Mark as unheard');
-    expect(watchedActionLabel('unwatched', 'movie')).toBe('Mark as watched');
-    expect(watchedActionLabel('unwatched', 'album')).toBe('Mark as heard');
+    expect(watchedActionLabel('finished', 'show')).toBe('Haven\'t watched it, yet.');
+    expect(watchedActionLabel('on-repeat', 'track')).toBe('Haven\'t heard it, yet.');
+    expect(watchedActionLabel('unwatched', 'movie')).toBe('Watched it');
+    expect(watchedActionLabel('unwatched', 'album')).toBe('Heard it');
   });
 
   it('changes only the status of the cached entry, keeping its rating and note', () => {
