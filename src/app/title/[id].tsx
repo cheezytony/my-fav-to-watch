@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Disc3, Plus } from 'lucide-react-native';
+import { Disc3 } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { coverStyle } from '@/api/cover-style';
 import { countryName } from '@/api/links-api';
-import { rememberItems } from '@/api/item-memory';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
+import { AddToLibraryButton } from '@/components/media/add-to-library-button';
 import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
 import { BrowseList, CreditRow, TitleRow } from '@/components/media/browse-rows';
 import { itemByline, KIND_META } from '@/components/media/kind-meta';
@@ -15,7 +15,6 @@ import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-pi
 import { Poster } from '@/components/media/poster';
 import { SectionTitle } from '@/components/shared/section-title';
 import { AppText } from '@/components/ui/app-text';
-import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
 import { groupCredits } from '@/features/browse/credits';
 import { useTitleDetails } from '@/hooks/api/use-browse';
@@ -33,7 +32,7 @@ const metaLine = (item: MediaItem): string =>
 /**
  * A title's own page: who made it, with each person opening what else they made; an album's
  * tracklist, with each track opening its own page; the album a track is on; where to play it; and
- * the buttons to add it to the library (or open its library entry) and to playlists.
+ * the buttons to add it to the library in one tap (or open its library entry) and to playlists.
  */
 const TitleScreen = (): ReactElement => {
   const params = useLocalSearchParams<{ id: string; title?: string; creator?: string }>();
@@ -59,11 +58,6 @@ const TitleScreen = (): ReactElement => {
   const { item, people, album, tracks } = details.data;
   const groups = groupCredits(people);
   const albumArtist = item.creator;
-
-  const onAddToLibrary = (): void => {
-    rememberItems([item]);
-    router.push({ pathname: '/sheets/add-entry', params: { itemId: item.id } });
-  };
 
   return (
     <Screen mesh="sunrise" header={<ScreenHeader back />} footer={tracks.length ? <PickBar picks={picks} /> : undefined}>
@@ -91,11 +85,7 @@ const TitleScreen = (): ReactElement => {
         </View>
 
         <View style={styles.actions}>
-          {entry ? (
-            <Button label="Open in your library" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } })} />
-          ) : (
-            <Button label="Add to library" tone="positive" size="md" icon={<Plus size={18} color={COLORS.text.inverse} />} onPress={onAddToLibrary} />
-          )}
+          <AddToLibraryButton item={item} entry={entry} onOpenEntry={(opened) => router.push({ pathname: '/sheets/entry/[id]', params: { id: opened.id } })} />
           <AddToPlaylistButton item={item} />
         </View>
 
