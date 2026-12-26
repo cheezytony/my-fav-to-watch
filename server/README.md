@@ -20,6 +20,7 @@ You need Node 22.12 or newer. Postgres 14 or newer is needed for accounts; Redis
    - `CORS_ORIGINS`: where the web app runs, comma separated. `http://localhost:8081` is Expo's web dev server.
    - `DATABASE_URL`: a Postgres connection string. Without it only catalog search runs.
    - `JWT_ACCESS_SECRET`: 32 or more random characters (`openssl rand -base64 48`). Required with `DATABASE_URL`.
+   - `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS`: optional passkey settings. The RP ID is the web app's host name (`my-fav-to-watch.vercel.app`), and the origins are the web addresses allowed to use passkeys on it. Without them they come from the first https origin in `CORS_ORIGINS`, or `localhost` outside production.
 
 3. Run it:
 
@@ -46,7 +47,7 @@ All answers use the `{ data, meta, error }` envelope. Lists take `page` and `pag
 
 ### Accounts
 
-Everyone gets an account at the end of onboarding. Without email and password it lives only on that device (`hasAccount: false`); adding them makes a full account that can sign in anywhere.
+Everyone gets an account at the end of onboarding. Without a password or a passkey it lives only on that device (`hasAccount: false`); adding either makes a full account that can sign in anywhere. The user view also has `hasPassword` and `passkeyCount`.
 
 - `POST /api/v1/auth/register` `{ name, handle, favoriteGenres?, starterItemIds?, email?, password? }` → `{ token, refreshToken, user }`. 409 `HANDLE_TAKEN` or `EMAIL_TAKEN`.
 - `POST /api/v1/auth/login` `{ email, password }` → the same. 401 `INVALID_CREDENTIALS`; after 8 failed tries for one email in 15 minutes, 429 `TOO_MANY_ATTEMPTS`.
@@ -54,6 +55,16 @@ Everyone gets an account at the end of onboarding. Without email and password it
 - `POST /api/v1/auth/logout` `{ refreshToken }`.
 - `POST /api/v1/me/account` `{ email, password }`: turns a device-only account into a full one.
 - `GET /api/v1/me`, `PATCH /api/v1/me` `{ name?, bio?, favoriteGenres?, isProfilePublic? }`.
+
+Passkeys (WebAuthn, through `@simplewebauthn/server`). Each prompt answers `{ challengeId, options }`: pass `options` to the browser and send its answer back with the `challengeId`. Challenges last five minutes, live in the cache and work once.
+
+- `POST /api/v1/auth/passkeys/options` → sign-in options. No account is named; the device offers its passkeys for the site.
+- `POST /api/v1/auth/passkeys/sign-in` `{ challengeId, response }` → `{ token, refreshToken, user }`. 401 `PASSKEY_UNKNOWN` for a passkey that isn't (or is no longer) on an account, 401 `PASSKEY_NOT_VERIFIED`, 400 `PASSKEY_EXPIRED`.
+- `GET /api/v1/me/passkeys` → `[{ id, name, synced, createdAt, lastUsedAt }]`.
+- `POST /api/v1/me/passkeys/options` → options to add one (409 `PASSKEY_LIMIT` at 20), then `POST /api/v1/me/passkeys` `{ challengeId, response, name? }` → the new passkey. 409 `PASSKEY_EXISTS`.
+- `DELETE /api/v1/me/passkeys/:id`.
+
+Without settings for them (see `WEBAUTHN_RP_ID` above) the passkey routes answer 503 `PASSKEYS_UNAVAILABLE`. Only the public key is stored.
 
 Send `Authorization: Bearer <token>`. Access tokens last 15 minutes by default; refresh tokens 60 days. Passwords are hashed with scrypt; refresh tokens are stored only as SHA-256 hashes.
 

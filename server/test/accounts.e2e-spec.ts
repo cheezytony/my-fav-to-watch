@@ -6,6 +6,7 @@ import { MediaItemEntity } from '../src/media/media-item.entity.js';
 import { resetDatabase, TEST_DATABASE_URL } from './database.js';
 import { ARTIST_WIZKID, REC_GHETTO_LOVE, REC_TRUE_LOVE, RG_ESSENCE_SINGLE, RG_MORE_LOVE } from './browse-fixtures.js';
 import { REC_ESSENCE, RG_MADE_IN_LAGOS } from './fixtures.js';
+import { TestPasskey } from './passkey-authenticator.js';
 import { createTestModule } from './testing-module.js';
 
 const describeWithDatabase = TEST_DATABASE_URL ? describe : describe.skip;
@@ -911,5 +912,211 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       .get('/api/v1/health')
       .expect(200)
       .expect((response) => expect(response.body.data.database).toBe('up'));
+  });
+  describe('passkeys', () => {
+    const ORIGIN = 'http://localhost:8081';
+
+    type Prompt = { challengeId: string; options: Record<string, unknown> & { challenge: string } };
+
+    const addPasskey = async (
+      session: Session,
+      device: TestPasskey,
+      name?: string,
+    ): Promise<{ id: string; name: string; synced: boolean }> => {
+      const prompt = (await api().post('/api/v1/me/passkeys/options').set(auth(session)).expect(200)).body
+        .data as Prompt;
+
+      expect(prompt.options).toEqual(
+        expect.objectContaining({
+          rp: { id: 'localhost', name: 'My Fav to Watch' },
+          authenticatorSelection: expect.objectContaining({ residentKey: 'required' }),
+        }),
+      );
+
+      const response = await api()
+        .post('/api/v1/me/passkeys')
+        .set(auth(session))
+        .send({
+          challengeId: prompt.challengeId,
+          response: device.register(prompt.options as never),
+          ...(name ? { name } : {}),
+        })
+        .expect(201);
+
+      return response.body.data;
+    };
+
+    const signInWith = async (
+      device: TestPasskey,
+      extra: { userHandle?: string; origin?: string } = {},
+    ): Promise<request.Response> => {
+      const prompt = (await api().post('/api/v1/auth/passkeys/options').expect(200)).body.data as Prompt;
+
+      expect(prompt.options).toEqual(expect.objectContaining({ rpId: 'localhost', userVerification: 'preferred' }));
+
+      return api()
+        .post('/api/v1/auth/passkeys/sign-in')
+        .send({ challengeId: prompt.challengeId, response: device.signIn(prompt.options as never, extra) });
+    };
+
+    it('adds a passkey to a device-only profile, which makes it an account', async () => {
+      const pia = await register('pk_pia');
+      const device = new TestPasskey(ORIGIN);
+
+      expect(pia.user).toEqual(expect.objectContaining({ hasAccount: false, hasPassword: false, passkeyCount: 0 }));
+
+      const added = await addPasskey(pia, device, 'Chrome on macOS');
+
+      expect(added).toEqual(expect.objectContaining({ name: 'Chrome on macOS', synced: true }));
+      expect(added).not.toHaveProperty('publicKey');
+
+      const me = await api().get('/api/v1/me').set(auth(pia)).expect(200);
+
+      expect(me.body.data).toEqual(expect.objectContaining({ hasAccount: true, hasPassword: false, passkeyCount: 1 }));
+
+      const list = await api().get('/api/v1/me/passkeys').set(auth(pia)).expect(200);
+
+      expect(list.body.data).toEqual([
+        expect.objectContaining({ id: added.id, name: 'Chrome on macOS', lastUsedAt: null }),
+      ]);
+    });
+
+    it('signs in with the passkey, with no email or password', async () => {
+      const ike = await register('pk_ike');
+      const device = new TestPasskey(ORIGIN, false);
+
+      await addPasskey(ike, device);
+
+      const first = await signInWith(device);
+
+      expect(first.status).toBe(200);
+      expect(first.body.data).toEqual(
+        expect.objectContaining({
+          token: expect.any(String),
+          refreshToken: expect.any(String),
+          user: expect.objectContaining({ id: ike.user.id, passkeyCount: 1, hasAccount: true }),
+        }),
+      );
+
+      // A device-bound key counts up; a second sign-in still works and the list shows it was used.
+      expect((await signInWith(device)).status).toBe(200);
+
+      const list = await api().get('/api/v1/me/passkeys').set(auth(first.body.data)).expect(200);
+
+      expect(list.body.data[0]).toEqual(
+        expect.objectContaining({ name: 'Passkey', synced: false, lastUsedAt: expect.any(String) }),
+      );
+    });
+
+    it('uses each prompt once', async () => {
+      const ola = await register('pk_ola');
+      const device = new TestPasskey(ORIGIN);
+
+      await addPasskey(ola, device);
+
+      const prompt = (await api().post('/api/v1/auth/passkeys/options').expect(200)).body.data as Prompt;
+      const answer = { challengeId: prompt.challengeId, response: device.signIn(prompt.options as never) };
+
+      await api().post('/api/v1/auth/passkeys/sign-in').send(answer).expect(200);
+
+      const again = await api().post('/api/v1/auth/passkeys/sign-in').send(answer).expect(400);
+
+      expect(again.body.error.code).toBe('PASSKEY_EXPIRED');
+    });
+
+    it('refuses an answer from another site or for another account', async () => {
+      const kai = await register('pk_kai');
+      const device = new TestPasskey(ORIGIN);
+
+      await addPasskey(kai, device);
+
+      // A look-alike site relaying the prompt: the browser names its own origin, which the server refuses.
+      const phished = await signInWith(device, { origin: 'https://evil.example.com' });
+
+      expect(phished.status).toBe(401);
+      expect(phished.body.error.code).toBe('PASSKEY_NOT_VERIFIED');
+
+      const someoneElse = Buffer.from('00000000-0000-4000-8000-000000000000').toString('base64url');
+      const wrongHandle = await signInWith(device, { userHandle: someoneElse });
+
+      expect(wrongHandle.status).toBe(401);
+      expect(wrongHandle.body.error.code).toBe('PASSKEY_NOT_VERIFIED');
+    });
+
+    it('says a removed or unknown passkey is not linked to an account', async () => {
+      const lee = await register('pk_lee');
+      const device = new TestPasskey(ORIGIN);
+      const added = await addPasskey(lee, device);
+
+      await api().delete(`/api/v1/me/passkeys/${added.id}`).set(auth(lee)).expect(200);
+
+      const me = await api().get('/api/v1/me').set(auth(lee)).expect(200);
+
+      expect(me.body.data).toEqual(expect.objectContaining({ hasAccount: false, passkeyCount: 0 }));
+
+      const removed = await signInWith(device);
+
+      expect(removed.status).toBe(401);
+      expect(removed.body.error.code).toBe('PASSKEY_UNKNOWN');
+      expect((await signInWith(new TestPasskey(ORIGIN))).body.error.code).toBe('PASSKEY_UNKNOWN');
+    });
+
+    it('keeps passkeys to their owner', async () => {
+      const max = await register('pk_max');
+      const sam = await register('pk_sam');
+      const added = await addPasskey(max, new TestPasskey(ORIGIN));
+
+      await api().delete(`/api/v1/me/passkeys/${added.id}`).set(auth(sam)).expect(404);
+      await api().delete('/api/v1/me/passkeys/not-a-uuid').set(auth(sam)).expect(404);
+      expect((await api().get('/api/v1/me/passkeys').set(auth(sam)).expect(200)).body.data).toEqual([]);
+
+      // Sam can't finish a prompt that was made for Max.
+      const prompt = (await api().post('/api/v1/me/passkeys/options').set(auth(max)).expect(200)).body.data as Prompt;
+      const stolen = await api()
+        .post('/api/v1/me/passkeys')
+        .set(auth(sam))
+        .send({ challengeId: prompt.challengeId, response: new TestPasskey(ORIGIN).register(prompt.options as never) })
+        .expect(400);
+
+      expect(stolen.body.error.code).toBe('PASSKEY_EXPIRED');
+    });
+
+    it('refuses the same passkey twice and needs a sign-in to add one', async () => {
+      const zoe = await register('pk_zoe');
+      const device = new TestPasskey(ORIGIN);
+
+      await addPasskey(zoe, device);
+
+      const prompt = (await api().post('/api/v1/me/passkeys/options').set(auth(zoe)).expect(200)).body
+        .data as Prompt & {
+        options: { excludeCredentials: { id: string }[] };
+      };
+
+      expect(prompt.options.excludeCredentials.map((row) => row.id)).toEqual([device.id]);
+
+      const twice = await api()
+        .post('/api/v1/me/passkeys')
+        .set(auth(zoe))
+        .send({ challengeId: prompt.challengeId, response: device.register(prompt.options as never) })
+        .expect(409);
+
+      expect(twice.body.error.code).toBe('PASSKEY_EXISTS');
+      await api().post('/api/v1/me/passkeys/options').expect(401);
+      await api().get('/api/v1/me/passkeys').expect(401);
+    });
+
+    it('lets a passkey-only account add an email and password later', async () => {
+      const una = await register('pk_una');
+
+      await addPasskey(una, new TestPasskey(ORIGIN));
+
+      const account = await api()
+        .post('/api/v1/me/account')
+        .set(auth(una))
+        .send({ email: 'una@example.com', password: 'correct horse battery' })
+        .expect(200);
+
+      expect(account.body.data).toEqual(expect.objectContaining({ hasPassword: true, passkeyCount: 1 }));
+    });
   });
 });

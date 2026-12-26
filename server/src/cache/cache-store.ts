@@ -5,6 +5,8 @@ export type CacheStore = {
   readonly kind: CacheStoreKind;
   get(key: string): Promise<string | null>;
   set(key: string, value: string, ttlSeconds: number): Promise<void>;
+  /** Reads and deletes in one step, so a value can be used only once. */
+  take(key: string): Promise<string | null>;
   ping(): Promise<boolean>;
 };
 
@@ -29,6 +31,14 @@ export class MemoryCacheStore implements CacheStore {
 
   async set(key: string, value: string, ttlSeconds: number): Promise<void> {
     this.entries.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+  }
+
+  async take(key: string): Promise<string | null> {
+    const value = await this.get(key);
+
+    this.entries.delete(key);
+
+    return value;
   }
 
   async ping(): Promise<boolean> {

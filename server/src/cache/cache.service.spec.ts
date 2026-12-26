@@ -21,6 +21,7 @@ const brokenStore: CacheStore = {
   kind: 'redis',
   get: () => Promise.reject(new Error('connection refused')),
   set: () => Promise.reject(new Error('connection refused')),
+  take: () => Promise.reject(new Error('connection refused')),
   ping: () => Promise.resolve(false),
 };
 
@@ -84,5 +85,20 @@ describe('CacheService', () => {
 
     expect(await cache.getOrSet('k', 60, async () => 42)).toBe(42);
     expect(await cache.isHealthy()).toBe(false);
+  });
+
+  it('gives a taken value once', async () => {
+    const cache = new CacheService(new MemoryCacheStore(), quietLogger());
+
+    await cache.set('once', { a: 1 }, 60);
+
+    expect(await cache.take('once')).toEqual({ a: 1 });
+    expect(await cache.take('once')).toBeUndefined();
+  });
+
+  it('fails a take when the store is down, since nothing can stand in for it', async () => {
+    const cache = new CacheService(brokenStore, quietLogger());
+
+    await expect(cache.take('k')).rejects.toThrow('connection refused');
   });
 });

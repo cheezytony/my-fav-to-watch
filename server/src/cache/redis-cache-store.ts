@@ -45,6 +45,10 @@ export class RedisCacheStore implements CacheStore, OnModuleDestroy {
     await this.withTimeout(this.client.set(key, value, 'EX', ttlSeconds));
   }
 
+  async take(key: string): Promise<string | null> {
+    return this.withTimeout(this.client.getdel(key));
+  }
+
   async ping(): Promise<boolean> {
     try {
       return (await this.withTimeout(this.client.ping())) === 'PONG';

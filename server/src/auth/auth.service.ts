@@ -10,6 +10,7 @@ import { UserEntity } from '../users/user.entity.js';
 import { toUserView, type UserView } from '../users/user.view.js';
 import type { CreateAccountDto, LoginDto, RegisterDto } from './dto/auth.dto.js';
 import { LoginAttemptsService } from './login-attempts.service.js';
+import { PasskeyEntity } from './passkeys/passkey.entity.js';
 import { decoyHash, hashPassword, verifyPassword } from './passwords.js';
 import { type TokenPair, TokensService } from './tokens.service.js';
 
@@ -34,6 +35,7 @@ export class AuthService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectRepository(UserEntity) private readonly users: Repository<UserEntity>,
+    @InjectRepository(PasskeyEntity) private readonly passkeys: Repository<PasskeyEntity>,
     private readonly tokens: TokensService,
     private readonly attempts: LoginAttemptsService,
     private readonly notifications: NotificationsService,
@@ -141,7 +143,7 @@ export class AuthService {
 
     await this.attempts.clear(email);
 
-    return { ...(await this.tokens.issue(user.id)), user: toUserView(user) };
+    return { ...(await this.tokens.issue(user.id)), user: await this.viewOf(user) };
   }
 
   refresh(refreshToken: string): Promise<TokenPair> {
@@ -150,6 +152,10 @@ export class AuthService {
 
   logout(refreshToken: string): Promise<void> {
     return this.tokens.revoke(refreshToken);
+  }
+
+  private async viewOf(user: UserEntity): Promise<UserView> {
+    return toUserView(user, { passkeyCount: await this.passkeys.count({ where: { userId: user.id } }) });
   }
 
   /** Adds email and password to an account made on one device, so it can be signed in to anywhere. */
@@ -172,7 +178,7 @@ export class AuthService {
     user.passwordHash = await hashPassword(password);
 
     try {
-      return toUserView(await this.users.save(user));
+      return await this.viewOf(await this.users.save(user));
     } catch (error) {
       if (uniqueViolation(error) === 'users_email_key') {
         throw EMAIL_TAKEN();

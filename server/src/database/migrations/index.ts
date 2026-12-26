@@ -2,6 +2,7 @@ import { CreateAccountsAndLibraries1797599275280 } from './1797599275280-create-
 import { RankPlaylistItems1797604800000 } from './1797604800000-rank-playlist-items.js';
 import { AllowUnwatchedLibraryEntries1797691200000 } from './1797691200000-allow-unwatched-library-entries.js';
 import { AddMemberEditors1797780000000 } from './1797780000000-add-member-editors.js';
+import { AddPasskeys1797900000000 } from './1797900000000-add-passkeys.js';
 
 /** Every migration in order. Listed by hand so the serverless bundle needs no file scanning. */
 export const MIGRATIONS = [
@@ -9,4 +10,5 @@ export const MIGRATIONS = [
   RankPlaylistItems1797604800000,
   AllowUnwatchedLibraryEntries1797691200000,
   AddMemberEditors1797780000000,
+  AddPasskeys1797900000000,
 ];

@@ -68,6 +68,16 @@ export class CacheService {
     return this.write(key, value, ttlSeconds);
   }
 
+  /**
+   * Reads a value and deletes it in one step, for things that work once, such as a sign-in challenge.
+   * Unlike the rest of the cache, a store that is down fails the call: the caller can't go on without it.
+   */
+  async take<T>(key: string): Promise<T | undefined> {
+    const raw = await this.store.take(key);
+
+    return raw === null ? undefined : (JSON.parse(raw) as T);
+  }
+
   /** Which store serves the cache: Redis, or memory when no REDIS_URL is set. */
   get storeKind(): CacheStoreKind {
     return this.store.kind;

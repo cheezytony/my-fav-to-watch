@@ -1,3 +1,4 @@
+import { PasskeyEntity } from '../auth/passkeys/passkey.entity.js';
 import { RefreshTokenEntity } from '../auth/refresh-token.entity.js';
 import { GroupMemberEntity } from '../groups/group-member.entity.js';
 import { GroupEntity } from '../groups/group.entity.js';
@@ -13,6 +14,7 @@ import { UserEntity } from '../users/user.entity.js';
 export const ENTITIES = [
   UserEntity,
   RefreshTokenEntity,
+  PasskeyEntity,
   MediaItemEntity,
   LibraryEntryEntity,
   PlaylistEntity,
