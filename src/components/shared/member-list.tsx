@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { Avatar } from '@/components/media/avatar';
+import { Stagger } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
@@ -35,47 +36,49 @@ export const MemberList = ({ members, ownerId, editorIds, onEditorChange }: Memb
 
   return (
     <GlassSurface style={styles.card}>
-      {members.map((member, index) => {
-        const canSwitch = onEditorChange !== undefined && member.id !== ownerId;
+      <Stagger>
+        {members.map((member, index) => {
+          const canSwitch = onEditorChange !== undefined && member.id !== ownerId;
 
-        return (
-          <View key={member.id} style={[styles.row, index > 0 && styles.divider]}>
-            <PressableScale
-              pressScale={MOTION.press.scale.card}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${member.name}’s profile`}
-              onPress={() => router.push({ pathname: '/u/[handle]', params: { handle: member.handle } })}
-              style={({ pressed }) => [styles.person, pressed && styles.pressed]}
-            >
-              <Avatar user={member} size={36} />
-              <View style={styles.body}>
-                <AppText variant="bodyStrong" numberOfLines={1}>
-                  {member.name}
-                </AppText>
-                <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
-                  {roleOf(member, ownerId, editors)}
-                </AppText>
-              </View>
-              {canSwitch ? null : <ChevronRight size={18} color={COLORS.text.muted} />}
-            </PressableScale>
-            {canSwitch ? (
-              <View style={styles.switch}>
-                <AppText variant="caption" color={COLORS.text.secondary}>
-                  Can edit
-                </AppText>
-                <Switch
-                  accessibilityLabel={`Let ${member.name} edit`}
-                  value={editors?.has(member.id) ?? false}
-                  onValueChange={(next) => onEditorChange(member, next)}
-                  trackColor={{ true: COLORS.action.positive, false: 'rgba(29,20,36,0.2)' }}
-                  thumbColor={PALETTE.white}
-                  {...({ activeThumbColor: PALETTE.white } as object)}
-                />
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
+          return (
+            <View key={member.id} style={[styles.row, index > 0 && styles.divider]}>
+              <PressableScale
+                pressScale={MOTION.press.scale.card}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${member.name}’s profile`}
+                onPress={() => router.push({ pathname: '/u/[handle]', params: { handle: member.handle } })}
+                style={({ pressed }) => [styles.person, pressed && styles.pressed]}
+              >
+                <Avatar user={member} size={36} />
+                <View style={styles.body}>
+                  <AppText variant="bodyStrong" numberOfLines={1}>
+                    {member.name}
+                  </AppText>
+                  <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
+                    {roleOf(member, ownerId, editors)}
+                  </AppText>
+                </View>
+                {canSwitch ? null : <ChevronRight size={18} color={COLORS.text.muted} />}
+              </PressableScale>
+              {canSwitch ? (
+                <View style={styles.switch}>
+                  <AppText variant="caption" color={COLORS.text.secondary}>
+                    Can edit
+                  </AppText>
+                  <Switch
+                    accessibilityLabel={`Let ${member.name} edit`}
+                    value={editors?.has(member.id) ?? false}
+                    onValueChange={(next) => onEditorChange(member, next)}
+                    trackColor={{ true: COLORS.action.positive, false: 'rgba(29,20,36,0.2)' }}
+                    thumbColor={PALETTE.white}
+                    {...({ activeThumbColor: PALETTE.white } as object)}
+                  />
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </Stagger>
     </GlassSurface>
   );
 };

@@ -4,9 +4,12 @@ import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Transition from 'react-native-screen-transitions';
 import { SheetContainer } from '@/components/layout/sheet-container';
+import { Stagger } from '@/components/motion/stagger';
+import { ListCardSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { ErrorState, LoadingState } from '@/components/ui/state-views';
+import { SkeletonGroup } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/ui/state-views';
 import { useAuth, useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { canUsePasskeys, describePasskeyFailure, passkeyUsage, removePasskeyConfirm } from '@/features/auth/passkeys';
@@ -64,7 +67,11 @@ const PasskeysSheet = (): ReactElement => {
 
   return (
     <SheetContainer title="Passkeys" subtitle="Sign in with your face, fingerprint or screen lock instead of a password.">
-      {passkeys.isLoading ? <LoadingState label="Loading your passkeys" /> : null}
+      {passkeys.isLoading ? (
+        <SkeletonGroup label="Loading your passkeys">
+          <ListCardSkeleton count={2} leading="none" />
+        </SkeletonGroup>
+      ) : null}
       {passkeys.isError ? <ErrorState message={passkeys.error.message} onRetry={() => void passkeys.refetch()} /> : null}
       {passkeys.isSuccess && rows.length === 0 ? (
         <AppText variant="body" color={COLORS.text.secondary}>
@@ -72,34 +79,36 @@ const PasskeysSheet = (): ReactElement => {
         </AppText>
       ) : null}
       {rows.length ? (
-        <Transition.ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-          {rows.map((row) => {
-            const Icon = row.synced ? Cloud : Smartphone;
+        <Transition.ScrollView style={styles.list}>
+          <Stagger style={styles.listContent}>
+            {rows.map((row) => {
+              const Icon = row.synced ? Cloud : Smartphone;
 
-            return (
-              <View key={row.id} style={styles.row}>
-                <View style={styles.icon}>
-                  <Icon size={18} color={COLORS.text.secondary} />
+              return (
+                <View key={row.id} style={styles.row}>
+                  <View style={styles.icon}>
+                    <Icon size={18} color={COLORS.text.secondary} />
+                  </View>
+                  <View style={styles.body}>
+                    <AppText variant="bodyStrong">{row.name}</AppText>
+                    <AppText variant="caption" color={COLORS.text.muted}>
+                      {`${row.synced ? 'Synced' : 'This device only'} · ${passkeyUsage(row.lastUsedAt)}`}
+                    </AppText>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${row.name}`}
+                    hitSlop={10}
+                    disabled={removingId !== null}
+                    onPress={() => void onRemove(row)}
+                    style={styles.remove}
+                  >
+                    {removingId === row.id ? <ActivityIndicator size="small" color={COLORS.text.muted} /> : <X size={16} color={COLORS.text.muted} />}
+                  </Pressable>
                 </View>
-                <View style={styles.body}>
-                  <AppText variant="bodyStrong">{row.name}</AppText>
-                  <AppText variant="caption" color={COLORS.text.muted}>
-                    {`${row.synced ? 'Synced' : 'This device only'} · ${passkeyUsage(row.lastUsedAt)}`}
-                  </AppText>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${row.name}`}
-                  hitSlop={10}
-                  disabled={removingId !== null}
-                  onPress={() => void onRemove(row)}
-                  style={styles.remove}
-                >
-                  {removingId === row.id ? <ActivityIndicator size="small" color={COLORS.text.muted} /> : <X size={16} color={COLORS.text.muted} />}
-                </Pressable>
-              </View>
-            );
-          })}
+              );
+            })}
+          </Stagger>
         </Transition.ScrollView>
       ) : null}
       {feedback ? (

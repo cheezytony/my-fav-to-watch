@@ -9,12 +9,14 @@ import { CreditAvatar } from '@/components/media/credit-avatar';
 import { KIND_META } from '@/components/media/kind-meta';
 import { type FilterRow, ListControls } from '@/components/media/list-controls';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
+import { Stagger } from '@/components/motion/stagger';
 import { CollapsibleList } from '@/components/shared/collapsible-list';
+import { PersonPageSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { SearchField } from '@/components/ui/search-field';
 import { Segmented } from '@/components/ui/segmented';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import {
   isNarrowed,
   PERSON_KINDS,
@@ -97,7 +99,7 @@ const PersonScreen = (): ReactElement => {
   };
 
   if (page.isLoading) {
-    return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading filmography" />}</Screen>;
+    return <Screen header={<ScreenHeader back />}><PersonPageSkeleton label="Loading filmography" /></Screen>;
   }
 
   if (page.isError || !data) {
@@ -117,7 +119,7 @@ const PersonScreen = (): ReactElement => {
       header={<ScreenHeader back right={acting.length + crew.length > 0 ? <SelectButton picks={picks} /> : undefined} />}
       footer={<PickBar picks={picks} />}
     >
-      <View style={styles.stack}>
+      <Stagger style={styles.stack}>
         <View style={styles.head}>
           <CreditAvatar id={person.id} name={person.name} size={88} imageUrl={person.imageUrl} />
           <View style={styles.flex}>
@@ -187,7 +189,7 @@ const PersonScreen = (): ReactElement => {
         <AppText variant="caption" color={COLORS.text.muted}>
           Film and show data from TMDB. Talk shows, appearances as themselves and X-rated titles are left out.
         </AppText>
-      </View>
+      </Stagger>
     </Screen>
   );
 };

@@ -6,7 +6,7 @@ import { InviteIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { LoadingState } from '@/components/ui/state-views';
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 import { parseScan } from '@/features/invites/invite-links';
 import { COLORS, PALETTE, SIZES, SPACING } from '@/theme';
 
@@ -44,7 +44,9 @@ const ScanSheet = (): ReactElement => {
   if (!permission) {
     return (
       <SheetContainer title="Scan a QR code">
-        <LoadingState label="Checking the camera" />
+        <SkeletonGroup label="Checking the camera">
+          <Skeleton height={320} radius={SIZES.radius.lg} />
+        </SkeletonGroup>
       </SheetContainer>
     );
   }

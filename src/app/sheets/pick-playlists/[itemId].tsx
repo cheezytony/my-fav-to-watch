@@ -6,9 +6,11 @@ import Transition from 'react-native-screen-transitions';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { PlaylistTapList } from '@/components/media/playlist-tap-list';
+import { ListCardSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { SkeletonGroup } from '@/components/ui/skeleton';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { usePlaylists } from '@/hooks/api/use-playlists';
 import { useKnownItems } from '@/hooks/use-known-items';
@@ -60,7 +62,11 @@ const PickPlaylistsSheet = (): ReactElement => {
   return (
     <SheetContainer snapPoints={SHEET_SNAPS.pickPlaylists} title="Add to playlists" subtitle={subject}>
       <Transition.ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {playlists.isLoading ? <LoadingState label="Loading your playlists" /> : null}
+        {playlists.isLoading ? (
+          <SkeletonGroup label="Loading your playlists">
+            <ListCardSkeleton count={4} leading="none" />
+          </SkeletonGroup>
+        ) : null}
         {playlists.isError ? <ErrorState message={playlists.error.message} onRetry={() => void playlists.refetch()} /> : null}
         {playlists.isSuccess && list.length === 0 ? (
           <EmptyState

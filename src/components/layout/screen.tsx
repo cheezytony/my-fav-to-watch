@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
 import { MeshBackground } from './mesh-background';
 import { type ScreenScroll, ScreenScrollContext } from './screen-scroll';
+import { FadeIn } from '@/components/motion/fade-in';
 
 type ScreenProps = {
   children: ReactNode;
@@ -52,7 +53,7 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
   return (
     <View style={CONTAINERS.screen}>
       <MeshBackground mesh={mesh} base={base} />
-      <View style={{ paddingTop: insets.top + SPACING.sm }}>{header}</View>
+      <FadeIn style={{ paddingTop: insets.top + SPACING.sm }}>{header}</FadeIn>
       {scroll ? (
         <ScrollView
           ref={scrollRef}
@@ -75,7 +76,7 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
       ) : (
         <View style={[styles.fill, CONTAINERS.content, { paddingBottom: bottomPad }]}>{children}</View>
       )}
-      {footer ? <View style={[CONTAINERS.content, { paddingBottom: insets.bottom + tabBarRoom + SPACING.lg }]}>{footer}</View> : null}
+      {footer ? <FadeIn style={[CONTAINERS.content, { paddingBottom: insets.bottom + tabBarRoom + SPACING.lg }]}>{footer}</FadeIn> : null}
     </View>
   );
 };

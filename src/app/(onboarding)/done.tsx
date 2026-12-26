@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BouquetIllustration } from '@/components/illustrations/illustrations';
 import { MeshBackground } from '@/components/layout/mesh-background';
+import { Stagger } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
@@ -35,7 +36,7 @@ const DoneStep = (): ReactElement => {
   return (
     <View style={CONTAINERS.screen}>
       <MeshBackground mesh="meadow" base="meadow" flowers />
-      <View style={[CONTAINERS.content, styles.body, { paddingTop: insets.top + SPACING.xxxl, paddingBottom: insets.bottom + SPACING.xl }]}>
+      <Stagger style={[CONTAINERS.content, styles.body, { paddingTop: insets.top + SPACING.xxxl, paddingBottom: insets.bottom + SPACING.xl }]}>
         <View style={styles.art}>
           <BouquetIllustration size={260} />
         </View>
@@ -62,7 +63,7 @@ const DoneStep = (): ReactElement => {
             </AppText>
           ) : null}
         </GlassSurface>
-      </View>
+      </Stagger>
     </View>
   );
 };

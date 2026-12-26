@@ -3,18 +3,20 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { COLORS, SPACING } from '@/theme';
 import { AppText } from './app-text';
 import { Button } from './button';
+import { FadeIn } from '@/components/motion/fade-in';
 
+/** A spinner for waits with no layout to stand in for, such as opening the app. Screens with content use skeletons instead. */
 export const LoadingState = ({ label = 'Loading' }: { label?: string }): ReactElement => (
-  <View style={styles.center} accessibilityRole="progressbar" accessibilityLabel={label}>
+  <FadeIn style={styles.center} accessibilityRole="progressbar" accessibilityLabel={label}>
     <ActivityIndicator color={COLORS.action.active} size="large" />
     <AppText variant="label" color={COLORS.text.secondary}>
       {label}
     </AppText>
-  </View>
+  </FadeIn>
 );
 
 export const ErrorState = ({ message, onRetry }: { message: string; onRetry?: () => void }): ReactElement => (
-  <View style={styles.center} accessibilityRole="alert">
+  <FadeIn style={styles.center} accessibilityRole="alert">
     <AppText variant="subheading" align="center">
       That didn’t load
     </AppText>
@@ -22,7 +24,7 @@ export const ErrorState = ({ message, onRetry }: { message: string; onRetry?: ()
       {message}
     </AppText>
     {onRetry ? <Button label="Try again" tone="negative" size="md" fullWidth={false} onPress={onRetry} /> : null}
-  </View>
+  </FadeIn>
 );
 
 type EmptyStateProps = {

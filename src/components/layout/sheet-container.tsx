@@ -3,6 +3,7 @@ import { X } from 'lucide-react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStaggered } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
@@ -36,33 +37,41 @@ export const SheetContainer = ({ title, subtitle, children, dismissible = true, 
   const limit = sheetHeightLimit(screenHeight, insets.top, snapPoints);
   const isFixed = snapPoints !== undefined && snapPoints.length > 0;
   const close = onClose ?? ((): void => router.back());
+  // The title, then each part of the sheet, fades up in turn as the sheet opens.
+  const parts = useStaggered([
+    illustration ? (
+      <View key="illustration" style={styles.illustration}>
+        {illustration}
+      </View>
+    ) : null,
+    title ? (
+      <View key="title" style={styles.titleRow}>
+        <View style={styles.titles}>
+          <AppText variant="heading" accessibilityRole="header">
+            {title}
+          </AppText>
+          {subtitle ? (
+            <AppText variant="body" color={COLORS.text.secondary}>
+              {subtitle}
+            </AppText>
+          ) : null}
+        </View>
+        {dismissible ? (
+          <PressableScale pressScale={MOTION.press.scale.icon} accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={8} style={styles.close}>
+            <X size={18} color={COLORS.text.primary} />
+          </PressableScale>
+        ) : null}
+      </View>
+    ) : null,
+    children,
+  ]);
 
   return (
     <View style={[styles.outer, isFixed ? { height: limit } : { maxHeight: limit }]}>
       <View style={styles.bleed} accessibilityElementsHidden importantForAccessibility="no" />
       <GlassSurface strong wash={COLORS.bg.sheet} intensity={60} style={[styles.sheet, isFixed && styles.sheetFixed, { paddingBottom: insets.bottom + SPACING.xl }]}>
         <View style={styles.handle} accessibilityElementsHidden importantForAccessibility="no" />
-        {illustration ? <View style={styles.illustration}>{illustration}</View> : null}
-        {title ? (
-          <View style={styles.titleRow}>
-            <View style={styles.titles}>
-              <AppText variant="heading" accessibilityRole="header">
-                {title}
-              </AppText>
-              {subtitle ? (
-                <AppText variant="body" color={COLORS.text.secondary}>
-                  {subtitle}
-                </AppText>
-              ) : null}
-            </View>
-            {dismissible ? (
-              <PressableScale pressScale={MOTION.press.scale.icon} accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={8} style={styles.close}>
-                <X size={18} color={COLORS.text.primary} />
-              </PressableScale>
-            ) : null}
-          </View>
-        ) : null}
-        {children}
+        {parts}
       </GlassSurface>
     </View>
   );

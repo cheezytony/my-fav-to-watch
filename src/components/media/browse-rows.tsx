@@ -3,6 +3,7 @@ import { Check, ChevronRight } from 'lucide-react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Credit } from '@/api/browse-api';
+import { useStaggered } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
@@ -13,8 +14,15 @@ import type { MediaItem } from '@/types';
 import { CreditAvatar } from './credit-avatar';
 import { Poster } from './poster';
 
-/** A list in a glass card, with a hairline between rows. */
-export const BrowseList = ({ children }: { children: ReactNode }): ReactElement => <GlassSurface style={styles.list}>{children}</GlassSurface>;
+/**
+ * A list in a glass card, with a hairline between rows.
+ * Rows fade in one after another as they arrive, including ones a "show all" adds.
+ */
+export const BrowseList = ({ children }: { children: ReactNode }): ReactElement => {
+  const rows = useStaggered(children);
+
+  return <GlassSurface style={styles.list}>{rows}</GlassSurface>;
+};
 
 type TitleRowProps = {
   item: MediaItem;

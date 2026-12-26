@@ -3,7 +3,9 @@ import type { ReactElement } from 'react';
 import { applyApiError, Form, FormField, FormStatus, SubmitButton, TextInputField } from '@/components/form';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
-import { ErrorState, LoadingState } from '@/components/ui/state-views';
+import { FormSkeleton } from '@/components/skeletons';
+import { SkeletonGroup } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/ui/state-views';
 import { useSheets } from '@/context/sheet-context';
 import { usePlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
 import type { ApiError } from '@/types';
@@ -23,7 +25,7 @@ const EditPlaylistSheet = (): ReactElement => {
   if (!data) {
     return (
       <SheetContainer title="Edit playlist">
-        {playlist.isError ? <ErrorState message={playlist.error.message} onRetry={() => void playlist.refetch()} /> : <LoadingState label="Loading playlist" />}
+        {playlist.isError ? <ErrorState message={playlist.error.message} onRetry={() => void playlist.refetch()} /> : <SkeletonGroup label="Loading playlist"><FormSkeleton fields={2} /></SkeletonGroup>}
       </SheetContainer>
     );
   }

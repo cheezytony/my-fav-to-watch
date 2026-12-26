@@ -9,11 +9,13 @@ import { TitleRow } from '@/components/media/browse-rows';
 import { CreditAvatar } from '@/components/media/credit-avatar';
 import { ListControls } from '@/components/media/list-controls';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
+import { Stagger } from '@/components/motion/stagger';
 import { CollapsibleList } from '@/components/shared/collapsible-list';
+import { PersonPageSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { SearchField } from '@/components/ui/search-field';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { ARTIST_SORTS, artistRows, isNarrowed, portfolioFacets, queryPortfolio, RELEASE_TYPES } from '@/features/browse/portfolio';
 import { defaultQuery, type ListQuery } from '@/features/lists/list-query';
 import { useArtistPage } from '@/hooks/api/use-browse';
@@ -65,7 +67,7 @@ const ArtistScreen = (): ReactElement => {
   const ofType = (type: (typeof RELEASE_TYPES)[number]): MediaItem[] => shown.filter((row) => row.tags?.includes(type)).map((row) => row.item);
 
   if (page.isLoading) {
-    return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading discography" />}</Screen>;
+    return <Screen header={<ScreenHeader back />}><PersonPageSkeleton label="Loading discography" /></Screen>;
   }
 
   if (page.isError || !page.data) {
@@ -85,7 +87,7 @@ const ArtistScreen = (): ReactElement => {
       header={<ScreenHeader back right={rows.length > 0 ? <SelectButton picks={picks} /> : undefined} />}
       footer={<PickBar picks={picks} />}
     >
-      <View style={styles.stack}>
+      <Stagger style={styles.stack}>
         <View style={styles.head}>
           <CreditAvatar id={artist.id} name={artist.name} size={88} imageUrl={artist.imageUrl} />
           <View style={styles.flex}>
@@ -159,7 +161,7 @@ const ArtistScreen = (): ReactElement => {
         <AppText variant="caption" color={COLORS.text.muted}>
           {[artist.id.startsWith('itr_') ? 'Music data from Apple iTunes.' : 'Music data from MusicBrainz and the Cover Art Archive.', artist.imageUrl ? 'Photo from Deezer.' : ''].filter(Boolean).join(' ')}
         </AppText>
-      </View>
+      </Stagger>
     </Screen>
   );
 };

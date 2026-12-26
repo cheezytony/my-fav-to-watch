@@ -5,6 +5,7 @@ import Animated, { interpolate, type SharedValue, useAnimatedStyle, useSharedVal
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ListenIllustration, ShareIllustration, WatchIllustration } from '@/components/illustrations/illustrations';
 import { MeshBackground } from '@/components/layout/mesh-background';
+import { FadeIn } from '@/components/motion/fade-in';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
@@ -106,7 +107,7 @@ const WelcomeScreen = (): ReactElement => {
           </View>
         ))}
       </ScrollView>
-      <View style={[CONTAINERS.content, { paddingBottom: insets.bottom + SPACING.lg }]}>
+      <FadeIn delay={120} style={[CONTAINERS.content, { paddingBottom: insets.bottom + SPACING.lg }]}>
         <GlassSurface strong style={styles.card}>
           <AppText variant="overline" color={COLORS.text.accent}>
             {SLIDES[index].eyebrow.toUpperCase()}
@@ -129,7 +130,7 @@ const WelcomeScreen = (): ReactElement => {
             <Button label="Skip intro" tone="negative" onPress={() => goTo(SLIDES.length - 1)} />
           )}
         </GlassSurface>
-      </View>
+      </FadeIn>
     </View>
   );
 };

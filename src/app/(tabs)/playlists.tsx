@@ -1,16 +1,18 @@
 import { router } from 'expo-router';
 import { Plus, Ticket } from 'lucide-react-native';
 import { type ReactElement, useMemo, useState } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet } from 'react-native';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { PlaylistCard } from '@/components/media/playlist-card';
+import { Stagger } from '@/components/motion/stagger';
+import { TabListSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { SearchField } from '@/components/ui/search-field';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { playlistMatches } from '@/features/lists/selection';
 import { usePlaylists } from '@/hooks/api/use-playlists';
 import { COLORS, SPACING } from '@/theme';
@@ -42,8 +44,8 @@ const PlaylistsTab = (): ReactElement => {
         />
       }
     >
-      <View style={styles.stack}>
-        {playlists.isLoading ? <LoadingState label="Loading playlists" /> : null}
+      <Stagger style={styles.stack}>
+        {playlists.isLoading ? <TabListSkeleton label="Loading playlists" row="cover" count={4} /> : null}
         {playlists.isError ? <ErrorState message={playlists.error.message} onRetry={() => void playlists.refetch()} /> : null}
         {playlists.isSuccess && rows.length === 0 ? (
           <EmptyState
@@ -69,7 +71,7 @@ const PlaylistsTab = (): ReactElement => {
         {shown.map((playlist) => (
           <PlaylistCard key={playlist.id} playlist={playlist} onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: playlist.id } })} />
         ))}
-      </View>
+      </Stagger>
     </Screen>
   );
 };

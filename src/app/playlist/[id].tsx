@@ -10,9 +10,11 @@ import { ListControls } from '@/components/media/list-controls';
 import { itemByline, KIND_META } from '@/components/media/kind-meta';
 import { Poster } from '@/components/media/poster';
 import { SelectAllToggle, SelectionAction, SelectionBar, SelectToggle } from '@/components/media/selection-controls';
+import { Stagger } from '@/components/motion/stagger';
 import { DetailHero } from '@/components/shared/detail-hero';
 import { MemberList } from '@/components/shared/member-list';
 import { SectionTitle } from '@/components/shared/section-title';
+import { HeroPageSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -22,7 +24,7 @@ import { PressableScale } from '@/components/ui/pressable-scale';
 import { SearchField } from '@/components/ui/search-field';
 import { Segmented } from '@/components/ui/segmented';
 import { SortableList } from '@/components/ui/sortable-list';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useAddEntries } from '@/hooks/api/use-library';
@@ -63,7 +65,7 @@ const PlaylistScreen = (): ReactElement => {
   const addToLibrary = useAddEntries();
 
   if (playlist.isLoading) {
-    return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading playlist" />}</Screen>;
+    return <Screen header={<ScreenHeader back />}><HeroPageSkeleton label="Loading playlist" /></Screen>;
   }
 
   if (playlist.isError || !playlist.data) {
@@ -267,7 +269,7 @@ const PlaylistScreen = (): ReactElement => {
         />
       }
     >
-      <View style={styles.stack}>
+      <Stagger style={styles.stack}>
         <DetailHero
           eyebrow={`Playlist by ${data.owner.name}`}
           title={data.title}
@@ -471,7 +473,7 @@ const PlaylistScreen = (): ReactElement => {
         <MemberList members={data.members} ownerId={data.owner.id} editorIds={editorIdsOf(data)} onEditorChange={isOwner ? onEditorChange : undefined} />
 
         {isMember ? <Button label={isOwner ? 'Delete playlist' : 'Leave playlist'} tone="negative" loading={leave.isPending} onPress={() => void onLeave()} /> : null}
-      </View>
+      </Stagger>
     </Screen>
   );
 };

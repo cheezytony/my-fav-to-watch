@@ -4,12 +4,14 @@ import type { ReactElement } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
+import { Stagger } from '@/components/motion/stagger';
 import { ProfileView } from '@/components/profile/profile-view';
+import { ProfileSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { IconButton } from '@/components/ui/icon-button';
-import { ErrorState, LoadingState } from '@/components/ui/state-views';
+import { ErrorState } from '@/components/ui/state-views';
 import { useAuth, useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { canUsePasskeys } from '@/features/auth/passkeys';
@@ -88,37 +90,39 @@ const ProfileTab = (): ReactElement => {
         />
       }
     >
-      {user.hasAccount ? null : (
-        <GlassSurface style={styles.account}>
-          <AppText variant="heading">Keep your profile safe</AppText>
-          <AppText variant="body" color={COLORS.text.secondary}>
-            {canUsePasskeys()
-              ? 'Right now your library lives on this device only. Add a passkey, or an email and password, to sign in on your other devices.'
-              : 'Right now your library lives on this device only. Add an email and password to sign in on your other devices.'}
-          </AppText>
-          {canUsePasskeys() ? (
-            <Button label="Add a passkey" tone="positive" size="md" icon={<KeyRound size={18} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/passkeys')} />
-          ) : null}
-          <Button label={canUsePasskeys() ? 'Use email and password' : 'Create an account'} tone={canUsePasskeys() ? 'light' : 'positive'} size="md" onPress={() => router.push('/sheets/create-account')} />
-        </GlassSurface>
-      )}
-      {profile.isLoading ? <LoadingState label="Loading your profile" /> : null}
-      {profile.isError ? <ErrorState message={profile.error.message} onRetry={() => void profile.refetch()} /> : null}
-      {profile.data ? (
-        <ProfileView
-          profile={profile.data.data}
-          actions={
-            <View style={styles.actions}>
-              <View style={styles.flex}>
-                <Button label="Share profile" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'profile', id: user.handle } })} />
+      <Stagger>
+        {user.hasAccount ? null : (
+          <GlassSurface style={styles.account}>
+            <AppText variant="heading">Keep your profile safe</AppText>
+            <AppText variant="body" color={COLORS.text.secondary}>
+              {canUsePasskeys()
+                ? 'Right now your library lives on this device only. Add a passkey, or an email and password, to sign in on your other devices.'
+                : 'Right now your library lives on this device only. Add an email and password to sign in on your other devices.'}
+            </AppText>
+            {canUsePasskeys() ? (
+              <Button label="Add a passkey" tone="positive" size="md" icon={<KeyRound size={18} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/passkeys')} />
+            ) : null}
+            <Button label={canUsePasskeys() ? 'Use email and password' : 'Create an account'} tone={canUsePasskeys() ? 'light' : 'positive'} size="md" onPress={() => router.push('/sheets/create-account')} />
+          </GlassSurface>
+        )}
+        {profile.isLoading ? <ProfileSkeleton label="Loading your profile" /> : null}
+        {profile.isError ? <ErrorState message={profile.error.message} onRetry={() => void profile.refetch()} /> : null}
+        {profile.data ? (
+          <ProfileView
+            profile={profile.data.data}
+            actions={
+              <View style={styles.actions}>
+                <View style={styles.flex}>
+                  <Button label="Share profile" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'profile', id: user.handle } })} />
+                </View>
+                <View style={styles.flex}>
+                  <Button label="Edit profile" tone="light" size="md" onPress={() => router.push('/sheets/edit-profile')} />
+                </View>
               </View>
-              <View style={styles.flex}>
-                <Button label="Edit profile" tone="light" size="md" onPress={() => router.push('/sheets/edit-profile')} />
-              </View>
-            </View>
-          }
-        />
-      ) : null}
+            }
+          />
+        ) : null}
+      </Stagger>
     </Screen>
   );
 };

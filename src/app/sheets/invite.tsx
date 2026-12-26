@@ -5,9 +5,11 @@ import type { ReactElement } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { SheetContainer } from '@/components/layout/sheet-container';
+import { BlockSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { ErrorState, LoadingState } from '@/components/ui/state-views';
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { joinLink, profileLink } from '@/features/invites/invite-links';
@@ -40,7 +42,10 @@ const InviteSheet = (): ReactElement => {
   if (query?.isLoading) {
     return (
       <SheetContainer title="Invite friends">
-        <LoadingState label="Getting the invite code" />
+        <SkeletonGroup label="Getting the invite code" style={styles.loading}>
+          <Skeleton width={200} height={200} radius={SIZES.radius.lg} style={styles.centered} />
+          <BlockSkeleton lines={2} />
+        </SkeletonGroup>
       </SheetContainer>
     );
   }
@@ -155,6 +160,8 @@ const InviteSheet = (): ReactElement => {
 };
 
 const styles = StyleSheet.create({
+  loading: { gap: SPACING.md },
+  centered: { alignSelf: 'center' },
   qrCard: { alignItems: 'center', gap: SPACING.md, padding: SPACING.xl, borderRadius: SIZES.radius.xl, backgroundColor: PALETTE.white },
   code: { letterSpacing: 2 },
   row: { flexDirection: 'row', gap: SPACING.sm },

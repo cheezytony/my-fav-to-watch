@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MeshBackground } from '@/components/layout/mesh-background';
+import { useStaggered } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
@@ -22,6 +23,30 @@ type StepShellProps = {
 /** Shared frame for the sign-up steps: bold mesh, progress pips, a glass card for the form. */
 export const StepShell = ({ step, total, title, body, mesh, base, children, footer }: StepShellProps): ReactElement => {
   const insets = useSafeAreaInsets();
+  // Progress, titles, the form card and the footer fade up one after another.
+  const parts = useStaggered([
+    step && total ? (
+      <View key="pips" style={styles.pips} accessibilityLabel={`Step ${step} of ${total}`}>
+        {Array.from({ length: total }, (_, index) => (
+          <View key={index} style={[styles.pip, index < step && styles.pipDone]} />
+        ))}
+      </View>
+    ) : null,
+    <View key="titles" style={styles.titles}>
+      <AppText variant="title" accessibilityRole="header">
+        {title}
+      </AppText>
+      <AppText variant="body" color={COLORS.text.secondary}>
+        {body}
+      </AppText>
+    </View>,
+    <GlassSurface key="card" strong style={styles.card}>
+      {children}
+    </GlassSurface>,
+    <View key="footer" style={styles.footer}>
+      {footer}
+    </View>,
+  ]);
 
   return (
     <View style={CONTAINERS.screen}>
@@ -31,25 +56,7 @@ export const StepShell = ({ step, total, title, body, mesh, base, children, foot
           contentContainerStyle={[CONTAINERS.content, styles.scroll, { paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.xl }]}
           keyboardShouldPersistTaps="handled"
         >
-          {step && total ? (
-            <View style={styles.pips} accessibilityLabel={`Step ${step} of ${total}`}>
-              {Array.from({ length: total }, (_, index) => (
-                <View key={index} style={[styles.pip, index < step && styles.pipDone]} />
-              ))}
-            </View>
-          ) : null}
-          <View style={styles.titles}>
-            <AppText variant="title" accessibilityRole="header">
-              {title}
-            </AppText>
-            <AppText variant="body" color={COLORS.text.secondary}>
-              {body}
-            </AppText>
-          </View>
-          <GlassSurface strong style={styles.card}>
-            {children}
-          </GlassSurface>
-          <View style={styles.footer}>{footer}</View>
+          {parts}
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

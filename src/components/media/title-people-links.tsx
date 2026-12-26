@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { ChevronRight, Disc3 } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
+import { FadeIn } from '@/components/motion/fade-in';
+import { ChipRowSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { creditRoute, titleRoute } from '@/features/browse/browse-routes';
@@ -22,18 +24,14 @@ export const TitlePeopleLinks = ({ item }: { item: MediaItem }): ReactElement | 
   const details = useTitleDetails(item);
 
   if (details.isLoading) {
-    return (
-      <AppText variant="caption" color={COLORS.text.muted}>
-        {item.kind === 'album' || item.kind === 'track' ? 'Finding the artists…' : 'Finding the cast and crew…'}
-      </AppText>
-    );
+    return <ChipRowSkeleton label={item.kind === 'album' || item.kind === 'track' ? 'Finding the artists' : 'Finding the cast and crew'} />;
   }
 
   const people = details.data?.people.slice(0, MAX_CHIPS) ?? [];
   const album = details.data?.album;
 
   return (
-    <View style={styles.section}>
+    <FadeIn style={styles.section}>
       {people.length ? (
         <AppText variant="subheading" accessibilityRole="header">
           {peopleHeading(item.kind)}
@@ -61,7 +59,7 @@ export const TitlePeopleLinks = ({ item }: { item: MediaItem }): ReactElement | 
           onPress={() => router.push(titleRoute(item))}
         />
       </ScrollView>
-    </View>
+    </FadeIn>
   );
 };
 

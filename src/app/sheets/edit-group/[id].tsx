@@ -3,7 +3,9 @@ import type { ReactElement } from 'react';
 import { applyApiError, Form, FormField, FormStatus, SegmentedInput, SubmitButton, TextInputField } from '@/components/form';
 import { ShareIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
-import { ErrorState, LoadingState } from '@/components/ui/state-views';
+import { FormSkeleton } from '@/components/skeletons';
+import { SkeletonGroup } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useGroup, useUpdateGroup } from '@/hooks/api/use-groups';
@@ -30,7 +32,7 @@ const EditGroupSheet = (): ReactElement => {
   if (!data) {
     return (
       <SheetContainer title="Edit group">
-        {group.isError ? <ErrorState message={group.error.message} onRetry={() => void group.refetch()} /> : <LoadingState label="Loading group" />}
+        {group.isError ? <ErrorState message={group.error.message} onRetry={() => void group.refetch()} /> : <SkeletonGroup label="Loading group"><FormSkeleton fields={2} /></SkeletonGroup>}
       </SheetContainer>
     );
   }

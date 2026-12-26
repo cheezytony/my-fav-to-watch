@@ -10,13 +10,15 @@ import { statusLabel, watchedActionLabel } from '@/components/media/kind-meta';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { TitleHead } from '@/components/media/title-head';
 import { TitlePeopleLinks } from '@/components/media/title-people-links';
+import { FormSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { ErrorState, LoadingState } from '@/components/ui/state-views';
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/ui/state-views';
 import { useSheets } from '@/context/sheet-context';
 import { useLibraryEntry, useSetWatchStatus, useUpdateEntry } from '@/hooks/api/use-library';
 import { useRemoveFromLibrary } from '@/hooks/use-remove-from-library';
-import { COLORS, SPACING } from '@/theme';
+import { COLORS, SIZES, SPACING } from '@/theme';
 import type { ApiError, EntryStatus, LibraryEntry } from '@/types';
 import { ENTRY_SCHEMA, STATUS_OPTIONS } from '@/features/library/schemas';
 import { toggledWatchStatus } from '@/features/library/watched';
@@ -82,7 +84,16 @@ const EntrySheet = (): ReactElement => {
   if (entry.isLoading) {
     return (
       <SheetContainer snapPoints={SHEET_SNAPS.entry}>
-        <LoadingState />
+        <SkeletonGroup label="Loading this title" style={styles.content}>
+          <View style={styles.loadingHead}>
+            <Skeleton width={72} height={72 * SIZES.poster.ratio} radius={SIZES.radius.md} />
+            <View style={styles.loadingText}>
+              <Skeleton width="80%" height={18} />
+              <Skeleton width="50%" height={12} />
+            </View>
+          </View>
+          <FormSkeleton fields={2} />
+        </SkeletonGroup>
       </SheetContainer>
     );
   }
@@ -136,6 +147,8 @@ const EntrySheet = (): ReactElement => {
 };
 
 const styles = StyleSheet.create({
+  loadingHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
+  loadingText: { flex: 1, gap: SPACING.sm },
   scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   content: { gap: SPACING.lg, paddingBottom: SPACING.md },
   watch: { gap: SPACING.sm },

@@ -8,6 +8,7 @@ import { KindStats } from '@/components/media/kind-stats';
 import { PlaylistCard } from '@/components/media/playlist-card';
 import { Poster } from '@/components/media/poster';
 import { RatingStars } from '@/components/media/rating-stars';
+import { Stagger } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
@@ -35,7 +36,7 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
   const posterWidth = Math.floor((contentWidth - SPACING.md * (columns - 1)) / columns);
 
   return (
-    <View style={styles.stack}>
+    <Stagger style={styles.stack}>
       <GlassSurface strong style={styles.hero}>
         <Avatar user={user} size={84} ring />
         <View style={styles.names}>
@@ -114,7 +115,7 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
             : null}
         </>
       )}
-    </View>
+    </Stagger>
   );
 };
 

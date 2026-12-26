@@ -2,6 +2,8 @@ import { ExternalLink, Globe, Search } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { countryName, type ListenLink, type WatchLinks, WATCH_OFFER_KINDS, type WatchOfferKind, type WatchProvider } from '@/api/links-api';
+import { FadeIn } from '@/components/motion/fade-in';
+import { ChipRowSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { PressableScale } from '@/components/ui/pressable-scale';
@@ -161,11 +163,7 @@ export const MediaLinksSection = ({ item }: { item: MediaItem }): ReactElement |
   const links = useMediaLinks(saved.isLoading ? undefined : item, region);
 
   if (saved.isLoading || links.isLoading) {
-    return (
-      <AppText variant="caption" color={COLORS.text.muted}>
-        {isScreen ? 'Looking up where to watch…' : 'Finding it in your music apps…'}
-      </AppText>
-    );
+    return <ChipRowSkeleton label={isScreen ? 'Looking up where to watch' : 'Finding it in your music apps'} />;
   }
 
   const data = links.data?.links;
@@ -178,10 +176,14 @@ export const MediaLinksSection = ({ item }: { item: MediaItem }): ReactElement |
     );
   }
 
-  return data.type === 'listen' ? (
-    data.links.length ? <ListenSection item={item} links={data.links} /> : null
-  ) : (
-    <WatchSection item={item} links={data} onRegion={(code) => setRegion.mutate(code)} />
+  if (data.type === 'listen' && !data.links.length) {
+    return null;
+  }
+
+  return (
+    <FadeIn>
+      {data.type === 'listen' ? <ListenSection item={item} links={data.links} /> : <WatchSection item={item} links={data} onRegion={(code) => setRegion.mutate(code)} />}
+    </FadeIn>
   );
 };
 

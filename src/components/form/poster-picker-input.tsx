@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { itemByline } from '@/components/media/kind-meta';
 import { Poster } from '@/components/media/poster';
+import { Stagger } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { COLORS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
@@ -50,7 +51,7 @@ export const PosterPickerInput = ({
   };
 
   return (
-    <View style={styles.grid}>
+    <Stagger style={styles.grid} itemStyle={{ width: posterWidth }}>
       {items.map((item) => {
         const selected = value.includes(item.id);
         const locked = !selected && Boolean(lockedIds?.has(item.id));
@@ -95,7 +96,7 @@ export const PosterPickerInput = ({
           </PressableScale>
         );
       })}
-    </View>
+    </Stagger>
   );
 };
 

@@ -3,7 +3,9 @@ import { type ReactElement, useEffect, useMemo } from 'react';
 import { recallItems, rememberItems } from '@/api/item-memory';
 import { FormField, PosterPickerInput } from '@/components/form';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { PosterGridSkeleton } from '@/components/skeletons';
+import { SkeletonGroup } from '@/components/ui/skeleton';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -110,7 +112,11 @@ export const CatalogPickerField = ({
           onClear={() => setPicked([])}
         />
       ) : null}
-      {!isIdle && catalog.isLoading ? <LoadingState label="Searching" /> : null}
+      {!isIdle && catalog.isLoading ? (
+        <SkeletonGroup label="Searching">
+          <PosterGridSkeleton width={width} columns={columns} count={columns * 2} />
+        </SkeletonGroup>
+      ) : null}
       {!isIdle && catalog.isError ? <ErrorState message={catalog.error?.message ?? 'Search failed.'} onRetry={catalog.refetch} /> : null}
       {isIdle && items.length === 0 && pickedIds.length === 0 ? (
         <EmptyState

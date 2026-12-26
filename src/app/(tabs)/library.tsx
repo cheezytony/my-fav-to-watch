@@ -10,12 +10,14 @@ import { KIND_META } from '@/components/media/kind-meta';
 import { KindStats } from '@/components/media/kind-stats';
 import { ListControls } from '@/components/media/list-controls';
 import { SelectAllToggle, SelectionAction, SelectionBar, SelectToggle } from '@/components/media/selection-controls';
+import { Stagger } from '@/components/motion/stagger';
+import { TabListSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { IconButton } from '@/components/ui/icon-button';
 import { SearchField } from '@/components/ui/search-field';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { DEFAULT_LIBRARY_QUERY, useLibrary, useRemoveEntries, useSetEntriesStatus } from '@/hooks/api/use-library';
@@ -179,7 +181,7 @@ const LibraryTab = (): ReactElement => {
         />
       }
     >
-      <View style={styles.stack}>
+      <Stagger style={styles.stack}>
         <KindStats stats={stats} />
         <View style={styles.searchRow}>
           <View style={styles.flex}>
@@ -211,7 +213,7 @@ const LibraryTab = (): ReactElement => {
           facets={library.data?.meta?.facets ?? everything.data?.meta?.facets ?? EMPTY_FACETS}
           subject="library"
         />
-        {library.isLoading ? <LoadingState label="Loading your library" /> : null}
+        {library.isLoading ? <TabListSkeleton label="Loading your library" /> : null}
         {library.isError ? <ErrorState message={library.error.message} onRetry={() => void library.refetch()} /> : null}
         {library.isSuccess && entries.length > 0 && (narrowed || !shownAll || selection.selecting) ? (
           <View style={styles.countRow}>
@@ -261,7 +263,7 @@ const LibraryTab = (): ReactElement => {
             }
           />
         ))}
-      </View>
+      </Stagger>
     </Screen>
   );
 };

@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
 import { Plus, Ticket } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet } from 'react-native';
 import { GroupCard } from '@/components/groups/group-card';
 import { ShareIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
+import { Stagger } from '@/components/motion/stagger';
+import { TabListSkeleton } from '@/components/skeletons';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useGroups } from '@/hooks/api/use-groups';
 import { COLORS, SPACING } from '@/theme';
 
@@ -36,8 +38,8 @@ const GroupsTab = (): ReactElement => {
         />
       }
     >
-      <View style={styles.stack}>
-        {groups.isLoading ? <LoadingState label="Loading groups" /> : null}
+      <Stagger style={styles.stack}>
+        {groups.isLoading ? <TabListSkeleton label="Loading groups" row="badge" count={4} /> : null}
         {groups.isError ? <ErrorState message={groups.error.message} onRetry={() => void groups.refetch()} /> : null}
         {groups.isSuccess && rows.length === 0 ? (
           <EmptyState
@@ -50,7 +52,7 @@ const GroupsTab = (): ReactElement => {
         {rows.map((group) => (
           <GroupCard key={group.id} group={group} onPress={() => router.push({ pathname: '/group/[id]', params: { id: group.id } })} />
         ))}
-      </View>
+      </Stagger>
     </Screen>
   );
 };

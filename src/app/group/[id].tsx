@@ -7,16 +7,18 @@ import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { AvatarStack } from '@/components/media/avatar';
+import { Stagger } from '@/components/motion/stagger';
 import { DetailHero } from '@/components/shared/detail-hero';
 import { MemberList } from '@/components/shared/member-list';
 import { SectionTitle } from '@/components/shared/section-title';
+import { HeroPageSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { SearchField } from '@/components/ui/search-field';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useGroup, useLeaveGroup } from '@/hooks/api/use-groups';
@@ -40,7 +42,7 @@ const GroupScreen = (): ReactElement => {
   const [search, setSearch] = useState('');
 
   if (group.isLoading) {
-    return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading group" />}</Screen>;
+    return <Screen header={<ScreenHeader back />}><HeroPageSkeleton label="Loading group" row="avatar" /></Screen>;
   }
 
   if (group.isError || !group.data) {
@@ -117,7 +119,7 @@ const GroupScreen = (): ReactElement => {
         />
       }
     >
-      <View style={styles.stack}>
+      <Stagger style={styles.stack}>
         <DetailHero
           eyebrow="Group"
           title={data.name}
@@ -207,7 +209,7 @@ const GroupScreen = (): ReactElement => {
         <MemberList members={data.members} ownerId={data.owner.id} editorIds={editorIdsOf(data)} onEditorChange={isOwner ? onEditorChange : undefined} />
 
         {isMember ? <Button label={isOwner ? 'Delete group' : 'Leave group'} tone="negative" loading={leave.isPending} onPress={() => void onLeave()} /> : null}
-      </View>
+      </Stagger>
     </Screen>
   );
 };

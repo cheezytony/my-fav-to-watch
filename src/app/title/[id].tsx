@@ -14,9 +14,11 @@ import { KIND_META } from '@/components/media/kind-meta';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
 import { Poster } from '@/components/media/poster';
+import { Stagger } from '@/components/motion/stagger';
 import { CollapsibleList } from '@/components/shared/collapsible-list';
+import { TitlePageSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
-import { ErrorState, LoadingState } from '@/components/ui/state-views';
+import { ErrorState } from '@/components/ui/state-views';
 import { groupCredits } from '@/features/browse/credits';
 import { useTitleDetails } from '@/hooks/api/use-browse';
 import { useLibraryEntryForItem } from '@/hooks/use-open-title';
@@ -46,7 +48,7 @@ const TitleScreen = (): ReactElement => {
   const picks = usePagePicks();
 
   if (details.isLoading) {
-    return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading title" />}</Screen>;
+    return <Screen header={<ScreenHeader back />}><TitlePageSkeleton label="Loading title" /></Screen>;
   }
 
   if (details.isError || !details.data) {
@@ -63,7 +65,7 @@ const TitleScreen = (): ReactElement => {
 
   return (
     <Screen mesh="sunrise" header={<ScreenHeader back />} footer={tracks.length ? <PickBar picks={picks} /> : undefined}>
-      <View style={styles.stack}>
+      <Stagger style={styles.stack}>
         <View style={styles.head}>
           <Poster item={item} width={112} />
           <View style={styles.flex}>
@@ -136,7 +138,7 @@ const TitleScreen = (): ReactElement => {
         ))}
 
         <MediaLinksSection item={item} />
-      </View>
+      </Stagger>
     </Screen>
   );
 };

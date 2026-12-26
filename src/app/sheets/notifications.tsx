@@ -4,10 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import Transition from 'react-native-screen-transitions';
 import { BouquetIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
+import { Stagger } from '@/components/motion/stagger';
+import { ListCardSkeleton } from '@/components/skeletons';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { AppText } from '@/components/ui/app-text';
 import { PressableScale } from '@/components/ui/pressable-scale';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
+import { SkeletonGroup } from '@/components/ui/skeleton';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useMarkNotificationsRead, useNotifications } from '@/hooks/api/use-people';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { AppNotification } from '@/types';
@@ -51,33 +54,39 @@ const NotificationsSheet = (): ReactElement => {
 
   return (
     <SheetContainer snapPoints={SHEET_SNAPS.notifications} title="Notifications">
-      {notifications.isLoading ? <LoadingState /> : null}
+      {notifications.isLoading ? (
+        <SkeletonGroup label="Loading notifications">
+          <ListCardSkeleton count={4} leading="none" />
+        </SkeletonGroup>
+      ) : null}
       {notifications.isError ? <ErrorState message={notifications.error.message} onRetry={() => void notifications.refetch()} /> : null}
       {notifications.isSuccess && rows.length === 0 ? (
         <EmptyState illustration={<BouquetIllustration size={150} />} title="All quiet" body="When friends join your playlists you’ll hear about it here." />
       ) : null}
-      <Transition.ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-        {rows.map((row) => (
-          <PressableScale
-            pressScale={MOTION.press.scale.card}
-            key={row.id}
-            accessibilityRole={row.link ? 'button' : 'text'}
-            disabled={!row.link}
-            onPress={() => open(row)}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          >
-            <View style={[styles.dot, !row.read && styles.dotUnread]} />
-            <View style={styles.body}>
-              <AppText variant="bodyStrong">{row.title}</AppText>
-              <AppText variant="body" color={COLORS.text.secondary}>
-                {row.body}
-              </AppText>
-              <AppText variant="caption" color={COLORS.text.muted}>
-                {timeAgo(row.createdAt)}
-              </AppText>
-            </View>
-          </PressableScale>
-        ))}
+      <Transition.ScrollView style={styles.list}>
+        <Stagger style={styles.listContent}>
+          {rows.map((row) => (
+            <PressableScale
+              pressScale={MOTION.press.scale.card}
+              key={row.id}
+              accessibilityRole={row.link ? 'button' : 'text'}
+              disabled={!row.link}
+              onPress={() => open(row)}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            >
+              <View style={[styles.dot, !row.read && styles.dotUnread]} />
+              <View style={styles.body}>
+                <AppText variant="bodyStrong">{row.title}</AppText>
+                <AppText variant="body" color={COLORS.text.secondary}>
+                  {row.body}
+                </AppText>
+                <AppText variant="caption" color={COLORS.text.muted}>
+                  {timeAgo(row.createdAt)}
+                </AppText>
+              </View>
+            </PressableScale>
+          ))}
+        </Stagger>
       </Transition.ScrollView>
     </SheetContainer>
   );
