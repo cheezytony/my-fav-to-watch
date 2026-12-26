@@ -12,6 +12,8 @@ import {
   mapItunesTrackDetails,
 } from '../providers/itunes-browse.mapper.js';
 import { ItunesClient } from '../providers/itunes.client.js';
+import { itunesArtistNames } from '../providers/itunes-credits.js';
+import type { ItunesResult } from '../providers/itunes.types.js';
 import { mapMbAlbumDetails, mapMbArtistPage, mapMbTrackDetails } from '../providers/musicbrainz-browse.mapper.js';
 import { MusicBrainzClient } from '../providers/musicbrainz.client.js';
 import type {
@@ -24,12 +26,14 @@ import type {
 import { mapPersonPage, movieCredits, showCredits } from '../providers/tmdb-browse.mapper.js';
 import { mapTmdbMovie, mapTmdbShow } from '../providers/tmdb.mapper.js';
 import { TmdbClient } from '../providers/tmdb.client.js';
+import { normalize } from '../text.js';
 import type { TmdbMovieDetails, TmdbShowDetails } from '../providers/tmdb.types.js';
 import {
   ARTIST_ID,
   type ArtistPage,
   type Browsed,
   type BrowseSource,
+  type CatalogCredit,
   PERSON_ID,
   type PersonPage,
   type TitleDetails,
@@ -167,7 +171,7 @@ export class BrowseService {
       case 'ita':
         return { value: mapItunesAlbumDetails(await this.itunes.lookup(key, 'song')), source: 'itunes' };
       case 'itt':
-        return { value: mapItunesTrackDetails(await this.itunes.lookup(key)), source: 'itunes' };
+        return { value: await this.itunesTrack(await this.itunes.lookup(key)), source: 'itunes' };
       default:
         return this.musicTitle(id, prefix === 'mba' ? 'album' : 'track', hints);
     }
@@ -234,10 +238,66 @@ export class BrowseService {
       const results = await this.itunes.lookup(match, kind === 'album' ? 'song' : undefined);
 
       return {
-        value: kind === 'album' ? mapItunesAlbumDetails(results) : mapItunesTrackDetails(results),
+        value: kind === 'album' ? mapItunesAlbumDetails(results) : await this.itunesTrack(results),
         source: 'itunes',
       };
     }
+  }
+
+  /**
+   * An iTunes song with every artist it credits. iTunes gives one artist id and one name, so the
+   * names are split out ("A, B feat. C", "Song (feat. D)") and each is found by its exact name. A
+   * name iTunes has no artist for is left out of the credits; the song's own artist always stays.
+   */
+  private async itunesTrack(results: ItunesResult[]): Promise<TitleDetails | null> {
+    const details = mapItunesTrackDetails(results);
+    const song = results.find((result) => result.kind === 'song');
+
+    if (!details || !song?.artistId) {
+      return details;
+    }
+
+    const ownId = String(song.artistId);
+    const { leadText, lead, featured } = itunesArtistNames(song.artistName, song.trackName);
+
+    if (lead.length + featured.length <= 1) {
+      return details;
+    }
+
+    // The song's own artist, by the name iTunes keeps for its id: "Simon & Garfunkel" is one act.
+    const ownName =
+      lead.length > 1
+        ? ((await this.itunes.lookup(ownId).catch(() => []))
+            .find((result) => result.wrapperType === 'artist')
+            ?.artistName?.trim() ?? null)
+        : leadText;
+    const names =
+      ownName && normalize(ownName) === normalize(leadText) ? [leadText, ...featured] : [...lead, ...featured];
+    const ids = await Promise.all(
+      names.map((name) =>
+        ownName && normalize(name) === normalize(ownName)
+          ? Promise.resolve(ownId)
+          : this.itunes.exactArtistId(name).catch(() => null),
+      ),
+    );
+    const seen = new Set<string>();
+    const people = names.flatMap((name, index): CatalogCredit[] => {
+      const id = ids[index];
+
+      if (!id || seen.has(id)) {
+        return [];
+      }
+
+      seen.add(id);
+
+      return [{ id: `itr_${id}`, name, role: 'artist' }];
+    });
+
+    if (!seen.has(ownId)) {
+      people.unshift({ id: `itr_${ownId}`, name: ownName ?? leadText, role: 'artist' });
+    }
+
+    return { ...details, people };
   }
 
   private async loadArtist(

@@ -291,12 +291,17 @@ const collection = (collectionId: number, collectionName: string, releaseDate: s
   ...extra,
 });
 
-const song = (trackId: number, trackName: string, discNumber: number, trackNumber: number): object => ({
+const song = (
+  trackId: number,
+  trackName: string,
+  discNumber: number,
+  trackNumber: number,
+  artist: { artistId: number; artistName: string } = { artistId: 464296, artistName: 'Wizkid' },
+): object => ({
   wrapperType: 'track',
   kind: 'song',
   trackId,
-  artistId: 464296,
-  artistName: 'Wizkid',
+  ...artist,
   collectionId: 1440833098,
   collectionName: 'Made in Lagos',
   trackName,
@@ -317,6 +322,16 @@ export const ITUNES_LOOKUPS: Record<string, object[]> = {
     song(1440833099, 'Ginger Me', 1, 1),
   ],
   '1440833265': [song(1440833265, 'Essence (feat. Tems)', 1, 11)],
+  // Two lead artists under Wizkid's id, one featured artist iTunes has, and one it doesn't.
+  '1440833300': [
+    song(1440833300, 'Ojuelegba (Remix) [feat. Nobody Known]', 1, 1, {
+      artistId: 464296,
+      artistName: 'Wizkid, Burna Boy feat. Tems',
+    }),
+  ],
+  // A duo whose own iTunes artist is named with an ampersand.
+  '1440833400': [song(1440833400, 'The Boxer', 1, 1, { artistId: 7710, artistName: 'Simon & Garfunkel' })],
+  '7710': [{ wrapperType: 'artist', artistId: 7710, artistName: 'Simon & Garfunkel' }],
   '464296': [
     { wrapperType: 'artist', artistId: 464296, artistName: 'Wizkid', primaryGenreName: 'Afrobeats' },
     collection(1440833098, 'Made in Lagos', '2020-10-30T07:00:00Z'),
@@ -329,6 +344,15 @@ export const ITUNES_LOOKUPS: Record<string, object[]> = {
 
 export const ITUNES_ARTIST_SEARCH = {
   results: [{ wrapperType: 'artist', artistType: 'Artist', artistId: 464296, artistName: 'WizKid' }],
+};
+
+/** Artists found by exact name, for the artists a song features. */
+const ITUNES_ARTISTS_BY_NAME: Record<string, object[]> = {
+  tems: [
+    { wrapperType: 'artist', artistType: 'Artist', artistId: 1446357227, artistName: 'Temsy' },
+    { wrapperType: 'artist', artistType: 'Artist', artistId: 1446357228, artistName: 'Tems' },
+  ],
+  'burna boy': [{ wrapperType: 'artist', artistType: 'Artist', artistId: 470227, artistName: 'Burna Boy' }],
 };
 
 export const DEEZER_ARTIST_SEARCH = {
@@ -367,7 +391,17 @@ export const browseFixture = (source: string, url: URL): unknown => {
       return { results: ITUNES_LOOKUPS[url.searchParams.get('id') ?? ''] ?? [] };
     }
 
-    return url.searchParams.get('entity') === 'musicArtist' ? ITUNES_ARTIST_SEARCH : undefined;
+    if (url.searchParams.get('entity') !== 'musicArtist') {
+      return undefined;
+    }
+
+    const byName = ITUNES_ARTISTS_BY_NAME[(url.searchParams.get('term') ?? '').toLowerCase()];
+
+    return byName
+      ? { results: byName }
+      : url.searchParams.get('term')?.toLowerCase().includes('wizkid')
+        ? ITUNES_ARTIST_SEARCH
+        : { results: [] };
   }
 
   if (source === 'deezer') {

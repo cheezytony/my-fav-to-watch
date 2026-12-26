@@ -43,5 +43,5 @@ export const CACHE_KEYS = {
   mediaLinks: (id: string, region: string): string => `links:v2:${id}:${region}`,
   tmdbPerson: (id: number): string => `tmdb:person:${id}:credits`,
   /** A browse page as sent: title details, a person's credits or an artist's discography. */
-  browse: (page: 'title' | 'person' | 'artist', id: string): string => `browse:v3:${page}:${id}`,
+  browse: (page: 'title' | 'person' | 'artist', id: string): string => `browse:v4:${page}:${id}`,
 } as const;

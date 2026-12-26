@@ -147,7 +147,27 @@ describe('Browse API (e2e)', () => {
       const response = await get('items/itt_1440833265').expect(200);
 
       expect(response.body.data.album).toEqual({ id: 'ita_1440833098', title: 'Made in Lagos' });
-      expect(response.body.data.people).toEqual([{ id: 'itr_464296', name: 'Wizkid', role: 'artist' }]);
+      expect(response.body.data.people).toEqual([
+        { id: 'itr_464296', name: 'Wizkid', role: 'artist' },
+        { id: 'itr_1446357228', name: 'Tems', role: 'artist' },
+      ]);
+    });
+
+    it('credits every artist an iTunes track names, each with their own id', async () => {
+      const response = await get('items/itt_1440833300').expect(200);
+
+      // "Nobody Known" has no iTunes artist, so it is left out.
+      expect(response.body.data.people).toEqual([
+        { id: 'itr_464296', name: 'Wizkid', role: 'artist' },
+        { id: 'itr_470227', name: 'Burna Boy', role: 'artist' },
+        { id: 'itr_1446357228', name: 'Tems', role: 'artist' },
+      ]);
+    });
+
+    it('keeps a duo named with an ampersand as one artist', async () => {
+      const response = await get('items/itt_1440833400').expect(200);
+
+      expect(response.body.data.people).toEqual([{ id: 'itr_7710', name: 'Simon & Garfunkel', role: 'artist' }]);
     });
 
     it('is a 404 for an id no source knows, and for one that is not a catalog id', async () => {

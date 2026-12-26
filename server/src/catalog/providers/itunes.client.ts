@@ -99,6 +99,36 @@ export class ItunesClient {
     return id;
   }
 
+  /**
+   * The iTunes id of the artist named exactly this, or null. Stricter than matchArtistId, since a
+   * featured name ("Tems") can sit inside many others. Cached for a week.
+   */
+  async exactArtistId(name: string): Promise<string | null> {
+    const { id } = await this.cache.getOrSet(
+      CACHE_KEYS.serviceMatch('itunes', 'artist-exact', normalize(name)),
+      CACHE_TTL.listenLinks,
+      async () => {
+        const params = new URLSearchParams({
+          term: name.slice(0, 200),
+          entity: 'musicArtist',
+          media: 'music',
+          limit: '10',
+        });
+        const response = await this.http.getJson<ItunesSearch>({
+          source: 'itunes',
+          url: `${this.config.get('ITUNES_BASE_URL')}/search?${params.toString()}`,
+        });
+        const match = (response.results ?? []).find(
+          (result) => result.artistId && normalize(result.artistName ?? '') === normalize(name),
+        );
+
+        return { id: match?.artistId ? String(match.artistId) : null };
+      },
+    );
+
+    return id;
+  }
+
   /** iTunes has no offset, so a later page asks for everything up to its end and keeps the tail. */
   private search(term: string, entity: 'album' | 'song', count: number): Promise<ItunesSearch> {
     // Ask for more when filtering afterwards may drop some.
