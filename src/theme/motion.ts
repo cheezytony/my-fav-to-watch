@@ -17,4 +17,17 @@ export const MOTION = {
   screen: {
     closeMs: 450,
   },
+  /** Content fades up into place as it arrives; siblings that arrive together follow one another by stepMs. */
+  reveal: {
+    fadeMs: 280,
+    stepMs: 45,
+    /** Past this many steps everything left comes in together, so a long list never keeps anyone waiting. */
+    maxSteps: 8,
+    riseBy: 10,
+  },
+  /** Placeholder blocks breathe between dim and full while their content loads. */
+  skeleton: {
+    pulseMs: 850,
+    dimOpacity: 0.45,
+  },
 } as const;

@@ -49,6 +49,8 @@ export const COLORS = {
     sheet: 'rgba(255, 250, 246, 0.97)',
     scrim: 'rgba(29, 20, 36, 0.38)',
     chip: 'rgba(29, 20, 36, 0.06)',
+    /** Placeholder blocks that stand in for content while it loads. */
+    skeleton: 'rgba(29, 20, 36, 0.09)',
   },
   text: {
     primary: PALETTE.ink,
