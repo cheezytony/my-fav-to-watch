@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Plus, Ticket } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { RefreshControl, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { GroupCard } from '@/components/groups/group-card';
 import { ShareIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
@@ -14,6 +15,8 @@ import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useGroups } from '@/hooks/api/use-groups';
 import { COLORS, SPACING } from '@/theme';
 
+const REFRESH_KEYS = [QUERY_KEYS.groups.all];
+
 const GroupsTab = (): ReactElement => {
   const groups = useGroups();
   const rows = groups.data?.data ?? [];
@@ -23,7 +26,7 @@ const GroupsTab = (): ReactElement => {
       mesh="lilac"
       base="dusk"
       withTabBar
-      refreshControl={<RefreshControl refreshing={groups.isRefetching} onRefresh={() => void groups.refetch()} tintColor={COLORS.action.active} />}
+      refresh={REFRESH_KEYS}
       header={
         <ScreenHeader
           large
@@ -40,7 +43,7 @@ const GroupsTab = (): ReactElement => {
     >
       <Stagger style={styles.stack}>
         {groups.isLoading ? <TabListSkeleton label="Loading groups" row="badge" count={4} /> : null}
-        {groups.isError ? <ErrorState message={groups.error.message} onRetry={() => void groups.refetch()} /> : null}
+        {groups.isError && !groups.data ? <ErrorState message={groups.error.message} onRetry={() => void groups.refetch()} /> : null}
         {groups.isSuccess && rows.length === 0 ? (
           <EmptyState
             illustration={<ShareIllustration size={200} />}

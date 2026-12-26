@@ -1,11 +1,13 @@
+import type { QueryKey } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import type { ReactElement, ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MeshBackground } from '@/components/layout/mesh-background';
 import { useStaggered } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
 
 type StepShellProps = {
@@ -18,11 +20,16 @@ type StepShellProps = {
   base: GradientName;
   children: ReactNode;
   footer: ReactNode;
+  /** Query keys to reload when the person pulls the step down. Leave out for a step with nothing fetched. */
+  refresh?: readonly QueryKey[];
 };
 
+const NOTHING_TO_REFRESH: readonly QueryKey[] = [];
+
 /** Shared frame for the sign-up steps: bold mesh, progress pips, a glass card for the form. */
-export const StepShell = ({ step, total, title, body, mesh, base, children, footer }: StepShellProps): ReactElement => {
+export const StepShell = ({ step, total, title, body, mesh, base, children, footer, refresh = NOTHING_TO_REFRESH }: StepShellProps): ReactElement => {
   const insets = useSafeAreaInsets();
+  const pull = usePullToRefresh(refresh);
   // Progress, titles, the form card and the footer fade up one after another.
   const parts = useStaggered([
     step && total ? (
@@ -55,6 +62,11 @@ export const StepShell = ({ step, total, title, body, mesh, base, children, foot
         <ScrollView
           contentContainerStyle={[CONTAINERS.content, styles.scroll, { paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.xl }]}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            pull.enabled ? (
+              <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={COLORS.action.active} colors={[COLORS.action.active]} />
+            ) : undefined
+          }
         >
           {parts}
         </ScrollView>

@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Plus, Ticket } from 'lucide-react-native';
 import { type ReactElement, useMemo, useState } from 'react';
-import { RefreshControl, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -17,6 +18,8 @@ import { playlistMatches } from '@/features/lists/selection';
 import { usePlaylists } from '@/hooks/api/use-playlists';
 import { COLORS, SPACING } from '@/theme';
 
+const REFRESH_KEYS = [QUERY_KEYS.playlists.all];
+
 const PlaylistsTab = (): ReactElement => {
   const playlists = usePlaylists();
   const [search, setSearch] = useState('');
@@ -29,7 +32,7 @@ const PlaylistsTab = (): ReactElement => {
       mesh="sunrise"
       base="petal"
       withTabBar
-      refreshControl={<RefreshControl refreshing={playlists.isRefetching} onRefresh={() => void playlists.refetch()} tintColor={COLORS.action.active} />}
+      refresh={REFRESH_KEYS}
       header={
         <ScreenHeader
           large
@@ -46,7 +49,7 @@ const PlaylistsTab = (): ReactElement => {
     >
       <Stagger style={styles.stack}>
         {playlists.isLoading ? <TabListSkeleton label="Loading playlists" row="cover" count={4} /> : null}
-        {playlists.isError ? <ErrorState message={playlists.error.message} onRetry={() => void playlists.refetch()} /> : null}
+        {playlists.isError && !playlists.data ? <ErrorState message={playlists.error.message} onRetry={() => void playlists.refetch()} /> : null}
         {playlists.isSuccess && rows.length === 0 ? (
           <EmptyState
             illustration={<CassetteIllustration size={200} />}

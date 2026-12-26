@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { type ReactElement, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { countryName } from '@/api/links-api';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -56,7 +57,9 @@ const ReleaseSection = ({ title, releases, artist, picks }: ReleaseSectionProps)
  */
 const ArtistScreen = (): ReactElement => {
   const params = useLocalSearchParams<{ id: string; name?: string }>();
-  const page = useArtistPage(param(params.id), param(params.name) || undefined);
+  const id = param(params.id);
+  const page = useArtistPage(id, param(params.name) || undefined);
+  const refresh = [QUERY_KEYS.browse.artist(id)];
   const [query, setQuery] = useState<ListQuery>(() => defaultQuery('year'));
   const [search, setSearch] = useState('');
   const picks = usePagePicks();
@@ -70,9 +73,10 @@ const ArtistScreen = (): ReactElement => {
     return <Screen header={<ScreenHeader back />}><PersonPageSkeleton label="Loading discography" /></Screen>;
   }
 
-  if (page.isError || !page.data) {
+  // Only with nothing to show: a refresh that fails keeps the page and says so in a notice.
+  if (!page.data) {
     return (
-      <Screen header={<ScreenHeader back />}>
+      <Screen header={<ScreenHeader back />} refresh={refresh}>
         <ErrorState message={page.error?.message ?? 'We couldn’t open this artist.'} onRetry={() => void page.refetch()} />
       </Screen>
     );
@@ -84,6 +88,7 @@ const ArtistScreen = (): ReactElement => {
   return (
     <Screen
       mesh="bloom"
+      refresh={refresh}
       header={<ScreenHeader back right={rows.length > 0 ? <SelectButton picks={picks} /> : undefined} />}
       footer={<PickBar picks={picks} />}
     >

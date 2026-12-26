@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Bell, ListPlus, Plus, Trash2 } from 'lucide-react-native';
 import { type ReactElement, useMemo, useState } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -32,6 +33,9 @@ import { COLORS, SPACING } from '@/theme';
 import type { LibraryEntry, MediaKind } from '@/types';
 
 const KINDS = Object.keys(KIND_META) as MediaKind[];
+
+/** Pulling down reloads the shelf, its counts and the unread badge on the bell. */
+const REFRESH_KEYS = [QUERY_KEYS.library.all, QUERY_KEYS.notifications];
 
 /** Library picks go by title, so a title found again by another search is the same pick. */
 const entryKey = (entry: LibraryEntry): string => entry.item.id;
@@ -118,7 +122,7 @@ const LibraryTab = (): ReactElement => {
     <Screen
       mesh="bloom"
       withTabBar
-      refreshControl={<RefreshControl refreshing={library.isRefetching} onRefresh={() => void library.refetch()} tintColor={COLORS.action.active} />}
+      refresh={REFRESH_KEYS}
       footer={
         selection.selecting ? (
           <SelectionBar items={picked.map((entry) => entry.item)} onRemove={(itemId) => selection.drop([itemId])} onClear={selection.clear}>
@@ -214,7 +218,7 @@ const LibraryTab = (): ReactElement => {
           subject="library"
         />
         {library.isLoading ? <TabListSkeleton label="Loading your library" /> : null}
-        {library.isError ? <ErrorState message={library.error.message} onRetry={() => void library.refetch()} /> : null}
+        {library.isError && !library.data ? <ErrorState message={library.error.message} onRetry={() => void library.refetch()} /> : null}
         {library.isSuccess && entries.length > 0 && (narrowed || !shownAll || selection.selecting) ? (
           <View style={styles.countRow}>
             <AppText variant="caption" color={COLORS.text.secondary} style={styles.flex}>
