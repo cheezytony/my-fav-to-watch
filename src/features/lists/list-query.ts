@@ -132,8 +132,15 @@ export const activeFilterCount = (filters: ListFilters): number =>
 
 export const hasListFilters = (filters: ListFilters): boolean => activeFilterCount(filters) > 0;
 
-/** The query as the library service takes it, as comma lists, leaving out what is not set. */
-export const libraryParams = ({ sort, order, filters }: ListQuery): Record<string, string> => ({
+/** The longest library search the service takes, in characters. */
+export const MAX_LIBRARY_SEARCH = 100;
+
+/**
+ * The query as the library service takes it, as comma lists, leaving out what is not set. A search
+ * goes as q, with its spaces tidied, so "dune " and "dune" share one cached answer.
+ */
+export const libraryParams = ({ sort, order, filters }: ListQuery, search = ''): Record<string, string> => ({
+  ...librarySearchParam(search),
   sort: sort === 'rank' || sort === 'popular' ? 'added' : sort,
   order,
   ...(filters.kinds?.length ? { kind: filters.kinds.join(',') } : {}),
@@ -143,6 +150,12 @@ export const libraryParams = ({ sort, order, filters }: ListQuery): Record<strin
   ...(filters.genres?.length ? { genre: filters.genres.join(',') } : {}),
   ...(filters.countries?.length ? { country: filters.countries.join(',') } : {}),
 });
+
+const librarySearchParam = (search: string): Record<string, string> => {
+  const q = search.replace(/\s+/g, ' ').trim().slice(0, MAX_LIBRARY_SEARCH);
+
+  return q ? { q } : {};
+};
 
 /** One title in a list, with what sorting and filtering need beyond the item itself. */
 export type ListRow = {

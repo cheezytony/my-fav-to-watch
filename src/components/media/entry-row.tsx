@@ -2,6 +2,7 @@ import { X } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
+import { PickMark } from '@/components/ui/pick-mark';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { LibraryEntry } from '@/types';
@@ -15,20 +16,29 @@ type EntryRowProps = {
   /** Shows a remove button beside the row. The caller asks before removing. */
   onRemove?: () => void;
   removing?: boolean;
+  /**
+   * While the list is picking rows, tapping the row picks it or lets it go instead of opening it,
+   * and a tick takes the remove button's place. `blocked` means no more can be picked.
+   */
+  pick?: { picked: boolean; onToggle: () => void; blocked?: boolean };
 };
 
-export const EntryRow = ({ entry, onPress, onRemove, removing = false }: EntryRowProps): ReactElement => {
+export const EntryRow = ({ entry, onPress, onRemove, removing = false, pick }: EntryRowProps): ReactElement => {
   const meta = KIND_META[entry.item.kind];
   const Icon = meta.icon;
   const isUnwatched = entry.status === 'unwatched';
+  const blocked = Boolean(pick?.blocked) && !pick?.picked;
 
   return (
-    <View style={[styles.row, onRemove ? styles.withRemove : null]}>
+    <View style={[styles.row, onRemove || pick ? styles.withRemove : null, pick?.picked && styles.picked]}>
       <PressableScale
         pressScale={MOTION.press.scale.card}
-        accessibilityRole="button"
+        accessibilityRole={pick ? 'checkbox' : 'button'}
+        accessibilityState={pick ? { checked: pick.picked, disabled: blocked } : undefined}
+        accessibilityHint={blocked ? 'You’ve picked the most one change takes.' : undefined}
         accessibilityLabel={`${entry.item.title}, ${meta.label}, ${statusLabel(entry.status, entry.item.kind)}`}
-        onPress={onPress}
+        disabled={blocked}
+        onPress={pick ? pick.onToggle : onPress}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
       >
         <Poster item={entry.item} width={56} showTitle={false} />
@@ -50,7 +60,8 @@ export const EntryRow = ({ entry, onPress, onRemove, removing = false }: EntryRo
           </View>
         </View>
       </PressableScale>
-      {onRemove ? (
+      {pick ? <PickMark picked={pick.picked} blocked={Boolean(pick.blocked)} /> : null}
+      {onRemove && !pick ? (
         <PressableScale
           pressScale={MOTION.press.scale.card}
           accessibilityRole="button"
@@ -78,6 +89,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border.glass,
   },
   withRemove: { paddingRight: SPACING.md },
+  picked: { borderColor: COLORS.action.positive },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.md },
   pressed: { opacity: 0.85 },
   remove: { width: 32, height: 32, borderRadius: SIZES.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },

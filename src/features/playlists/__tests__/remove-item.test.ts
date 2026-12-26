@@ -1,4 +1,4 @@
-import { removePlaylistItemConfirm, withoutPlaylistItem } from '@/features/playlists/remove-item';
+import { removePlaylistItemConfirm, withoutPlaylistItem, withoutPlaylistItems } from '@/features/playlists/remove-item';
 import type { ApiResult } from '@/hooks/use-api-request';
 import type { MediaItem, Playlist, PublicUser } from '@/types';
 
@@ -35,5 +35,12 @@ describe('removing a playlist title', () => {
   it('says everyone loses the title when the playlist is shared', () => {
     expect(removePlaylistItemConfirm('Heat', 'Friday films', 3).message).toContain('for everyone in it');
     expect(removePlaylistItemConfirm('Heat', 'Friday films', 1).message).not.toContain('everyone');
+  });
+
+  it('takes several titles out at once, the rest keeping their order', () => {
+    const before = playlist(['a', 'b', 'c', 'd']);
+
+    expect(withoutPlaylistItems(before, ['b', 'd', 'z']).data.items.map((each) => each.id)).toEqual(['a', 'c']);
+    expect(withoutPlaylistItems(before, ['z'])).toBe(before);
   });
 });

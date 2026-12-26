@@ -22,7 +22,10 @@ type ScreenProps = {
 
 export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true, header, footer, withTabBar = false, refreshControl }: ScreenProps): ReactElement => {
   const insets = useSafeAreaInsets();
-  const bottomPad = insets.bottom + (withTabBar ? SIZES.tabBarHeight + SPACING.xxl : SPACING.xxl);
+  // The floating tab bar covers the bottom of the screen: a footer sits above it, and the scroll
+  // content only needs room for it when there is no footer in between.
+  const tabBarRoom = withTabBar ? SIZES.tabBarHeight : 0;
+  const bottomPad = insets.bottom + (footer ? 0 : tabBarRoom) + SPACING.xxl;
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const offset = useSharedValue(0);
   const metrics = useRef({ offset: 0, content: 0, viewport: 0 });
@@ -72,7 +75,7 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
       ) : (
         <View style={[styles.fill, CONTAINERS.content, { paddingBottom: bottomPad }]}>{children}</View>
       )}
-      {footer ? <View style={[CONTAINERS.content, { paddingBottom: insets.bottom + SPACING.lg }]}>{footer}</View> : null}
+      {footer ? <View style={[CONTAINERS.content, { paddingBottom: insets.bottom + tabBarRoom + SPACING.lg }]}>{footer}</View> : null}
     </View>
   );
 };

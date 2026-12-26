@@ -11,6 +11,12 @@ export const removeEntryConfirm = (title: string): ConfirmRequest => ({
   tone: 'danger',
 });
 
+/** A cached library list without these entries. Lists without any of them come back as they were. */
+export const withoutListEntries = (result: ApiResult<LibraryEntry[]>, ids: readonly string[]): ApiResult<LibraryEntry[]> => {
+  const gone = new Set(ids);
+
+  return result.data.some((entry) => gone.has(entry.id)) ? { ...result, data: result.data.filter((entry) => !gone.has(entry.id)) } : result;
+};
+
 /** A cached library list without one entry. Lists without that entry come back as they were. */
-export const withoutListEntry = (result: ApiResult<LibraryEntry[]>, id: string): ApiResult<LibraryEntry[]> =>
-  result.data.some((entry) => entry.id === id) ? { ...result, data: result.data.filter((entry) => entry.id !== id) } : result;
+export const withoutListEntry = (result: ApiResult<LibraryEntry[]>, id: string): ApiResult<LibraryEntry[]> => withoutListEntries(result, [id]);

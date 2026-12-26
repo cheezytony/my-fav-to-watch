@@ -111,6 +111,9 @@ describe('filtering', () => {
 describe('library params', () => {
   it('sends the sort and each filter as a comma list', () => {
     expect(libraryParams(defaultQuery('added'))).toEqual({ sort: 'added', order: 'desc' });
+    expect(libraryParams(defaultQuery('added'), '  made   in lagos ')).toEqual({ q: 'made in lagos', sort: 'added', order: 'desc' });
+    expect(libraryParams(defaultQuery('added'), '   ')).toEqual({ sort: 'added', order: 'desc' });
+    expect(libraryParams(defaultQuery('added'), 'x'.repeat(150)).q).toHaveLength(100);
     expect(
       libraryParams({
         sort: 'rating',

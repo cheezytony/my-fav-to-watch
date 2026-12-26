@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronRight, Globe, Lock, Pencil } from 'lucide-react-native';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
@@ -15,15 +15,20 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { SearchField } from '@/components/ui/search-field';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
 import { useGroup, useLeaveGroup } from '@/hooks/api/use-groups';
 import { useSetGroupEditor } from '@/hooks/api/use-member-editors';
 import { canEditAs, editorIdsOf } from '@/features/members/editors';
+import { matchesText } from '@/features/lists/list-query';
 import type { PublicUser } from '@/types';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
+
+/** A group with this many playlists or more offers a search over them. */
+const GROUP_SEARCH_FROM = 4;
 
 const GroupScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -32,6 +37,7 @@ const GroupScreen = (): ReactElement => {
   const group = useGroup(id);
   const leave = useLeaveGroup();
   const setEditor = useSetGroupEditor();
+  const [search, setSearch] = useState('');
 
   if (group.isLoading) {
     return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading group" />}</Screen>;
@@ -49,6 +55,8 @@ const GroupScreen = (): ReactElement => {
   const isOwner = data.owner.id === user.id;
   const isMember = data.members.some((member) => member.id === user.id);
   const canEdit = isMember && canEditAs(data, user.id);
+  const searching = search.trim().length > 0;
+  const shownPlaylists = data.playlists.filter((playlist) => matchesText(search, [playlist.title]));
 
   const onEditorChange = (member: PublicUser, next: boolean): void => {
     setEditor.mutate(
@@ -148,6 +156,14 @@ const GroupScreen = (): ReactElement => {
         ) : null}
 
         <SectionTitle title="Group playlists" />
+        {data.playlists.length >= GROUP_SEARCH_FROM || searching ? (
+          <SearchField value={search} onChange={setSearch} placeholder="Search group playlists" accessibilityLabel={`Search ${data.name}’s playlists by name`} />
+        ) : null}
+        {data.playlists.length > 0 && shownPlaylists.length === 0 ? (
+          <AppText variant="caption" color={COLORS.text.secondary}>
+            {`No playlist in this group matches “${search.trim()}”.`}
+          </AppText>
+        ) : null}
         {data.playlists.length === 0 ? (
           <EmptyState
             illustration={<CassetteIllustration size={160} />}
@@ -155,8 +171,9 @@ const GroupScreen = (): ReactElement => {
             body={canEdit ? 'Start one for the group. Everyone here can find it.' : 'Playlists started for the group show up here.'}
           />
         ) : (
+          shownPlaylists.length > 0 && (
           <GlassSurface style={styles.list}>
-            {data.playlists.map((playlist, index) => {
+            {shownPlaylists.map((playlist, index) => {
               const VisibilityIcon = playlist.visibility === 'public' ? Globe : Lock;
 
               return (
@@ -178,6 +195,7 @@ const GroupScreen = (): ReactElement => {
               );
             })}
           </GlassSurface>
+          )
         )}
 
         <SectionTitle title="Members" />

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pencil, Share2, X } from 'lucide-react-native';
+import { ListPlus, Pencil, Plus, Share2, Trash2, X } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
@@ -9,6 +9,7 @@ import { AvatarStack } from '@/components/media/avatar';
 import { ListControls } from '@/components/media/list-controls';
 import { itemByline, KIND_META } from '@/components/media/kind-meta';
 import { Poster } from '@/components/media/poster';
+import { SelectAllToggle, SelectionAction, SelectionBar, SelectToggle } from '@/components/media/selection-controls';
 import { DetailHero } from '@/components/shared/detail-hero';
 import { MemberList } from '@/components/shared/member-list';
 import { SectionTitle } from '@/components/shared/section-title';
@@ -16,13 +17,20 @@ import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { GlassSurface } from '@/components/ui/glass-surface';
+import { PickMark } from '@/components/ui/pick-mark';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { SearchField } from '@/components/ui/search-field';
 import { Segmented } from '@/components/ui/segmented';
 import { SortableList } from '@/components/ui/sortable-list';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
-import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useReorderPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
+import { useAddEntries } from '@/hooks/api/use-library';
+import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useRemoveItemsFromPlaylist, useReorderPlaylist, useUpdatePlaylist } from '@/hooks/api/use-playlists';
+import { useSelection } from '@/hooks/use-selection';
+import { rememberItems } from '@/api/item-memory';
+import { openPlaylistPicker } from '@/features/catalog/open-picks';
+import { countTitles, itemMatches, libraryAddNotice, removeItemsConfirm } from '@/features/lists/selection';
 import { moveItem, rankLabel } from '@/features/playlists/move-item';
 import { removePlaylistItemConfirm } from '@/features/playlists/remove-item';
 import { applyListQuery, defaultQuery, facetsOf, hasListFilters, isRankedView, type ListQuery, type ListRow, PLAYLIST_SORTS } from '@/features/lists/list-query';
@@ -33,6 +41,8 @@ import { useSetPlaylistEditor } from '@/hooks/api/use-member-editors';
 import { canEditAs, editorIdsOf } from '@/features/members/editors';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 import { playlistLink } from '@/features/invites/invite-links';
+
+const itemKey = (item: MediaItem): string => item.id;
 
 const PlaylistScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -47,6 +57,10 @@ const PlaylistScreen = (): ReactElement => {
   const setEditor = useSetPlaylistEditor();
   const openTitle = useOpenTitle();
   const [query, setQuery] = useState<ListQuery>(() => defaultQuery('rank'));
+  const [search, setSearch] = useState('');
+  const selection = useSelection<MediaItem>(itemKey);
+  const removeItems = useRemoveItemsFromPlaylist();
+  const addToLibrary = useAddEntries();
 
   if (playlist.isLoading) {
     return <Screen header={<ScreenHeader back />}>{<LoadingState label="Loading playlist" />}</Screen>;
@@ -70,9 +84,12 @@ const PlaylistScreen = (): ReactElement => {
     addedAt: data.itemDetails?.[item.id]?.addedAt ?? data.updatedAt,
     rating: data.itemDetails?.[item.id]?.myRating ?? 0,
   }));
-  const shown = applyListQuery(rows, query);
-  const ranked = isRankedView(query);
+  const searching = search.trim().length > 0;
+  const shown = applyListQuery(rows, query).filter((row) => itemMatches(row.item, search));
+  const ranked = isRankedView(query) && !searching;
   const canMove = canEdit && data.items.length > 1;
+  const picked = selection.picked;
+  const busy = removeItems.isPending || addToLibrary.isPending;
 
   const onLeave = async (): Promise<void> => {
     const yes = await confirm({
@@ -129,6 +146,36 @@ const PlaylistScreen = (): ReactElement => {
     );
   };
 
+  const onAddPickedToLibrary = (): void => {
+    const chosen = [...picked];
+
+    rememberItems(chosen);
+    addToLibrary.mutate(
+      { itemIds: chosen.map((item) => item.id), rating: 0, note: '', isPublic: true },
+      {
+        onSuccess: (outcome) => notify(libraryAddNotice(outcome)),
+        onError: (error) => notify({ title: 'Couldn’t add those', body: error.message, tone: 'error' }),
+      },
+    );
+  };
+
+  const onRemovePicked = async (): Promise<void> => {
+    const chosen = [...picked];
+    const yes = await confirm(removeItemsConfirm(chosen, data.title, data.members.length));
+
+    if (!yes) {
+      return;
+    }
+
+    try {
+      await removeItems.mutateAsync({ id: data.id, itemIds: chosen.map((item) => item.id) });
+      selection.drop(chosen.map((item) => item.id));
+      notify({ title: `Removed from “${data.title}”`, body: countTitles(chosen.length, chosen[0]?.title), tone: 'info' });
+    } catch (error) {
+      notify({ title: 'Couldn’t remove those', body: (error as Error).message, tone: 'error' });
+    }
+  };
+
   const onMove = (from: number, to: number): void => {
     const itemIds = moveItem(
       data.items.map((item) => item.id),
@@ -164,6 +211,47 @@ const PlaylistScreen = (): ReactElement => {
   return (
     <Screen
       mesh="sunrise"
+      footer={
+        selection.selecting ? (
+          <SelectionBar items={[...picked]} onRemove={(itemId) => selection.drop([itemId])} onClear={selection.clear}>
+            <SelectionAction>
+              <Button
+                label={picked.length > 1 ? `Add ${picked.length} to library` : 'Add to library'}
+                tone="positive"
+                size="md"
+                icon={<Plus size={18} color={COLORS.text.inverse} />}
+                loading={addToLibrary.isPending}
+                disabled={busy}
+                onPress={onAddPickedToLibrary}
+              />
+            </SelectionAction>
+            <SelectionAction>
+              <Button
+                label="Add to playlist"
+                tone="light"
+                size="md"
+                icon={<ListPlus size={18} color={COLORS.text.primary} />}
+                disabled={busy}
+                onPress={() => openPlaylistPicker(picked)}
+              />
+            </SelectionAction>
+            {canEdit ? (
+              <SelectionAction>
+                <Button
+                  label="Remove from playlist"
+                  tone="light"
+                  size="md"
+                  icon={<Trash2 size={18} color={COLORS.text.primary} />}
+                  accessibilityLabel={`Remove ${countTitles(picked.length, picked[0]?.title)} from ${data.title}`}
+                  loading={removeItems.isPending}
+                  disabled={busy}
+                  onPress={() => void onRemovePicked()}
+                />
+              </SelectionAction>
+            ) : null}
+          </SelectionBar>
+        ) : undefined
+      }
       header={
         <ScreenHeader
           back
@@ -245,6 +333,23 @@ const PlaylistScreen = (): ReactElement => {
         ) : null}
 
         <SectionTitle title="Titles" />
+        {data.items.length > 0 ? (
+          <View style={styles.searchRow}>
+            {data.items.length > 1 ? (
+              <View style={styles.flex}>
+                <SearchField
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search this playlist"
+                  accessibilityLabel={`Search ${data.title} by title, artist, cast or album`}
+                />
+              </View>
+            ) : (
+              <View style={styles.flex} />
+            )}
+            <SelectToggle selection={selection} />
+          </View>
+        ) : null}
         {data.items.length > 1 ? (
           <ListControls
             query={query}
@@ -256,12 +361,20 @@ const PlaylistScreen = (): ReactElement => {
             ratingName="Your rating"
           />
         ) : null}
-        {canMove && !ranked ? (
+        {canMove && !ranked && !selection.selecting ? (
           <AppText variant="caption" color={COLORS.text.secondary}>
-            {hasListFilters(query.filters)
-              ? `Showing ${shown.length} of ${data.items.length}. To drag titles into a new order, clear the filters and sort by Rank, #1 first.`
+            {hasListFilters(query.filters) || searching
+              ? `Showing ${shown.length} of ${data.items.length}. To drag titles into a new order, clear the search and filters and sort by Rank, #1 first.`
               : 'To drag titles into a new order, sort by Rank, #1 first.'}
           </AppText>
+        ) : null}
+        {selection.selecting && shown.length > 1 ? (
+          <View style={styles.countRow}>
+            <AppText variant="caption" color={COLORS.text.secondary} style={styles.flex}>
+              {shown.length === data.items.length ? `${shown.length} titles` : `Showing ${shown.length} of ${data.items.length}`}
+            </AppText>
+            <SelectAllToggle selection={selection} rows={shown.map((row) => row.item)} />
+          </View>
         ) : null}
         {data.items.length === 0 ? (
           <EmptyState
@@ -273,20 +386,32 @@ const PlaylistScreen = (): ReactElement => {
           <EmptyState
             illustration={<CassetteIllustration size={160} />}
             title="Nothing matches"
-            body="No title in this playlist fits every filter you picked."
-            action={<Button label="Clear filters" tone="light" fullWidth={false} onPress={() => setQuery({ ...query, filters: {} })} />}
+            body={searching ? `No title in this playlist matches “${search.trim()}” and every filter you picked.` : 'No title in this playlist fits every filter you picked.'}
+            action={
+              <Button
+                label={searching ? 'Clear search and filters' : 'Clear filters'}
+                tone="light"
+                fullWidth={false}
+                onPress={() => {
+                  setSearch('');
+                  setQuery({ ...query, filters: {} });
+                }}
+              />
+            }
           />
         ) : (
           <GlassSurface style={styles.list}>
             <SortableList
               data={shown}
               keyOf={({ item }) => item.id}
-              enabled={canMove && ranked}
+              enabled={canMove && ranked && !selection.selecting}
               onMove={onMove}
               handleLabel={({ item }, position) => `Reorder ${item.title}, number ${position + 1}`}
               rowStyle={(position) => [styles.itemRow, position > 0 && styles.divider]}
               renderItem={({ item, rank: index }) => {
                 const meta = KIND_META[item.kind];
+                const isPicked = selection.isPicked(item.id);
+                const blocked = selection.full && !isPicked;
 
                 return (
                   <View style={styles.itemInner}>
@@ -295,10 +420,12 @@ const PlaylistScreen = (): ReactElement => {
                     </AppText>
                     <PressableScale
                       pressScale={MOTION.press.scale.card}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${item.title}. Open`}
+                      accessibilityRole={selection.selecting ? 'checkbox' : 'button'}
+                      accessibilityState={selection.selecting ? { checked: isPicked, disabled: blocked } : undefined}
+                      accessibilityLabel={selection.selecting ? item.title : `${item.title}. Open`}
+                      disabled={selection.selecting && blocked}
                       style={styles.itemMain}
-                      onPress={() => openTitle(item)}
+                      onPress={() => (selection.selecting ? selection.toggle(item) : openTitle(item))}
                     >
                       <Poster item={item} width={44} />
                       <View style={styles.flex}>
@@ -313,7 +440,8 @@ const PlaylistScreen = (): ReactElement => {
                         </AppText>
                       </View>
                     </PressableScale>
-                    {canEdit ? (
+                    {selection.selecting ? <PickMark picked={isPicked} blocked={selection.full} /> : null}
+                    {canEdit && !selection.selecting ? (
                       <PressableScale
                         pressScale={MOTION.press.scale.card}
                         accessibilityRole="button"
@@ -352,6 +480,8 @@ const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
   heroFooter: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
   actions: { flexDirection: 'row', gap: SPACING.sm },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 32 },
   flex: { flex: 1 },
   note: { borderRadius: SIZES.radius.lg, padding: SPACING.lg },
   list: { borderRadius: SIZES.radius.lg, paddingHorizontal: SPACING.md },

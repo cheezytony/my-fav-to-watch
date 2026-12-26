@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, Plus } from 'lucide-react-native';
+import { Bell, ListPlus, Plus, Trash2 } from 'lucide-react-native';
 import { type ReactElement, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
@@ -9,20 +9,30 @@ import { EntryRow } from '@/components/media/entry-row';
 import { KIND_META } from '@/components/media/kind-meta';
 import { KindStats } from '@/components/media/kind-stats';
 import { ListControls } from '@/components/media/list-controls';
+import { SelectAllToggle, SelectionAction, SelectionBar, SelectToggle } from '@/components/media/selection-controls';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { IconButton } from '@/components/ui/icon-button';
+import { SearchField } from '@/components/ui/search-field';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
-import { DEFAULT_LIBRARY_QUERY, useLibrary } from '@/hooks/api/use-library';
-import { EMPTY_FACETS, hasListFilters, LIBRARY_SORTS, type ListQuery, toggleFilter } from '@/features/lists/list-query';
+import { useSheets } from '@/context/sheet-context';
+import { DEFAULT_LIBRARY_QUERY, useLibrary, useRemoveEntries, useSetEntriesStatus } from '@/hooks/api/use-library';
+import { openPlaylistPicker } from '@/features/catalog/open-picks';
+import { EMPTY_FACETS, hasListFilters, LIBRARY_SORTS, type ListQuery, MAX_LIBRARY_SEARCH, toggleFilter } from '@/features/lists/list-query';
+import { countTitles, MARK_STATUS, markedNotice, markLabels, removeEntriesConfirm } from '@/features/lists/selection';
 import { useNotifications } from '@/hooks/api/use-people';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useRemoveFromLibrary } from '@/hooks/use-remove-from-library';
+import { useSelection } from '@/hooks/use-selection';
 import { COLORS, SPACING } from '@/theme';
-import type { MediaKind } from '@/types';
+import type { LibraryEntry, MediaKind } from '@/types';
 
 const KINDS = Object.keys(KIND_META) as MediaKind[];
+
+/** Library picks go by title, so a title found again by another search is the same pick. */
+const entryKey = (entry: LibraryEntry): string => entry.item.id;
 
 /** "No movies yet" for one kind picked, "Your shelf is empty" with nothing picked. */
 const emptyTitle = (kinds: MediaKind[] | undefined): string =>
@@ -30,13 +40,22 @@ const emptyTitle = (kinds: MediaKind[] | undefined): string =>
 
 const LibraryTab = (): ReactElement => {
   const user = useCurrentUser();
+  const { confirm, notify } = useSheets();
   const [query, setQuery] = useState<ListQuery>(DEFAULT_LIBRARY_QUERY);
+  const [search, setSearch] = useState('');
+  const settledSearch = useDebouncedValue(search.trim());
   const everything = useLibrary();
-  const library = useLibrary(query);
+  const library = useLibrary(query, settledSearch);
   const { kinds, ...otherFilters } = query.filters;
-  const narrowed = hasListFilters(otherFilters);
+  const searching = settledSearch.length > 0;
+  const narrowed = hasListFilters(otherFilters) || searching;
   const notifications = useNotifications();
   const { remove: removeEntry, removingId } = useRemoveFromLibrary();
+  const selection = useSelection<LibraryEntry>(entryKey);
+  const removeMany = useRemoveEntries();
+  const setStatus = useSetEntriesStatus();
+  const picked = selection.picked;
+  const marks = markLabels(picked.map((entry) => entry.item.kind));
   const unread = notifications.data?.data.filter((item) => !item.read).length ?? 0;
 
   const stats = useMemo(() => {
@@ -52,12 +71,100 @@ const LibraryTab = (): ReactElement => {
   const entries = library.data?.data ?? [];
   const total = library.data?.meta?.total ?? entries.length;
   const shownAll = total <= entries.length;
+  const busy = removeMany.isPending || setStatus.isPending;
+
+  const onMark = (mark: 'done' | 'notYet'): void => {
+    const chosen = [...picked];
+
+    setStatus.mutate(
+      { ids: chosen.map((entry) => entry.id), status: MARK_STATUS[mark] },
+      {
+        onSuccess: ({ missingIds }) => {
+          const gone = new Set(missingIds);
+
+          notify({ title: markedNotice(chosen.filter((entry) => !gone.has(entry.id)), mark), tone: 'success' });
+        },
+        onError: (error) => notify({ title: 'Couldn’t change that', body: error.message, tone: 'error' }),
+      },
+    );
+  };
+
+  const onRemovePicked = async (): Promise<void> => {
+    const chosen = [...picked];
+    const yes = await confirm(removeEntriesConfirm(chosen));
+
+    if (!yes) {
+      return;
+    }
+
+    try {
+      const { ids } = await removeMany.mutateAsync(chosen.map((entry) => entry.id));
+      const removed = new Set(ids);
+
+      selection.drop(chosen.filter((entry) => removed.has(entry.id)).map(entryKey));
+      notify({
+        title: 'Removed from your library',
+        body: countTitles(removed.size, chosen.find((entry) => removed.has(entry.id))?.item.title),
+        tone: 'info',
+      });
+    } catch (error) {
+      notify({ title: 'Couldn’t remove those', body: (error as Error).message, tone: 'error' });
+    }
+  };
 
   return (
     <Screen
       mesh="bloom"
       withTabBar
       refreshControl={<RefreshControl refreshing={library.isRefetching} onRefresh={() => void library.refetch()} tintColor={COLORS.action.active} />}
+      footer={
+        selection.selecting ? (
+          <SelectionBar items={picked.map((entry) => entry.item)} onRemove={(itemId) => selection.drop([itemId])} onClear={selection.clear}>
+            <SelectionAction>
+              <Button
+                label={picked.length > 1 ? `Add ${picked.length} to playlist` : 'Add to playlist'}
+                tone="positive"
+                size="md"
+                icon={<ListPlus size={18} color={COLORS.text.inverse} />}
+                disabled={busy}
+                onPress={() => openPlaylistPicker(picked.map((entry) => entry.item))}
+              />
+            </SelectionAction>
+            <SelectionAction>
+              <Button
+                label="Remove"
+                tone="light"
+                size="md"
+                icon={<Trash2 size={18} color={COLORS.text.primary} />}
+                accessibilityLabel={`Remove ${countTitles(picked.length, picked[0]?.item.title)} from your library`}
+                loading={removeMany.isPending}
+                disabled={busy}
+                onPress={() => void onRemovePicked()}
+              />
+            </SelectionAction>
+            <SelectionAction>
+              <Button
+                label={marks.done}
+                tone="light"
+                size="md"
+                loading={setStatus.isPending && setStatus.variables?.status === MARK_STATUS.done}
+                disabled={busy}
+                onPress={() => onMark('done')}
+              />
+            </SelectionAction>
+            <SelectionAction>
+              <Button
+                label={marks.notYet}
+                tone="light"
+                size="md"
+                loading={setStatus.isPending && setStatus.variables?.status === MARK_STATUS.notYet}
+                disabled={busy}
+                onPress={() => onMark('notYet')}
+              />
+            </SelectionAction>
+          </SelectionBar>
+        ) : undefined
+      }
       header={
         <ScreenHeader
           large
@@ -74,6 +181,17 @@ const LibraryTab = (): ReactElement => {
     >
       <View style={styles.stack}>
         <KindStats stats={stats} />
+        <View style={styles.searchRow}>
+          <View style={styles.flex}>
+            <SearchField
+              value={search}
+              onChange={(next) => setSearch(next.slice(0, MAX_LIBRARY_SEARCH))}
+              placeholder="Search your library"
+              accessibilityLabel="Search your library by title, artist, cast, album or note"
+            />
+          </View>
+          {(everything.data?.data.length ?? 0) > 0 ? <SelectToggle selection={selection} /> : null}
+        </View>
         <View style={styles.filters} accessibilityLabel="Filter library by type">
           <Chip label="Everything" selected={!kinds?.length} onPress={() => setQuery({ ...query, filters: otherFilters })} />
           {KINDS.map((kind) => (
@@ -95,17 +213,30 @@ const LibraryTab = (): ReactElement => {
         />
         {library.isLoading ? <LoadingState label="Loading your library" /> : null}
         {library.isError ? <ErrorState message={library.error.message} onRetry={() => void library.refetch()} /> : null}
-        {library.isSuccess && entries.length > 0 && (narrowed || !shownAll) ? (
-          <AppText variant="caption" color={COLORS.text.secondary}>
-            {shownAll ? `${total} ${total === 1 ? 'title matches' : 'titles match'}` : `Showing the first ${entries.length} of ${total}`}
-          </AppText>
+        {library.isSuccess && entries.length > 0 && (narrowed || !shownAll || selection.selecting) ? (
+          <View style={styles.countRow}>
+            <AppText variant="caption" color={COLORS.text.secondary} style={styles.flex}>
+              {shownAll ? `${total} ${total === 1 ? 'title matches' : 'titles match'}` : `Showing the first ${entries.length} of ${total}`}
+            </AppText>
+            <SelectAllToggle selection={selection} rows={entries} />
+          </View>
         ) : null}
         {library.isSuccess && entries.length === 0 && narrowed ? (
           <EmptyState
             illustration={<EmptyShelfIllustration size={200} />}
             title="Nothing matches"
-            body="No title in your library fits every filter you picked."
-            action={<Button label="Clear filters" tone="light" fullWidth={false} onPress={() => setQuery({ ...query, filters: {} })} />}
+            body={searching ? `No title in your library matches “${settledSearch}” and every filter you picked.` : 'No title in your library fits every filter you picked.'}
+            action={
+              <Button
+                label={searching ? 'Clear search and filters' : 'Clear filters'}
+                tone="light"
+                fullWidth={false}
+                onPress={() => {
+                  setSearch('');
+                  setQuery({ ...query, filters: {} });
+                }}
+              />
+            }
           />
         ) : null}
         {library.isSuccess && entries.length === 0 && !narrowed ? (
@@ -123,6 +254,11 @@ const LibraryTab = (): ReactElement => {
             onPress={() => router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } })}
             onRemove={() => void removeEntry(entry)}
             removing={removingId === entry.id}
+            pick={
+              selection.selecting
+                ? { picked: selection.isPicked(entryKey(entry)), onToggle: () => selection.toggle(entry), blocked: selection.full }
+                : undefined
+            }
           />
         ))}
       </View>
@@ -133,6 +269,9 @@ const LibraryTab = (): ReactElement => {
 const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 32 },
+  flex: { flex: 1 },
 });
 
 export default LibraryTab;

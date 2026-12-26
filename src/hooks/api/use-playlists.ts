@@ -1,7 +1,7 @@
 import { type UseMutationResult, type UseQueryResult, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, toApiError } from '@/api/client';
 import { QUERY_KEYS } from '@/api/query-keys';
-import { withoutPlaylistItem } from '@/features/playlists/remove-item';
+import { withoutPlaylistItem, withoutPlaylistItems } from '@/features/playlists/remove-item';
 import { type PlaylistsAddOutcome, settledPlaylists, sortPlaylistResults, withItemsInPlaylists, withoutItemsInPlaylist } from '@/features/playlists/add-to-playlists';
 import type { ApiEnvelope, ApiError, MediaItem, Playlist, Visibility } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
@@ -192,6 +192,58 @@ export const useRemoveFromPlaylist = (): UseMutationResult<Playlist, ApiError, R
 
       if (previous) {
         queryClient.setQueryData(key, withoutPlaylistItem(previous, itemId));
+      }
+
+      return { previous };
+    },
+    onError: (_error, { id }, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(QUERY_KEYS.playlists.detail(id), context.previous);
+      }
+    },
+    onSuccess: (playlist, { id }) => {
+      const key = QUERY_KEYS.playlists.detail(id);
+      const current = queryClient.getQueryData<ApiResult<Playlist>>(key);
+
+      queryClient.setQueryData<ApiResult<Playlist>>(key, { data: playlist, meta: current?.meta ?? null });
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.playlists.list }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
+      ]);
+    },
+  });
+};
+
+type RemoveItemsInput = { id: string; itemIds: string[] };
+
+/**
+ * Takes several picked titles out of a playlist in one call. They leave the list at once, the rest
+ * closing up, and come back if the server refuses.
+ */
+export const useRemoveItemsFromPlaylist = (): UseMutationResult<Playlist, ApiError, RemoveItemsInput, RemoveItemContext> => {
+  const queryClient = useQueryClient();
+
+  return useMutation<Playlist, ApiError, RemoveItemsInput, RemoveItemContext>({
+    mutationFn: async ({ id, itemIds }) => {
+      try {
+        const response = await api.post<ApiEnvelope<Playlist>>(`/playlists/${id}/items/remove`, { itemIds });
+
+        return response.data.data as Playlist;
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
+    onMutate: async ({ id, itemIds }) => {
+      const key = QUERY_KEYS.playlists.detail(id);
+
+      await queryClient.cancelQueries({ queryKey: key });
+
+      const previous = queryClient.getQueryData<ApiResult<Playlist>>(key);
+
+      if (previous) {
+        queryClient.setQueryData(key, withoutPlaylistItems(previous, itemIds));
       }
 
       return { previous };

@@ -15,3 +15,12 @@ export const withListEntryStatus = (result: ApiResult<LibraryEntry[]>, id: strin
   result.data.some((entry) => entry.id === id)
     ? { ...result, data: result.data.map((entry) => (entry.id === id ? { ...entry, status } : entry)) }
     : result;
+
+/** A cached library list with these entries' status changed. Lists without any of them come back as they were. */
+export const withListEntriesStatus = (result: ApiResult<LibraryEntry[]>, ids: readonly string[], status: EntryStatus): ApiResult<LibraryEntry[]> => {
+  const changed = new Set(ids);
+
+  return result.data.some((entry) => changed.has(entry.id))
+    ? { ...result, data: result.data.map((entry) => (changed.has(entry.id) ? { ...entry, status } : entry)) }
+    : result;
+};

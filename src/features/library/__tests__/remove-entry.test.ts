@@ -1,4 +1,4 @@
-import { removeEntryConfirm, withoutListEntry } from '@/features/library/remove-entry';
+import { removeEntryConfirm, withoutListEntries, withoutListEntry } from '@/features/library/remove-entry';
 import type { ApiResult } from '@/hooks/use-api-request';
 import type { LibraryEntry } from '@/types';
 
@@ -30,5 +30,12 @@ describe('removing a library entry', () => {
     const list: ApiResult<LibraryEntry[]> = { data: [entry('a')], meta: null };
 
     expect(withoutListEntry(list, 'z')).toBe(list);
+  });
+
+  it('takes several entries out at once and leaves lists without them alone', () => {
+    const list: ApiResult<LibraryEntry[]> = { data: [entry('a'), entry('b'), entry('c')], meta: null };
+
+    expect(withoutListEntries(list, ['a', 'c', 'z']).data.map((each) => each.id)).toEqual(['b']);
+    expect(withoutListEntries(list, ['z'])).toBe(list);
   });
 });

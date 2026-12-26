@@ -45,5 +45,6 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radius.pill,
     backgroundColor: COLORS.bg.surface,
   },
-  input: { flex: 1, ...TYPOGRAPHY.body, color: COLORS.text.primary, height: '100%' },
+  // The rounded box already shows where typing goes, so the web focus outline stays off, as in form inputs.
+  input: { flex: 1, ...TYPOGRAPHY.body, color: COLORS.text.primary, height: '100%', outlineStyle: 'none' } as object,
 });

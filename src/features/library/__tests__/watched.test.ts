@@ -1,5 +1,5 @@
 import { statusLabel, watchedActionLabel } from '@/components/media/kind-meta';
-import { toggledWatchStatus, withEntryStatus, withListEntryStatus } from '@/features/library/watched';
+import { toggledWatchStatus, withEntryStatus, withListEntriesStatus, withListEntryStatus } from '@/features/library/watched';
 import type { ApiResult } from '@/hooks/use-api-request';
 import type { LibraryEntry } from '@/types';
 
@@ -45,5 +45,12 @@ describe('watched status', () => {
 
     expect(next.data.map((item) => item.status)).toEqual(['finished', 'unwatched']);
     expect(withListEntryStatus(list, 'missing', 'unwatched')).toBe(list);
+  });
+
+  it('changes several entries at once and leaves lists without them alone', () => {
+    const list: ApiResult<LibraryEntry[]> = { data: [entry('a'), entry('b'), entry('c')], meta: null };
+
+    expect(withListEntriesStatus(list, ['a', 'c'], 'unwatched').data.map((each) => each.status)).toEqual(['unwatched', 'finished', 'unwatched']);
+    expect(withListEntriesStatus(list, ['z'], 'unwatched')).toBe(list);
   });
 });

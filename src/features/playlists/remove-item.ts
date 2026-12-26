@@ -14,8 +14,14 @@ export const removePlaylistItemConfirm = (title: string, playlistTitle: string, 
   tone: 'danger',
 });
 
-/** A cached playlist without one title, the rest keeping their order so the ranks close up. */
-export const withoutPlaylistItem = (result: ApiResult<Playlist>, itemId: string): ApiResult<Playlist> =>
-  result.data.items.some((item) => item.id === itemId)
-    ? { ...result, data: { ...result.data, items: result.data.items.filter((item) => item.id !== itemId) } }
+/** A cached playlist without these titles, the rest keeping their order so the ranks close up. */
+export const withoutPlaylistItems = (result: ApiResult<Playlist>, itemIds: readonly string[]): ApiResult<Playlist> => {
+  const gone = new Set(itemIds);
+
+  return result.data.items.some((item) => gone.has(item.id))
+    ? { ...result, data: { ...result.data, items: result.data.items.filter((item) => !gone.has(item.id)) } }
     : result;
+};
+
+/** A cached playlist without one title, the rest keeping their order so the ranks close up. */
+export const withoutPlaylistItem = (result: ApiResult<Playlist>, itemId: string): ApiResult<Playlist> => withoutPlaylistItems(result, [itemId]);

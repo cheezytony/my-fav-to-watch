@@ -24,8 +24,8 @@ import {
   fromBatchResult,
   mergeOutcomes,
 } from '@/features/library/add-entries';
-import { withoutListEntry } from '@/features/library/remove-entry';
-import { withEntryStatus, withListEntryStatus } from '@/features/library/watched';
+import { withoutListEntries } from '@/features/library/remove-entry';
+import { withEntryStatus, withListEntriesStatus, withListEntryStatus } from '@/features/library/watched';
 import { type CatalogResults, joinSearchPages } from '@/features/catalog/search-pages';
 import { defaultQuery, libraryParams, type ListQuery } from '@/features/lists/list-query';
 import type { ApiEnvelope, ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
@@ -37,9 +37,9 @@ type KindFilter = MediaKind | 'all';
 /** Newest first with no filters, as the library has always opened. */
 export const DEFAULT_LIBRARY_QUERY: ListQuery = defaultQuery('added');
 
-/** The first 100 library entries that pass the query's filters, in its order. */
-export const useLibrary = (query: ListQuery = DEFAULT_LIBRARY_QUERY): UseQueryResult<ApiResult<LibraryEntry[]>, ApiError> => {
-  const params = libraryParams(query);
+/** The first 100 library entries that pass the query's filters and the search, in its order. The server searches. */
+export const useLibrary = (query: ListQuery = DEFAULT_LIBRARY_QUERY, search = ''): UseQueryResult<ApiResult<LibraryEntry[]>, ApiError> => {
+  const params = libraryParams(query, search);
 
   return useApiRequest<LibraryEntry[]>({
     key: QUERY_KEYS.library.list(params),
@@ -217,7 +217,7 @@ export const useRemoveEntry = (): UseMutationResult<{ id: string }, ApiError, st
 
       lists.forEach(([key, list]) => {
         if (list) {
-          queryClient.setQueryData(key, withoutListEntry(list, id));
+          queryClient.setQueryData(key, withoutListEntries(list, [id]));
         }
       });
 
@@ -285,6 +285,99 @@ export const useSetWatchStatus = (): UseMutationResult<LibraryEntry, ApiError, W
         queryClient.setQueryData(QUERY_KEYS.library.entry(id), context.entry);
       }
 
+      context?.lists.forEach(([key, list]) => queryClient.setQueryData(key, list));
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.library.all }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
+      ]);
+    },
+  });
+};
+
+/** What a change to several entries did: the entries it changed, and picks no longer in the library. */
+export type ChangeEntriesResult = { ids: string[]; missingIds: string[] };
+
+type ListsContext = { lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][] };
+
+/**
+ * Removes up to 100 entries in one call. They leave every library list at once and come back if the
+ * server refuses.
+ */
+export const useRemoveEntries = (): UseMutationResult<ChangeEntriesResult, ApiError, string[], ListsContext> => {
+  const queryClient = useQueryClient();
+  const listsKey = [...QUERY_KEYS.library.all, 'list'];
+
+  return useMutation<ChangeEntriesResult, ApiError, string[], ListsContext>({
+    mutationFn: async (ids) => {
+      try {
+        const response = await api.post<ApiEnvelope<ChangeEntriesResult>>('/library/batch/remove', { ids });
+
+        return response.data.data as ChangeEntriesResult;
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey: listsKey });
+
+      const lists = queryClient.getQueriesData<ApiResult<LibraryEntry[]>>({ queryKey: listsKey });
+
+      lists.forEach(([key, list]) => {
+        if (list) {
+          queryClient.setQueryData(key, withoutListEntries(list, ids));
+        }
+      });
+
+      return { lists };
+    },
+    onError: (_error, _ids, context) => {
+      context?.lists.forEach(([key, list]) => queryClient.setQueryData(key, list));
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.library.all }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
+      ]);
+    },
+  });
+};
+
+export type EntriesStatusInput = { ids: string[]; status: EntryStatus };
+
+/**
+ * Gives up to 100 entries the same status in one call, such as marking them all watched. Every
+ * library list changes at once and goes back if the server refuses.
+ */
+export const useSetEntriesStatus = (): UseMutationResult<ChangeEntriesResult, ApiError, EntriesStatusInput, ListsContext> => {
+  const queryClient = useQueryClient();
+  const listsKey = [...QUERY_KEYS.library.all, 'list'];
+
+  return useMutation<ChangeEntriesResult, ApiError, EntriesStatusInput, ListsContext>({
+    mutationFn: async (input) => {
+      try {
+        const response = await api.patch<ApiEnvelope<ChangeEntriesResult>>('/library/batch', input);
+
+        return response.data.data as ChangeEntriesResult;
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
+    onMutate: async ({ ids, status }) => {
+      await queryClient.cancelQueries({ queryKey: listsKey });
+
+      const lists = queryClient.getQueriesData<ApiResult<LibraryEntry[]>>({ queryKey: listsKey });
+
+      lists.forEach(([key, list]) => {
+        if (list) {
+          queryClient.setQueryData(key, withListEntriesStatus(list, ids, status));
+        }
+      });
+
+      return { lists };
+    },
+    onError: (_error, _input, context) => {
       context?.lists.forEach(([key, list]) => queryClient.setQueryData(key, list));
     },
     onSettled: async () => {
