@@ -69,29 +69,48 @@ export const sortPlaylistResults = (playlistIds: readonly string[], results: rea
     { added: [], failed: [] },
   );
 
-const playlistCount = (count: number): string => `${count} ${count === 1 ? 'playlist' : 'playlists'}`;
+/** The titles a playlist doesn't hold yet: the ones a tap on it would add, and its undo would take back out. */
+export const missingItemIds = (playlist: Playlist | undefined, itemIds: readonly string[]): string[] => {
+  const held = new Set((playlist?.items ?? []).map((item) => item.id));
 
-/** The button under the playlist picker: how many playlists it will add the title to. */
-export const addToPlaylistsLabel = (count: number): string => (count > 0 ? `Add to ${playlistCount(count)}` : 'Add to playlists');
+  return itemIds.filter((id) => !held.has(id));
+};
 
-/** The lines shown after a save: which playlists took the title, or titles, and which didn't. */
-export const playlistsAddMessages = (
-  outcome: PlaylistsAddOutcome,
-  titleOf: (playlistId: string) => string | undefined,
-  itemCount = 1,
-): { success?: string; error?: string } => {
-  const names = (ids: string[]): string =>
-    ids
-      .map((id) => titleOf(id))
-      .filter((name): name is string => Boolean(name))
-      .map((name) => `“${name}”`)
-      .join(', ');
-  const success = outcome.added.length > 0 ? `Added to ${names(outcome.added.map((playlist) => playlist.id)) || playlistCount(outcome.added.length)}.` : undefined;
-  const failedNames = names(outcome.failed.map((failure) => failure.playlistId));
-  const error =
-    outcome.failed.length > 0
-      ? `Couldn’t add ${itemCount > 1 ? 'them' : 'it'} to ${failedNames || playlistCount(outcome.failed.length)}. ${outcome.failed[0]?.error.message ?? ''}`.trim()
-      : undefined;
+/** The playlists with some titles taken out of one of them, the rest keeping their order. */
+export const withoutItemsInPlaylist = (playlists: readonly Playlist[], playlistId: string, itemIds: readonly string[]): Playlist[] => {
+  const gone = new Set(itemIds);
 
-  return { ...(success ? { success } : {}), ...(error ? { error } : {}) };
+  return playlists.map((playlist) =>
+    playlist.id === playlistId && playlist.items.some((item) => gone.has(item.id))
+      ? { ...playlist, items: playlist.items.filter((item) => !gone.has(item.id)) }
+      : playlist,
+  );
+};
+
+/** Where one playlist stands in the picker after the person tapped it. */
+export type PlaylistTapState =
+  | { kind: 'adding' }
+  | { kind: 'added'; itemIds: string[] }
+  | { kind: 'removing'; itemIds: string[] };
+
+/** What the last tap in the picker did, for the line under it. */
+export type PlaylistTapNote =
+  | { kind: 'added' | 'removed'; playlistTitle: string; count: number }
+  | { kind: 'add-failed' | 'remove-failed'; playlistTitle: string; count: number; message: string };
+
+/** The line under the picker after the last tap: what just went in or came out, or what went wrong. */
+export const playlistTapMessage = (note: PlaylistTapNote): { success?: string; error?: string } => {
+  const them = note.count > 1 ? 'them' : 'it';
+  const name = `“${note.playlistTitle}”`;
+
+  switch (note.kind) {
+    case 'added':
+      return { success: `Added to ${name}. Tap it again to take ${them} back out.` };
+    case 'removed':
+      return { success: `Took ${them} back out of ${name}.` };
+    case 'add-failed':
+      return { error: `Couldn’t add ${them} to ${name}. ${note.message}`.trim() };
+    case 'remove-failed':
+      return { error: `Couldn’t take ${them} out of ${name}. ${note.message}`.trim() };
+  }
 };

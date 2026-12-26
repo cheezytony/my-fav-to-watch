@@ -1,10 +1,11 @@
 import {
-  addToPlaylistsLabel,
-  playlistsAddMessages,
+  missingItemIds,
   playlistsHolding,
+  playlistTapMessage,
   settledPlaylists,
   sortPlaylistResults,
   withItemsInPlaylists,
+  withoutItemsInPlaylist,
 } from '@/features/playlists/add-to-playlists';
 import type { ApiError, MediaItem, Playlist } from '@/types';
 
@@ -96,37 +97,45 @@ describe('settledPlaylists', () => {
   });
 });
 
-describe('addToPlaylistsLabel', () => {
-  it('counts the playlists', () => {
-    expect(addToPlaylistsLabel(0)).toBe('Add to playlists');
-    expect(addToPlaylistsLabel(1)).toBe('Add to 1 playlist');
-    expect(addToPlaylistsLabel(3)).toBe('Add to 3 playlists');
+describe('missingItemIds', () => {
+  it('keeps only the titles the playlist doesn’t hold, in the order given', () => {
+    expect(missingItemIds(playlist('a', ['x']), ['y', 'x', 'z'])).toEqual(['y', 'z']);
+    expect(missingItemIds(undefined, ['y'])).toEqual(['y']);
   });
 });
 
-describe('playlistsAddMessages', () => {
-  const titleOf = (id: string): string | undefined => (id === 'z' ? undefined : `List ${id}`);
+describe('withoutItemsInPlaylist', () => {
+  it('takes the titles out of that playlist only, keeping the order of the rest', () => {
+    const lists = [playlist('a', ['x', 'y', 'z']), playlist('b', ['x'])];
+    const next = withoutItemsInPlaylist(lists, 'a', ['x', 'z']);
 
-  it('names the playlists that took the title', () => {
-    expect(playlistsAddMessages({ added: [playlist('a'), playlist('b')], failed: [] }, titleOf)).toEqual({ success: 'Added to “List a”, “List b”.' });
+    expect(next[0]?.items.map((entry) => entry.id)).toEqual(['y']);
+    expect(next[1]).toBe(lists[1]);
   });
 
-  it('says which ones refused, and why', () => {
-    expect(playlistsAddMessages({ added: [playlist('a')], failed: [{ playlistId: 'b', error: refused }] }, titleOf)).toEqual({
-      success: 'Added to “List a”.',
-      error: 'Couldn’t add it to “List b”. You aren’t in that playlist.',
+  it('leaves a playlist alone when it holds none of them', () => {
+    const lists = [playlist('a', ['x'])];
+
+    expect(withoutItemsInPlaylist(lists, 'a', ['q'])[0]).toBe(lists[0]);
+  });
+});
+
+describe('playlistTapMessage', () => {
+  it('says what went in, and how to undo it', () => {
+    expect(playlistTapMessage({ kind: 'added', playlistTitle: 'Road trip', count: 1 })).toEqual({ success: 'Added to “Road trip”. Tap it again to take it back out.' });
+    expect(playlistTapMessage({ kind: 'added', playlistTitle: 'Road trip', count: 3 })).toEqual({ success: 'Added to “Road trip”. Tap it again to take them back out.' });
+  });
+
+  it('says what came back out', () => {
+    expect(playlistTapMessage({ kind: 'removed', playlistTitle: 'Road trip', count: 2 })).toEqual({ success: 'Took them back out of “Road trip”.' });
+  });
+
+  it('passes on why a tap failed', () => {
+    expect(playlistTapMessage({ kind: 'add-failed', playlistTitle: 'Road trip', count: 1, message: refused.message })).toEqual({
+      error: 'Couldn’t add it to “Road trip”. You aren’t in that playlist.',
     });
-  });
-
-  it('speaks of several titles as them', () => {
-    expect(playlistsAddMessages({ added: [], failed: [{ playlistId: 'b', error: refused }] }, titleOf, 3)).toEqual({
-      error: 'Couldn’t add them to “List b”. You aren’t in that playlist.',
-    });
-  });
-
-  it('falls back to a count when a name is unknown', () => {
-    expect(playlistsAddMessages({ added: [], failed: [{ playlistId: 'z', error: refused }] }, titleOf)).toEqual({
-      error: 'Couldn’t add it to 1 playlist. You aren’t in that playlist.',
+    expect(playlistTapMessage({ kind: 'remove-failed', playlistTitle: 'Road trip', count: 2, message: 'Network is down.' })).toEqual({
+      error: 'Couldn’t take them out of “Road trip”. Network is down.',
     });
   });
 });

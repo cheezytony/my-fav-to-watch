@@ -2,7 +2,7 @@ import { type UseMutationResult, type UseQueryResult, useMutation, useQueryClien
 import { api, toApiError } from '@/api/client';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { withoutPlaylistItem } from '@/features/playlists/remove-item';
-import { type PlaylistsAddOutcome, settledPlaylists, sortPlaylistResults, withItemsInPlaylists } from '@/features/playlists/add-to-playlists';
+import { type PlaylistsAddOutcome, settledPlaylists, sortPlaylistResults, withItemsInPlaylists, withoutItemsInPlaylist } from '@/features/playlists/add-to-playlists';
 import type { ApiEnvelope, ApiError, MediaItem, Playlist, Visibility } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
@@ -106,6 +106,52 @@ export const useAddToPlaylists = (): UseMutationResult<PlaylistsAddOutcome, ApiE
 
       if (current && context?.previous) {
         queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, { ...current, data: settledPlaylists(current.data, context.previous.data, outcome) });
+      }
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.playlists.all }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
+      ]);
+    },
+  });
+};
+
+type TakeBackInput = { playlistId: string; itemIds: string[] };
+
+/**
+ * Takes titles that were just added back out of one playlist: the undo in the playlist picker.
+ * They leave the playlist at once and come back if the server refuses. Each title is its own
+ * request, one after another, so the playlist's order stays the same for the rest.
+ */
+export const useTakeBackFromPlaylist = (): UseMutationResult<void, ApiError, TakeBackInput, AddToPlaylistsContext> => {
+  const queryClient = useQueryClient();
+  const listKey = QUERY_KEYS.playlists.list;
+
+  return useMutation<void, ApiError, TakeBackInput, AddToPlaylistsContext>({
+    mutationFn: async ({ playlistId, itemIds }) => {
+      for (const itemId of itemIds) {
+        try {
+          await api.delete(`/playlists/${playlistId}/items/${itemId}`);
+        } catch (error) {
+          throw toApiError(error);
+        }
+      }
+    },
+    onMutate: async ({ playlistId, itemIds }) => {
+      await queryClient.cancelQueries({ queryKey: listKey });
+
+      const previous = queryClient.getQueryData<ApiResult<Playlist[]>>(listKey);
+
+      if (previous) {
+        queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, { ...previous, data: withoutItemsInPlaylist(previous.data, playlistId, itemIds) });
+      }
+
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(listKey, context.previous);
       }
     },
     onSettled: async () => {

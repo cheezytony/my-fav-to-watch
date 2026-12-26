@@ -1,0 +1,105 @@
+import { useCallback, useRef, useState } from 'react';
+import { rememberItems } from '@/api/item-memory';
+import { missingItemIds, type PlaylistTapNote, type PlaylistTapState } from '@/features/playlists/add-to-playlists';
+import { useAddToPlaylists, useTakeBackFromPlaylist } from '@/hooks/api/use-playlists';
+import type { ApiError, MediaItem, Playlist } from '@/types';
+
+export type PlaylistTaps = {
+  /** Playlists tapped in this picker, by id: going in, in, or coming back out. */
+  states: ReadonlyMap<string, PlaylistTapState>;
+  /** What the last tap did. */
+  note: PlaylistTapNote | null;
+  /** Adds the titles to the playlist, or, when this picker just added them, takes them back out. */
+  tap: (playlist: Playlist) => void;
+};
+
+const FALLBACK_ERROR = 'Something went wrong. Try again.';
+
+/**
+ * The playlist picker's taps: a tap puts the titles in that playlist at once, and a second tap on
+ * the same playlist takes back out only the titles the first tap added. A playlist that is busy
+ * ignores taps until its answer is in.
+ */
+export const usePlaylistTaps = (items: readonly MediaItem[]): PlaylistTaps => {
+  const add = useAddToPlaylists();
+  const takeBack = useTakeBackFromPlaylist();
+  const [states, setStates] = useState<ReadonlyMap<string, PlaylistTapState>>(new Map());
+  const [note, setNote] = useState<PlaylistTapNote | null>(null);
+  // Read inside tap so two quick taps on one playlist see each other.
+  const statesRef = useRef(states);
+
+  const setState = useCallback((playlistId: string, state: PlaylistTapState | null): void => {
+    const next = new Map(statesRef.current);
+
+    if (state) {
+      next.set(playlistId, state);
+    } else {
+      next.delete(playlistId);
+    }
+
+    statesRef.current = next;
+    setStates(next);
+  }, []);
+
+  const tap = useCallback(
+    (playlist: Playlist): void => {
+      const current = statesRef.current.get(playlist.id);
+      const playlistTitle = playlist.title;
+
+      if (current?.kind === 'adding' || current?.kind === 'removing') {
+        return;
+      }
+
+      if (current?.kind === 'added') {
+        const { itemIds } = current;
+
+        setState(playlist.id, { kind: 'removing', itemIds });
+        // mutateAsync, not mutate: each tap keeps its own answer when several playlists are busy at once.
+        takeBack.mutateAsync({ playlistId: playlist.id, itemIds }).then(
+          () => {
+            setState(playlist.id, null);
+            setNote({ kind: 'removed', playlistTitle, count: itemIds.length });
+          },
+          (error: ApiError) => {
+            setState(playlist.id, { kind: 'added', itemIds });
+            setNote({ kind: 'remove-failed', playlistTitle, count: itemIds.length, message: error.message || FALLBACK_ERROR });
+          },
+        );
+
+        return;
+      }
+
+      const fresh = missingItemIds(playlist, items.map((item) => item.id));
+      const freshItems = items.filter((item) => fresh.includes(item.id));
+
+      if (freshItems.length === 0) {
+        return;
+      }
+
+      rememberItems([...freshItems]);
+      setState(playlist.id, { kind: 'adding' });
+      add.mutateAsync({ items: freshItems, playlistIds: [playlist.id] }).then(
+        (outcome) => {
+          const failure = outcome.failed[0];
+
+          if (failure) {
+            setState(playlist.id, null);
+            setNote({ kind: 'add-failed', playlistTitle, count: freshItems.length, message: failure.error.message || FALLBACK_ERROR });
+
+            return;
+          }
+
+          setState(playlist.id, { kind: 'added', itemIds: fresh });
+          setNote({ kind: 'added', playlistTitle, count: fresh.length });
+        },
+        (error: ApiError) => {
+          setState(playlist.id, null);
+          setNote({ kind: 'add-failed', playlistTitle, count: freshItems.length, message: error.message || FALLBACK_ERROR });
+        },
+      );
+    },
+    [add, items, setState, takeBack],
+  );
+
+  return { states, note, tap };
+};
