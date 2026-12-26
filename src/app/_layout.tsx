@@ -60,6 +60,7 @@ const RootStack = (): ReactElement => (
     <BlankStack.Screen name="sheets/notifications" options={sheetTransition({ snapPoints: SHEET_SNAPS.notifications })} />
     <BlankStack.Screen name="sheets/edit-profile" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/create-account" options={sheetTransition()} />
+    <BlankStack.Screen name="sheets/passkeys" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/confirm" options={sheetTransition({ blocking: true })} />
     <BlankStack.Screen name="sheets/notice" options={sheetTransition()} />
     <BlankStack.Screen name="+not-found" />

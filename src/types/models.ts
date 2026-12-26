@@ -36,12 +36,25 @@ export type User = {
   name: string;
   bio: string;
   email?: string;
-  /** False while the profile lives only on this device, with no email and password yet. */
+  /** False while the profile lives only on this device, with neither a password nor a passkey yet. */
   hasAccount: boolean;
+  /** Older stored sessions lack these until the profile is fetched again. */
+  hasPassword?: boolean;
+  passkeyCount?: number;
   favoriteGenres: string[];
   avatarPalette: [string, string];
   isProfilePublic: boolean;
   createdAt: string;
+};
+
+/** One of the person's passkeys. The key itself never leaves their device. */
+export type Passkey = {
+  id: string;
+  name: string;
+  /** Synced across their devices by a password manager, such as iCloud Keychain. */
+  synced: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
 };
 
 export type PublicUser = Pick<User, 'id' | 'handle' | 'name' | 'bio' | 'avatarPalette' | 'favoriteGenres'>;

@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
+import { PasskeySignInButton } from '@/components/auth/passkey-sign-in-button';
 import { applyApiError, Form, FormField, FormStatus, SubmitButton, TextInputField } from '@/components/form';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/context/auth-context';
+import { type SessionPayload, useAuth } from '@/context/auth-context';
+import { canUsePasskeys } from '@/features/auth/passkeys';
 import { openLibrary } from '@/features/invites/open-library';
 import { SIGN_IN_SCHEMA } from '@/features/onboarding/schemas';
 import { StepShell, backOr } from '@/features/onboarding/step-shell';
@@ -15,21 +17,23 @@ const SignInScreen = (): ReactElement => {
   const { startSession } = useAuth();
   const login = useLogin();
 
+  const finishSignIn = async (session: SessionPayload): Promise<void> => {
+    await startSession(session);
+
+    if (router.canDismiss()) {
+      router.dismissAll();
+    }
+
+    await openLibrary();
+  };
+
   return (
     <Form<SignInValues>
       initialValues={{ email: '', password: '' }}
       validationSchema={SIGN_IN_SCHEMA}
       onSubmit={async (values, helpers) => {
         try {
-          const session = await login.mutateAsync({ email: values.email.trim().toLowerCase(), password: values.password });
-
-          await startSession(session);
-
-          if (router.canDismiss()) {
-            router.dismissAll();
-          }
-
-          await openLibrary();
+          await finishSignIn(await login.mutateAsync({ email: values.email.trim().toLowerCase(), password: values.password }));
         } catch (error) {
           applyApiError(helpers, error as ApiError);
         }
@@ -39,10 +43,11 @@ const SignInScreen = (): ReactElement => {
         mesh="ember"
         base="ember"
         title="Welcome back"
-        body="Sign in with the email and password on your account."
+        body={canUsePasskeys() ? 'Use a passkey, or the email and password on your account.' : 'Sign in with the email and password on your account.'}
         footer={
           <>
             <SubmitButton label="Sign in" />
+            <PasskeySignInButton onSignedIn={finishSignIn} />
             <Button label="Back" tone="negative" onPress={() => backOr('/welcome')} />
           </>
         }

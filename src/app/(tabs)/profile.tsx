@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { LogOut } from 'lucide-react-native';
+import { KeyRound, LogOut } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/layout/screen';
@@ -12,6 +12,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
 import { useAuth, useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
+import { canUsePasskeys } from '@/features/auth/passkeys';
 import { useProfile } from '@/hooks/api/use-people';
 import { COLORS, SIZES, SPACING } from '@/theme';
 
@@ -21,19 +22,32 @@ const ProfileTab = (): ReactElement => {
   const { confirm } = useSheets();
   const profile = useProfile(user.handle);
 
+  const hasPassword = user.hasPassword ?? Boolean(user.hasAccount && user.email);
+  const passkeyCount = user.passkeyCount ?? 0;
+
+  const signBackIn = (): string => {
+    if (hasPassword && passkeyCount > 0) {
+      return `You can sign back in any time with a passkey, or with ${user.email ?? 'your email'} and your password.`;
+    }
+
+    return hasPassword
+      ? `You can sign back in any time with ${user.email ?? 'your email'} and your password.`
+      : 'You can sign back in any time with your passkey.';
+  };
+
   const onSignOut = async (): Promise<void> => {
     const yes = await confirm(
       user.hasAccount
         ? {
             title: 'Sign out?',
-            message: `You can sign back in any time with ${user.email ?? 'your email'} and your password.`,
+            message: signBackIn(),
             confirmLabel: 'Sign out',
             cancelLabel: 'Stay signed in',
             tone: 'positive',
           }
         : {
             title: 'Sign out and lose this profile?',
-            message: 'Your profile only lives on this device. Without an email and password there is no way back in after you sign out. Create an account first to keep it.',
+            message: 'Your profile only lives on this device. Without a password or a passkey there is no way back in after you sign out. Create an account first to keep it.',
             confirmLabel: 'Sign out anyway',
             cancelLabel: 'Keep my profile',
             tone: 'danger',
@@ -63,7 +77,14 @@ const ProfileTab = (): ReactElement => {
         <ScreenHeader
           title={user.isProfilePublic ? 'Your public profile' : 'Your profile (private)'}
           subtitle={user.isProfilePublic ? 'This is what friends see.' : 'Only you can see this until you make it public.'}
-          right={<IconButton label="Sign out" icon={<LogOut size={20} color={COLORS.text.primary} />} onPress={() => void onSignOut()} />}
+          right={
+            <View style={styles.headerActions}>
+              {passkeyCount > 0 || canUsePasskeys() ? (
+                <IconButton label="Passkeys" icon={<KeyRound size={20} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/passkeys')} />
+              ) : null}
+              <IconButton label="Sign out" icon={<LogOut size={20} color={COLORS.text.primary} />} onPress={() => void onSignOut()} />
+            </View>
+          }
         />
       }
     >
@@ -71,9 +92,14 @@ const ProfileTab = (): ReactElement => {
         <GlassSurface style={styles.account}>
           <AppText variant="heading">Keep your profile safe</AppText>
           <AppText variant="body" color={COLORS.text.secondary}>
-            Right now your library lives on this device only. Add an email and password to sign in on your other devices.
+            {canUsePasskeys()
+              ? 'Right now your library lives on this device only. Add a passkey, or an email and password, to sign in on your other devices.'
+              : 'Right now your library lives on this device only. Add an email and password to sign in on your other devices.'}
           </AppText>
-          <Button label="Create an account" tone="positive" size="md" onPress={() => router.push('/sheets/create-account')} />
+          {canUsePasskeys() ? (
+            <Button label="Add a passkey" tone="positive" size="md" icon={<KeyRound size={18} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/passkeys')} />
+          ) : null}
+          <Button label={canUsePasskeys() ? 'Use email and password' : 'Create an account'} tone={canUsePasskeys() ? 'light' : 'positive'} size="md" onPress={() => router.push('/sheets/create-account')} />
         </GlassSurface>
       )}
       {profile.isLoading ? <LoadingState label="Loading your profile" /> : null}
@@ -100,6 +126,7 @@ const ProfileTab = (): ReactElement => {
 const styles = StyleSheet.create({
   account: { borderRadius: SIZES.radius.lg, padding: SPACING.lg, gap: SPACING.sm, marginBottom: SPACING.lg },
   actions: { flex: 1, flexDirection: 'row', gap: 8 },
+  headerActions: { flexDirection: 'row', gap: SPACING.sm },
   flex: { flex: 1 },
 });
 

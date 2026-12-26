@@ -7,6 +7,7 @@ export type {
   LibraryEntry,
   MediaItem,
   MediaKind,
+  Passkey,
   Playlist,
   PublicProfile,
   PublicUser,
