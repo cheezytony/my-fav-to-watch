@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { coverStyle } from '@/api/cover-style';
 import { countryName } from '@/api/links-api';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { AddToLibraryButton } from '@/components/media/add-to-library-button';
@@ -51,9 +52,10 @@ const TitleScreen = (): ReactElement => {
     return <Screen header={<ScreenHeader back />}><TitlePageSkeleton label="Loading title" /></Screen>;
   }
 
-  if (details.isError || !details.data) {
+  // Only with nothing to show: a refresh that fails keeps the page and says so in a notice.
+  if (!details.data) {
     return (
-      <Screen header={<ScreenHeader back />}>
+      <Screen header={<ScreenHeader back />} refresh={[QUERY_KEYS.browse.title(id)]}>
         <ErrorState message={details.error?.message ?? 'We couldn’t open this title.'} onRetry={() => void details.refetch()} />
       </Screen>
     );
@@ -62,9 +64,11 @@ const TitleScreen = (): ReactElement => {
   const { item, people, album, tracks } = details.data;
   const groups = groupCredits(people);
   const albumArtist = item.creator;
+  // The title, where it plays, and whether it's already in the library.
+  const refresh = [QUERY_KEYS.browse.title(id), QUERY_KEYS.mediaLinksOf(item.id), QUERY_KEYS.library.all];
 
   return (
-    <Screen mesh="sunrise" header={<ScreenHeader back />} footer={tracks.length ? <PickBar picks={picks} /> : undefined}>
+    <Screen mesh="sunrise" refresh={refresh} header={<ScreenHeader back />} footer={tracks.length ? <PickBar picks={picks} /> : undefined}>
       <Stagger style={styles.stack}>
         <View style={styles.head}>
           <Poster item={item} width={112} />
