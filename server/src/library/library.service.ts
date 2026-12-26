@@ -2,15 +2,21 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, type Repository, type SelectQueryBuilder } from 'typeorm';
 import { ConflictException, NotFoundException } from '../common/errors/app-exceptions.js';
+import { containsPattern, FOLD_FROM, FOLD_TO, searchWords } from '../common/search/fold-text.js';
 import { type Page, type PageMeta, pageMeta } from '../common/pagination/pagination.js';
 import { MediaItemsService } from '../media/media-items.service.js';
-import type { AddEntriesDto, AddEntryDto, UpdateEntryDto } from './dto/library.dto.js';
+import type { AddEntriesDto, AddEntryDto, UpdateEntriesDto, UpdateEntryDto } from './dto/library.dto.js';
 import { DEFAULT_ENTRY_STATUS, LibraryEntryEntity } from './library-entry.entity.js';
-import { type AddEntriesView, type LibraryEntryView, toLibraryEntryView } from './library-entry.view.js';
+import {
+  type AddEntriesView,
+  type ChangeEntriesView,
+  type LibraryEntryView,
+  toLibraryEntryView,
+} from './library-entry.view.js';
 import type { LibraryFacets, LibraryFilters, LibraryListQuery, LibrarySort } from './library-query.js';
 
 export type LibraryPageMeta = PageMeta &
-  Pick<LibraryListQuery, 'sort' | 'order' | 'filters'> & { facets: LibraryFacets };
+  Pick<LibraryListQuery, 'sort' | 'order' | 'filters' | 'q'> & { facets: LibraryFacets };
 
 /** How many genres or countries the facets offer at most. */
 const MAX_FACETS = 60;
@@ -62,6 +68,30 @@ const applyFilters = (query: SelectQueryBuilder<LibraryEntryEntity>, filters: Li
   }
 };
 
+/** Everything a library search looks in, lower case with accents folded. */
+const SEARCHABLE = `translate(lower(concat_ws(' ', item.title, item.creator, item.album, array_to_string(item.cast, ' '), entry.note)), :foldFrom, :foldTo)`;
+
+/** Keeps the entries where every word of the search is found somewhere in SEARCHABLE. */
+const applySearch = (query: SelectQueryBuilder<LibraryEntryEntity>, q: string): void => {
+  const words = searchWords(q);
+
+  if (words.length === 0) {
+    return;
+  }
+
+  query.setParameters({ foldFrom: FOLD_FROM, foldTo: FOLD_TO });
+  words.forEach((word, index) => {
+    query.andWhere(`${SEARCHABLE} LIKE :word${index} ESCAPE '\\'`, { [`word${index}`]: containsPattern(word) });
+  });
+};
+
+/** Splits picked ids into those found, in the order picked, and those not found. */
+const splitPicked = (picked: string[], found: ReadonlySet<string>): ChangeEntriesView => {
+  const ids = [...new Set(picked)];
+
+  return { ids: ids.filter((id) => found.has(id)), missingIds: ids.filter((id) => !found.has(id)) };
+};
+
 @Injectable()
 export class LibraryService {
   constructor(
@@ -75,7 +105,7 @@ export class LibraryService {
    */
   async list(
     userId: string,
-    { filters, sort, order }: LibraryListQuery,
+    { filters, q, sort, order }: LibraryListQuery,
     page: Page,
   ): Promise<{ items: LibraryEntryView[]; meta: LibraryPageMeta }> {
     const query = this.entries
@@ -84,6 +114,7 @@ export class LibraryService {
       .where('entry.userId = :userId', { userId });
 
     applyFilters(query, filters);
+    applySearch(query, q);
 
     const { select, nulls } = SORT_EXPRESSIONS[sort];
     const direction = order === 'asc' ? 'ASC' : 'DESC';
@@ -100,7 +131,7 @@ export class LibraryService {
 
     const [[rows, total], facets] = await Promise.all([query.getManyAndCount(), this.facets(userId)]);
 
-    return { items: rows.map(toLibraryEntryView), meta: { ...pageMeta(page, total), sort, order, filters, facets } };
+    return { items: rows.map(toLibraryEntryView), meta: { ...pageMeta(page, total), sort, order, filters, q, facets } };
   }
 
   /** The genres and countries across someone's whole library, A to Z. */
@@ -249,6 +280,35 @@ export class LibraryService {
     await this.entries.softRemove(entry);
 
     return { id };
+  }
+
+  /** Removes several entries at once. Ids that aren't in this library are reported, not refused. */
+  async removeMany(userId: string, ids: string[]): Promise<ChangeEntriesView> {
+    const found = await this.ownedIds(userId, ids);
+
+    if (found.size > 0) {
+      await this.entries.softDelete({ userId, id: In([...found]) });
+    }
+
+    return splitPicked(ids, found);
+  }
+
+  /** Gives several entries the same status, such as marking them all watched. */
+  async updateMany(userId: string, { ids, status }: UpdateEntriesDto): Promise<ChangeEntriesView> {
+    const found = await this.ownedIds(userId, ids);
+
+    if (found.size > 0) {
+      await this.entries.update({ userId, id: In([...found]) }, { status });
+    }
+
+    return splitPicked(ids, found);
+  }
+
+  /** Which of these entry ids are in this person's library. */
+  private async ownedIds(userId: string, ids: string[]): Promise<Set<string>> {
+    const rows = await this.entries.find({ select: { id: true }, where: { userId, id: In([...new Set(ids)]) } });
+
+    return new Set(rows.map((row) => row.id));
   }
 
   private async find(userId: string, id: string): Promise<LibraryEntryEntity> {

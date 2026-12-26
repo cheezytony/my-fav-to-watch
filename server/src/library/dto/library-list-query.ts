@@ -16,6 +16,7 @@ export const libraryListQuery = ({
   years = [],
   genre = [],
   country = [],
+  q = '',
   sort = 'added',
   order,
 }: LibraryQueryDto): LibraryListQuery => {
@@ -30,5 +31,5 @@ export const libraryListQuery = ({
     ...(country.length ? { countries: sortedUnique(country, byText) } : {}),
   };
 
-  return { filters, sort, order: order ?? DEFAULT_ORDER[sort] };
+  return { filters, q: q.replace(/\s+/g, ' ').trim(), sort, order: order ?? DEFAULT_ORDER[sort] };
 };

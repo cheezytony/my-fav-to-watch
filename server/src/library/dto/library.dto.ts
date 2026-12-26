@@ -9,6 +9,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Matches,
   Max,
@@ -28,6 +29,9 @@ import { LIBRARY_SORTS, type LibrarySort, SORT_ORDERS, type SortOrder } from '..
 export const KIND_FILTERS = ['all', ...CATALOG_KINDS] as const;
 
 export type KindFilterValue = (typeof KIND_FILTERS)[number];
+
+/** The longest library search, in characters. */
+export const MAX_SEARCH_LENGTH = 100;
 
 const RATINGS = ['0', '1', '2', '3', '4', '5'] as const;
 
@@ -88,6 +92,13 @@ export class LibraryQueryDto extends PageQueryDto {
   @Matches(COUNTRY_CODE, { each: true, message: 'country must be two-letter ISO codes such as NG' })
   country?: string[];
 
+  /** Words to find in a title, its artist, director or cast, its album or the entry's note. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(MAX_SEARCH_LENGTH, { message: `Search with up to ${MAX_SEARCH_LENGTH} characters.` })
+  q?: string;
+
   /** added (the default), rating, title or year. */
   @IsOptional()
   @IsIn(LIBRARY_SORTS, { message: 'sort must be added, rating, title or year' })
@@ -141,3 +152,20 @@ export class AddEntriesDto extends EntryFields {
 }
 
 export class UpdateEntryDto extends EntryFields {}
+
+/** Library entries picked together, by the entry's own id. */
+class PickedEntries {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Pick at least one title.' })
+  @ArrayMaxSize(MAX_TITLES_PER_ADD, { message: `Pick up to ${MAX_TITLES_PER_ADD} titles at a time.` })
+  @IsUUID('all', { each: true, message: 'Those are not library entries.' })
+  ids!: string[];
+}
+
+export class RemoveEntriesDto extends PickedEntries {}
+
+/** Gives every picked entry the same status, such as marking them all watched. */
+export class UpdateEntriesDto extends PickedEntries {
+  @IsIn(ENTRY_STATUSES, { message: 'Choose finished, in progress, on repeat or unwatched.' })
+  status!: EntryStatus;
+}

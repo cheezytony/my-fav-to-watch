@@ -1,11 +1,18 @@
-import { Body, Controller, Delete, Get, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { IdParam } from '../common/validation/id-param.js';
 import { AuthGuard, UserId } from '../auth/auth.guard.js';
 import { type Envelope, ok } from '../common/envelope.js';
 import { toPage } from '../common/pagination/pagination.js';
 import { libraryListQuery } from './dto/library-list-query.js';
-import { AddEntriesDto, AddEntryDto, LibraryQueryDto, UpdateEntryDto } from './dto/library.dto.js';
-import type { AddEntriesView, LibraryEntryView } from './library-entry.view.js';
+import {
+  AddEntriesDto,
+  AddEntryDto,
+  LibraryQueryDto,
+  RemoveEntriesDto,
+  UpdateEntriesDto,
+  UpdateEntryDto,
+} from './dto/library.dto.js';
+import type { AddEntriesView, ChangeEntriesView, LibraryEntryView } from './library-entry.view.js';
 import { type LibraryPageMeta, LibraryService } from './library.service.js';
 
 @Controller('library')
@@ -40,6 +47,19 @@ export class LibraryController {
   @Post('batch')
   async addMany(@UserId() userId: string, @Body() body: AddEntriesDto): Promise<Envelope<AddEntriesView, null>> {
     return ok(await this.library.addMany(userId, body), null);
+  }
+
+  /** Removes up to 100 entries at once; ids not in the library come back in missingIds. */
+  @Post('batch/remove')
+  @HttpCode(200)
+  async removeMany(@UserId() userId: string, @Body() body: RemoveEntriesDto): Promise<Envelope<ChangeEntriesView, null>> {
+    return ok(await this.library.removeMany(userId, body.ids), null);
+  }
+
+  /** Gives up to 100 entries the same status at once. */
+  @Patch('batch')
+  async updateMany(@UserId() userId: string, @Body() body: UpdateEntriesDto): Promise<Envelope<ChangeEntriesView, null>> {
+    return ok(await this.library.updateMany(userId, body), null);
   }
 
   @Patch(':id')

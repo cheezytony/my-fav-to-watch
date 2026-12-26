@@ -33,6 +33,8 @@ export type LibraryFilters = {
 
 export type LibraryListQuery = {
   filters: LibraryFilters;
+  /** Words that must each be found in the title, its people, its album or the note. Empty finds everything. */
+  q: string;
   sort: LibrarySort;
   order: SortOrder;
 };

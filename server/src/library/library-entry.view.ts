@@ -38,3 +38,10 @@ export type AddEntriesView = {
   alreadyIds: string[];
   failed: { itemId: string; code: string; message: string }[];
 };
+
+/** What a several-title change did: the entries it changed, and picks that aren't in the library. */
+export type ChangeEntriesView = {
+  /** Removed entries' ids, or the changed entries' ids, in the order picked. */
+  ids: string[];
+  missingIds: string[];
+};

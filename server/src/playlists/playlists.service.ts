@@ -167,12 +167,19 @@ export class PlaylistsService {
 
   /** Removes a title and closes the gap, so the ranks stay #1, #2, #3. */
   async removeItem(userId: string, id: string, itemId: string): Promise<PlaylistView> {
+    return this.removeItems(userId, id, [itemId]);
+  }
+
+  /** Removes several titles at once and closes the gaps. Titles not in the playlist are skipped. */
+  async removeItems(userId: string, id: string, itemIds: string[]): Promise<PlaylistView> {
     await this.requireEditor(await this.findBare(id), userId);
 
     await this.dataSource.transaction(async (manager) => {
       await this.lock(manager, id);
 
-      const { affected } = await manager.getRepository(PlaylistItemEntity).delete({ playlistId: id, itemId });
+      const { affected } = await manager
+        .getRepository(PlaylistItemEntity)
+        .delete({ playlistId: id, itemId: In([...new Set(itemIds)]) });
 
       if (affected) {
         await this.rank(manager, id);

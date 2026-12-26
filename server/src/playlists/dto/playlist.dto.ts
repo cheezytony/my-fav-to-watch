@@ -67,6 +67,16 @@ export class AddPlaylistItemsDto {
   itemIds!: string[];
 }
 
+/** Titles picked to come out of a playlist together. */
+export class RemovePlaylistItemsDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Pick at least one title.' })
+  @ArrayMaxSize(MAX_TITLES_PER_ADD, { message: `Pick up to ${MAX_TITLES_PER_ADD} titles at a time.` })
+  @IsString({ each: true })
+  @MaxLength(48, { each: true })
+  itemIds!: string[];
+}
+
 export class ReorderPlaylistItemsDto {
   @IsArray()
   @ArrayMinSize(1, { message: 'Send the titles in their new order.' })

@@ -8,6 +8,7 @@ import {
   AddPlaylistItemsDto,
   CreatePlaylistDto,
   PlaylistsQueryDto,
+  RemovePlaylistItemsDto,
   ReorderPlaylistItemsDto,
   UpdatePlaylistDto,
 } from './dto/playlist.dto.js';
@@ -74,6 +75,17 @@ export class PlaylistsController {
     @Body() body: ReorderPlaylistItemsDto,
   ): Promise<Envelope<PlaylistView, null>> {
     return ok(await this.playlists.reorderItems(userId, id, body.itemIds), null);
+  }
+
+  /** Takes several titles out at once; titles not in the playlist are skipped. */
+  @Post(':id/items/remove')
+  @HttpCode(200)
+  async removeItems(
+    @UserId() userId: string,
+    @IdParam('id', PLAYLIST) id: string,
+    @Body() body: RemovePlaylistItemsDto,
+  ): Promise<Envelope<PlaylistView, null>> {
+    return ok(await this.playlists.removeItems(userId, id, body.itemIds), null);
   }
 
   @Delete(':id/items/:itemId')

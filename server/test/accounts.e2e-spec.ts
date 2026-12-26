@@ -389,6 +389,156 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       await api().get('/api/v1/library?years=1700').set(auth(sorter)).expect(400);
       await api().get('/api/v1/library?country=Nigeria').set(auth(sorter)).expect(400);
     });
+
+    it('searches the library by title, people, album and note, with accents folded', async () => {
+      const finder = await register('finder', { starterItemIds: [] });
+      const repository = app.get(DataSource).getRepository(MediaItemEntity);
+
+      await repository.insert([
+        {
+          id: 'tmm_search1',
+          kind: 'movie',
+          title: 'Amélie',
+          creator: 'Jean-Pierre Jeunet',
+          cast: ['Audrey Tautou', 'Mathieu Kassovitz'],
+          album: null,
+          year: 2001,
+          genres: ['Comedy'],
+          country: 'FR',
+          detail: '',
+          imageUrl: null,
+          source: 'tmdb',
+        },
+        {
+          id: 'itt_search2',
+          kind: 'track',
+          title: 'Essence',
+          creator: 'Wizkid',
+          cast: null,
+          album: 'Made in Lagos',
+          year: 2020,
+          genres: ['Afrobeats'],
+          country: 'NG',
+          detail: '',
+          imageUrl: null,
+          source: 'itunes',
+        },
+        {
+          id: 'tmm_search3',
+          kind: 'movie',
+          title: '100% Wolf',
+          creator: 'Alexs Stadermann',
+          cast: null,
+          album: null,
+          year: 2020,
+          genres: ['Animation'],
+          country: 'AU',
+          detail: '',
+          imageUrl: null,
+          source: 'tmdb',
+        },
+      ]);
+
+      for (const [itemId, note] of [
+        ['tmm_search1', ''],
+        ['itt_search2', 'summer road trip'],
+        ['tmm_search3', ''],
+      ]) {
+        await api().post('/api/v1/library').set(auth(finder)).send({ itemId, note }).expect(201);
+      }
+
+      const found = async (q: string, extra = ''): Promise<string[]> => {
+        const response = await api()
+          .get(`/api/v1/library?q=${encodeURIComponent(q)}${extra}`)
+          .set(auth(finder))
+          .expect(200);
+
+        return response.body.data.map((entry: { item: { id: string } }) => entry.item.id);
+      };
+
+      expect(await found('amelie')).toEqual(['tmm_search1']);
+      expect(await found('TAUTOU')).toEqual(['tmm_search1']);
+      expect(await found('jeunet amélie')).toEqual(['tmm_search1']);
+      expect(await found('lagos')).toEqual(['itt_search2']);
+      expect(await found('road trip')).toEqual(['itt_search2']);
+      expect(await found('wizkid trip')).toEqual(['itt_search2']);
+      expect(await found('wizkid amelie')).toEqual([]);
+      // % and _ are plain characters, not wildcards.
+      expect(await found('100%')).toEqual(['tmm_search3']);
+      expect(await found('%')).toEqual(['tmm_search3']);
+      expect(await found('_')).toEqual([]);
+      expect(await found('   ')).toHaveLength(3);
+      expect(await found('2020', '&kind=movie')).toEqual([]);
+      expect(await found('wolf', '&kind=movie')).toEqual(['tmm_search3']);
+
+      const meta = await api().get('/api/v1/library?q=%20%20Lagos%20%20').set(auth(finder)).expect(200);
+
+      expect(meta.body.meta).toEqual(expect.objectContaining({ q: 'Lagos', total: 1 }));
+      await api().get(`/api/v1/library?q=${'a'.repeat(101)}`).set(auth(finder)).expect(400);
+    });
+
+    it('removes several entries and changes their status at once', async () => {
+      const picker = await register('picker', { starterItemIds: [] });
+      const other = await register('picker.other', { starterItemIds: [] });
+      const titles = await seedTitles('9300', 4);
+      const added = await api()
+        .post('/api/v1/library/batch')
+        .set(auth(picker))
+        .send({ itemIds: titles, status: 'finished' })
+        .expect(201);
+      const entryIds: string[] = added.body.data.added.map((entry: { id: string }) => entry.id);
+      const theirs = await api().post('/api/v1/library').set(auth(other)).send({ itemId: 'tmm_954' }).expect(201);
+      const stranger = theirs.body.data.id as string;
+
+      const marked = await api()
+        .patch('/api/v1/library/batch')
+        .set(auth(picker))
+        .send({ ids: [entryIds[0], entryIds[1], stranger], status: 'unwatched' })
+        .expect(200);
+
+      expect(marked.body.data).toEqual({ ids: [entryIds[0], entryIds[1]], missingIds: [stranger] });
+
+      const statuses = async (): Promise<Record<string, string>> => {
+        const response = await api().get('/api/v1/library').set(auth(picker)).expect(200);
+
+        return Object.fromEntries(
+          response.body.data.map((entry: { id: string; status: string }) => [entry.id, entry.status]),
+        );
+      };
+
+      expect(await statuses()).toEqual({
+        [entryIds[0] as string]: 'unwatched',
+        [entryIds[1] as string]: 'unwatched',
+        [entryIds[2] as string]: 'finished',
+        [entryIds[3] as string]: 'finished',
+      });
+
+      const removed = await api()
+        .post('/api/v1/library/batch/remove')
+        .set(auth(picker))
+        .send({ ids: [entryIds[1], entryIds[2], entryIds[2], stranger] })
+        .expect(200);
+
+      expect(removed.body.data).toEqual({ ids: [entryIds[1], entryIds[2]], missingIds: [stranger] });
+      expect(Object.keys(await statuses()).sort()).toEqual([entryIds[0], entryIds[3]].sort());
+      // Someone else's entry is untouched.
+      await api().get(`/api/v1/library/${stranger}`).set(auth(other)).expect(200);
+      // A removed title can be added again.
+      await api().post('/api/v1/library').set(auth(picker)).send({ itemId: titles[1] }).expect(201);
+
+      await api().post('/api/v1/library/batch/remove').set(auth(picker)).send({ ids: [] }).expect(400);
+      await api().post('/api/v1/library/batch/remove').set(auth(picker)).send({ ids: ['nope'] }).expect(400);
+      await api()
+        .patch('/api/v1/library/batch')
+        .set(auth(picker))
+        .send({ ids: [entryIds[0]], status: 'lost' })
+        .expect(400);
+      await api()
+        .patch('/api/v1/library/batch')
+        .set(auth(picker))
+        .send({ ids: Array.from({ length: 101 }, () => entryIds[0]), status: 'finished' })
+        .expect(400);
+    });
   });
 
   describe('playlists, groups and invite codes', () => {
@@ -535,6 +685,24 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
         .expect(200);
 
       expect(ids(readded)).toEqual(['tmm_56292', 'mbr_made-in-lagos', 'tmm_954']);
+
+      const remove = `/api/v1/playlists/${id}/items/remove`;
+
+      await api()
+        .post(remove)
+        .set(auth(stranger))
+        .send({ itemIds: ['tmm_954'] })
+        .expect(403);
+      await api().post(remove).set(auth(owner)).send({ itemIds: [] }).expect(400);
+
+      const trimmed = await api()
+        .post(remove)
+        .set(auth(owner))
+        .send({ itemIds: ['tmm_56292', 'tmm_954', 'tmm_not-there'] })
+        .expect(200);
+
+      expect(ids(trimmed)).toEqual(['mbr_made-in-lagos']);
+      expect(trimmed.body.data.items[0]).toEqual(expect.objectContaining({ id: 'mbr_made-in-lagos' }));
     });
 
     it('shares a private playlist through its code', async () => {
