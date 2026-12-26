@@ -1,18 +1,14 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/api/client';
 import { queryPersister } from '@/api/query-client';
+import { parseStoredSession, readStoredSession, SESSION_KEY, type StoredSession, writeStoredSession } from '@/api/session-storage';
 import { getTokens, setSessionExpiredHandler, setTokens, setTokensRefreshedHandler } from '@/api/token-store';
 import type { ApiEnvelope, User } from '@/types';
 
 export type AuthStatus = 'loading' | 'guest' | 'signed-in';
 
-export type SessionPayload = {
-  token: string;
-  refreshToken: string;
-  user: User;
-};
+export type SessionPayload = StoredSession;
 
 type AuthContextValue = {
   status: AuthStatus;
@@ -22,41 +18,37 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
 };
 
-const SESSION_KEY = 'my-fav-to-watch:session';
-
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const readSession = async (): Promise<SessionPayload | null> => {
-  try {
-    const raw = await AsyncStorage.getItem(SESSION_KEY);
-
-    return raw ? (JSON.parse(raw) as SessionPayload) : null;
-  } catch {
-    return null;
+/** The web app's other tabs share one session: a sign-out or a refresh in one reaches the rest. */
+const subscribeToOtherTabs = (onChange: (session: SessionPayload | null) => void): (() => void) => {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return () => undefined;
   }
-};
 
-const writeSession = async (payload: SessionPayload | null): Promise<void> => {
-  try {
-    if (payload) {
-      await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(payload));
-    } else {
-      await AsyncStorage.removeItem(SESSION_KEY);
+  const listener = (event: StorageEvent): void => {
+    if (event.key === SESSION_KEY || event.key === null) {
+      onChange(parseStoredSession(event.newValue));
     }
-  } catch {
-    // Storage can be blocked (a sandboxed web preview). The session still lives for this visit.
-  }
+  };
+
+  window.addEventListener('storage', listener);
+
+  return () => window.removeEventListener('storage', listener);
 };
 
 export const AuthProvider = ({ children }: { children: ReactNode }): ReactElement => {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [session, setSession] = useState<SessionPayload | null>(null);
+  const userIdRef = useRef<string | null>(null);
+
+  userIdRef.current = session?.user.id ?? null;
 
   useEffect(() => {
     let active = true;
 
-    void readSession().then((stored) => {
+    void readStoredSession().then((stored) => {
       if (!active) {
         return;
       }
@@ -78,7 +70,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactElemen
                 const next = current ? { ...current, user: data.data as User } : current;
 
                 if (next) {
-                  void writeSession(next);
+                  void writeStoredSession(next);
                 }
 
                 return next;
@@ -100,7 +92,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactElemen
     setStatus('guest');
     queryClient.clear();
 
-    await Promise.all([writeSession(null), queryPersister.removeClient()]);
+    await Promise.all([writeStoredSession(null), queryPersister.removeClient()]);
   }, [queryClient]);
 
   const signOut = useCallback(async (): Promise<void> => {
@@ -122,26 +114,44 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactElemen
           return current;
         }
 
-        const next = { ...current, token: tokens.token, refreshToken: tokens.refreshToken };
-
-        void writeSession(next);
-
-        return next;
+        // The HTTP layer already saved the rotated pair to the device.
+        return { ...current, token: tokens.token, refreshToken: tokens.refreshToken };
       });
+    });
+
+    const unsubscribe = subscribeToOtherTabs((stored) => {
+      if (!stored) {
+        if (getTokens().refreshToken) {
+          // Signed out in another tab. Clear this one too; the server already ended the sign-in.
+          void endSession();
+        }
+
+        return;
+      }
+
+      if (userIdRef.current && userIdRef.current !== stored.user.id) {
+        // Another profile signed in elsewhere: none of this one's data may show.
+        queryClient.clear();
+      }
+
+      setTokens({ token: stored.token, refreshToken: stored.refreshToken });
+      setSession(stored);
+      setStatus('signed-in');
     });
 
     return () => {
       setSessionExpiredHandler(null);
       setTokensRefreshedHandler(null);
+      unsubscribe();
     };
-  }, [endSession]);
+  }, [endSession, queryClient]);
 
   const startSession = useCallback(async (payload: SessionPayload): Promise<void> => {
     setTokens({ token: payload.token, refreshToken: payload.refreshToken });
     setSession(payload);
     setStatus('signed-in');
 
-    await writeSession(payload);
+    await writeStoredSession(payload);
   }, []);
 
   const setUser = useCallback((user: User): void => {
@@ -152,7 +162,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactElemen
 
       const next = { ...current, user };
 
-      void writeSession(next);
+      void writeStoredSession(next);
 
       return next;
     });

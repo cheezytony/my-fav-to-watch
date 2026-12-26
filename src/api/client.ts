@@ -1,5 +1,7 @@
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import type { ApiEnvelope, ApiError } from '@/types';
+import { refreshSession, type TokenPair, withRefreshLock } from './refresh-session';
+import { readStoredSession, writeStoredTokens } from './session-storage';
 import { getTokens, notifySessionExpired, replaceRefreshedTokens } from './token-store';
 
 /** The API that holds accounts, libraries and search. The catalog address is the same server. */
@@ -23,32 +25,37 @@ api.interceptors.request.use((config) => {
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
-let refreshing: Promise<string | null> | null = null;
+/** Gives back the new access token, `ended` when the sign-in is over, or null to try again later. */
+let refreshing: Promise<string | 'ended' | null> | null = null;
 
-const refreshToken = async (): Promise<string | null> => {
-  const { refreshToken: current } = getTokens();
+const exchange = async (refreshToken: string): Promise<TokenPair> => {
+  const response = await axios.post<ApiEnvelope<TokenPair>>(`${API_URL}/auth/refresh`, { refreshToken }, { timeout: 15_000 });
+  const pair = response.data.data;
 
-  if (!current) {
-    return null;
+  if (!pair?.token || !pair.refreshToken) {
+    throw new Error('The refresh answer had no tokens.');
   }
 
-  try {
-    const response = await axios.post<ApiEnvelope<{ token: string; refreshToken: string }>>(`${API_URL}/auth/refresh`, {
-      refreshToken: current,
-    });
-    const pair = response.data.data;
+  return pair;
+};
 
-    if (!pair?.token || !pair.refreshToken) {
-      return null;
-    }
+const refreshToken = async (): Promise<string | 'ended' | null> => {
+  const outcome = await refreshSession({
+    currentRefreshToken: () => getTokens().refreshToken,
+    readStored: readStoredSession,
+    writeStored: writeStoredTokens,
+    exchange,
+    withLock: withRefreshLock,
+  });
 
-    // The server rotates the refresh token on every use, so the old one is dead from here on.
-    replaceRefreshedTokens({ token: pair.token, refreshToken: pair.refreshToken });
+  if (outcome.kind === 'refreshed') {
+    // The server rotates the refresh token on every use, so the old one is spent from here on.
+    replaceRefreshedTokens(outcome.tokens);
 
-    return pair.token;
-  } catch {
-    return null;
+    return outcome.tokens.token;
   }
+
+  return outcome.kind === 'ended' ? 'ended' : null;
 };
 
 api.interceptors.response.use(
@@ -58,19 +65,31 @@ api.interceptors.response.use(
 
     if (error.response?.status === 401 && original && !original._retried && !original.url?.includes('/auth/')) {
       original._retried = true;
+
+      const { token: latest } = getTokens();
+
+      // Sent before another request (or tab) refreshed: the newer token is already here.
+      if (latest && original.headers.get('Authorization') !== `Bearer ${latest}`) {
+        original.headers.set('Authorization', `Bearer ${latest}`);
+
+        return api.request(original);
+      }
+
       refreshing = refreshing ?? refreshToken().finally(() => {
         refreshing = null;
       });
 
       const token = await refreshing;
 
-      if (token) {
+      if (token === 'ended') {
+        notifySessionExpired();
+      } else if (token) {
         original.headers.set('Authorization', `Bearer ${token}`);
 
         return api.request(original);
       }
 
-      notifySessionExpired();
+      // Otherwise the server could not be reached: the session stays and the next request tries again.
     }
 
     return Promise.reject(error);
