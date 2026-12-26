@@ -5,11 +5,11 @@ import { countryName } from '@/api/links-api';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
-import { BrowseList, TitleRow } from '@/components/media/browse-rows';
+import { TitleRow } from '@/components/media/browse-rows';
 import { CreditAvatar } from '@/components/media/credit-avatar';
 import { ListControls } from '@/components/media/list-controls';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
-import { SectionTitle } from '@/components/shared/section-title';
+import { CollapsibleList } from '@/components/shared/collapsible-list';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { SearchField } from '@/components/ui/search-field';
@@ -25,40 +25,31 @@ const param = (value: string | string[] | undefined): string => (typeof value ==
 
 type ReleaseSectionProps = { title: string; releases: MediaItem[]; artist: string; picks: PagePicks };
 
-const ReleaseSection = ({ title, releases, artist, picks }: ReleaseSectionProps): ReactElement | null =>
-  releases.length ? (
-    <View style={styles.section}>
-      <SectionTitle
-        title={title}
-        right={
-          picks.selecting && releases.length > 1 ? (
-            <PickAllButton picks={picks} items={releases} noun={`all ${releases.length}`} />
-          ) : (
-            <AppText variant="caption" color={COLORS.text.muted}>
-              {releases.length}
-            </AppText>
-          )
-        }
+/** One kind of release in a list that folds away, previews its first five, or shows them all. */
+const ReleaseSection = ({ title, releases, artist, picks }: ReleaseSectionProps): ReactElement => (
+  <CollapsibleList
+    title={title}
+    items={releases}
+    noun={title === 'EPs' ? title : title.toLowerCase()}
+    right={picks.selecting && releases.length > 1 ? <PickAllButton picks={picks} items={releases} noun={`all ${releases.length}`} /> : undefined}
+    renderRow={(release, _index, first) => (
+      <TitleRow
+        key={release.id}
+        first={first}
+        item={release}
+        subtitle={release.creator !== artist ? release.creator : undefined}
+        meta={[String(release.year), release.detail].filter(Boolean).join(' · ')}
+        pick={picks.selecting ? { picked: picks.isPicked(release.id), onToggle: () => picks.toggle(release), blocked: picks.full } : undefined}
       />
-      <BrowseList>
-        {releases.map((release, index) => (
-          <TitleRow
-            key={release.id}
-            first={index === 0}
-            item={release}
-            subtitle={release.creator !== artist ? release.creator : undefined}
-            meta={[String(release.year), release.detail].filter(Boolean).join(' · ')}
-            pick={picks.selecting ? { picked: picks.isPicked(release.id), onToggle: () => picks.toggle(release), blocked: picks.full } : undefined}
-          />
-        ))}
-      </BrowseList>
-    </View>
-  ) : null;
+    )}
+  />
+);
 
 /**
  * An artist's page: their albums, EPs and singles, newest first. The releases can be searched by
  * title, sorted by year or name, and filtered by release type, decade and genre. Each one opens its
- * own page with its tracklist, and every track there opens too. Select picks several releases to add
+ * own page with its tracklist, and every track there opens too. Each kind of release starts as a
+ * preview of its first five and can fold away or show all. Select picks several releases to add
  * to the library or playlists in one go.
  */
 const ArtistScreen = (): ReactElement => {
@@ -177,7 +168,6 @@ const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
   head: { flexDirection: 'row', gap: SPACING.lg, alignItems: 'center' },
   flex: { flex: 1, gap: SPACING.xs },
-  section: { gap: SPACING.sm },
 });
 
 export default ArtistScreen;

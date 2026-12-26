@@ -4,11 +4,12 @@ import { StyleSheet, View } from 'react-native';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
-import { BrowseList, TitleRow } from '@/components/media/browse-rows';
+import { TitleRow } from '@/components/media/browse-rows';
 import { CreditAvatar } from '@/components/media/credit-avatar';
 import { KIND_META } from '@/components/media/kind-meta';
 import { type FilterRow, ListControls } from '@/components/media/list-controls';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
+import { CollapsibleList } from '@/components/shared/collapsible-list';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { SearchField } from '@/components/ui/search-field';
@@ -23,6 +24,7 @@ import {
   portfolioFacets,
   queryPortfolio,
 } from '@/features/browse/portfolio';
+import { MAX_PICKS } from '@/features/catalog/picks';
 import { defaultQuery, type ListQuery } from '@/features/lists/list-query';
 import { usePersonPage } from '@/hooks/api/use-browse';
 import { type PagePicks, usePagePicks } from '@/hooks/use-page-picks';
@@ -30,37 +32,32 @@ import { COLORS, SPACING } from '@/theme';
 
 type Half = 'acting' | 'crew';
 
-/** Credits drawn at first; the rest come with Show all, so a long career doesn't load as one huge list. */
-const FIRST_SHOWN = 40;
+type CreditListProps = { title: string; credits: PortfolioRow[]; picks: PagePicks };
 
-const CreditList = ({ credits, picks }: { credits: PortfolioRow[]; picks: PagePicks }): ReactElement => {
-  const [showAll, setShowAll] = useState(false);
-  const shown = useMemo(() => (showAll ? credits : credits.slice(0, FIRST_SHOWN)), [credits, showAll]);
-  const shownItems = useMemo(() => shown.map((credit) => credit.item), [shown]);
+/**
+ * One half of their credits in a list that starts as a preview of the first five, and can fold
+ * away or show them all. Select all picks every credit that matches, shown or not.
+ */
+const CreditList = ({ title, credits, picks }: CreditListProps): ReactElement => {
+  const items = useMemo(() => credits.map((credit) => credit.item), [credits]);
 
   return (
-    <View style={styles.list}>
-      {picks.selecting ? (
-        <View style={styles.pickAll}>
-          <PickAllButton picks={picks} items={shownItems} noun={`all ${shownItems.length} shown`} />
-        </View>
-      ) : null}
-      <BrowseList>
-        {shown.map((credit, index) => (
-          <TitleRow
-            key={credit.item.id}
-            first={index === 0}
-            item={credit.item}
-            subtitle={credit.role || undefined}
-            meta={`${KIND_META[credit.item.kind].label} · ${credit.item.year}`}
-            pick={picks.selecting ? { picked: picks.isPicked(credit.item.id), onToggle: () => picks.toggle(credit.item), blocked: picks.full } : undefined}
-          />
-        ))}
-      </BrowseList>
-      {credits.length > shown.length ? (
-        <Button label={`Show all ${credits.length}`} tone="light" size="md" onPress={() => setShowAll(true)} />
-      ) : null}
-    </View>
+    <CollapsibleList
+      title={title}
+      items={credits}
+      noun="films and shows"
+      right={picks.selecting ? <PickAllButton picks={picks} items={items} noun={items.length > MAX_PICKS ? `the first ${MAX_PICKS}` : `all ${items.length}`} /> : undefined}
+      renderRow={(credit, _index, first) => (
+        <TitleRow
+          key={credit.item.id}
+          first={first}
+          item={credit.item}
+          subtitle={credit.role || undefined}
+          meta={`${KIND_META[credit.item.kind].label} · ${credit.item.year}`}
+          pick={picks.selecting ? { picked: picks.isPicked(credit.item.id), onToggle: () => picks.toggle(credit.item), blocked: picks.full } : undefined}
+        />
+      )}
+    />
   );
 };
 
@@ -175,7 +172,7 @@ const PersonScreen = (): ReactElement => {
         ) : null}
 
         {credits.length ? (
-          <CreditList key={`${chosen}-${query.sort}-${query.order}-${search}-${JSON.stringify(query.filters)}`} credits={credits} picks={picks} />
+          <CreditList key={chosen} title={chosen === 'acting' ? 'Acting' : 'Behind the camera'} credits={credits} picks={picks} />
         ) : rows.length ? (
           <EmptyState
             illustration={<EmptyShelfIllustration size={160} />}
@@ -199,8 +196,6 @@ const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
   head: { flexDirection: 'row', gap: SPACING.lg, alignItems: 'center' },
   flex: { flex: 1, gap: SPACING.xs },
-  list: { gap: SPACING.sm },
-  pickAll: { alignItems: 'flex-end' },
 });
 
 export default PersonScreen;

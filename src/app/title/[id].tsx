@@ -14,7 +14,7 @@ import { KIND_META } from '@/components/media/kind-meta';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
 import { Poster } from '@/components/media/poster';
-import { SectionTitle } from '@/components/shared/section-title';
+import { CollapsibleList } from '@/components/shared/collapsible-list';
 import { AppText } from '@/components/ui/app-text';
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
 import { groupCredits } from '@/features/browse/credits';
@@ -32,7 +32,8 @@ const metaLine = (item: MediaItem): string =>
 
 /**
  * A title's own page: who made it, with each person opening what else they made; an album's
- * tracklist, with each track opening its own page; the album a track is on; where to play it; and
+ * tracklist, with each track opening its own page (the tracklist and each group of people start as a
+ * preview of five that can fold away or show all); the album a track is on; where to play it; and
  * the buttons to add it to the library in one tap (or open its library entry) and to playlists.
  */
 const TitleScreen = (): ReactElement => {
@@ -97,46 +98,41 @@ const TitleScreen = (): ReactElement => {
           </BrowseList>
         ) : null}
 
-        {tracks.length ? (
-          <>
-            <SectionTitle
-              title="Tracklist"
-              right={
-                tracks.length > 1 ? (
-                  <View style={styles.trackActions}>
-                    <PickAllButton picks={picks} items={tracks} noun="all tracks" />
-                    <SelectButton picks={picks} label="Select tracks" />
-                  </View>
-                ) : (
-                  <Disc3 size={18} color={COLORS.text.muted} />
-                )
-              }
+        <CollapsibleList
+          title="Tracklist"
+          items={tracks}
+          noun="tracks"
+          right={
+            tracks.length > 1 ? (
+              <View style={styles.trackActions}>
+                <PickAllButton picks={picks} items={tracks} noun="all tracks" />
+                <SelectButton picks={picks} label="Select tracks" />
+              </View>
+            ) : (
+              <Disc3 size={18} color={COLORS.text.muted} />
+            )
+          }
+          renderRow={(track, index, first) => (
+            <TitleRow
+              key={track.id}
+              first={first}
+              hidePoster
+              leading={String(index + 1)}
+              item={track}
+              subtitle={[track.creator !== albumArtist ? track.creator : '', track.detail].filter(Boolean).join(' · ') || undefined}
+              pick={picks.selecting ? { picked: picks.isPicked(track.id), onToggle: () => picks.toggle(track), blocked: picks.full } : undefined}
             />
-            <BrowseList>
-              {tracks.map((track, index) => (
-                <TitleRow
-                  key={track.id}
-                  first={index === 0}
-                  hidePoster
-                  leading={String(index + 1)}
-                  item={track}
-                  subtitle={[track.creator !== albumArtist ? track.creator : '', track.detail].filter(Boolean).join(' · ') || undefined}
-                  pick={picks.selecting ? { picked: picks.isPicked(track.id), onToggle: () => picks.toggle(track), blocked: picks.full } : undefined}
-                />
-              ))}
-            </BrowseList>
-          </>
-        ) : null}
+          )}
+        />
 
         {groups.map((group) => (
-          <View key={group.title} style={styles.group}>
-            <SectionTitle title={group.title} />
-            <BrowseList>
-              {group.credits.map((credit, index) => (
-                <CreditRow key={`${credit.id}-${credit.role}`} credit={credit} first={index === 0} />
-              ))}
-            </BrowseList>
-          </View>
+          <CollapsibleList
+            key={group.title}
+            title={group.title}
+            items={group.credits}
+            noun="people"
+            renderRow={(credit, _index, first) => <CreditRow key={`${credit.id}-${credit.role}`} credit={credit} first={first} />}
+          />
         ))}
 
         <MediaLinksSection item={item} />
@@ -150,7 +146,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', gap: SPACING.lg, alignItems: 'center' },
   flex: { flex: 1, gap: 2 },
   actions: { gap: SPACING.sm },
-  group: { gap: SPACING.sm },
   trackActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
 });
 
