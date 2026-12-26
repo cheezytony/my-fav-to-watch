@@ -55,7 +55,7 @@ describe('validateEnv', () => {
         DATABASE_SSL: 'auto',
         DATABASE_POOL_MAX: 3,
         JWT_ACCESS_TTL_SECONDS: 900,
-        REFRESH_TOKEN_TTL_DAYS: 60,
+        REFRESH_TOKEN_TTL_DAYS: 30,
       }),
     );
   });

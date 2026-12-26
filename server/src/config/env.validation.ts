@@ -95,7 +95,8 @@ export const ENV_SCHEMA = Joi.object<Env, true>({
     .when('DATABASE_URL', { is: Joi.exist(), then: Joi.required(), otherwise: Joi.optional() })
     .messages({ 'any.required': 'JWT_ACCESS_SECRET is required when DATABASE_URL is set' }),
   JWT_ACCESS_TTL_SECONDS: Joi.number().integer().min(60).max(86_400).default(900),
-  REFRESH_TOKEN_TTL_DAYS: Joi.number().integer().min(1).max(365).default(60),
+  // The longest a sign-in lasts. Refreshing never stretches it past this many days after signing in.
+  REFRESH_TOKEN_TTL_DAYS: Joi.number().integer().min(1).max(30).default(30),
   // Passkeys. The web app's host name, such as my-fav-to-watch.vercel.app. Without it, the first https
   // origin in CORS_ORIGINS is used (localhost outside production).
   WEBAUTHN_RP_ID: Joi.string().hostname().lowercase().empty('').optional(),

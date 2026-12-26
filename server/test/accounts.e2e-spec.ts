@@ -13,10 +13,24 @@ const describeWithDatabase = TEST_DATABASE_URL ? describe : describe.skip;
 
 type Session = { token: string; refreshToken: string; user: { id: string; handle: string; hasAccount: boolean } };
 
+type TokenRow = { session_id: string; session_ends_at: Date | null; expires_at: Date };
+
 describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
   let app: INestApplication;
   const api = (): ReturnType<typeof request> => request(app.getHttpServer());
   const auth = (session: Session): { Authorization: string } => ({ Authorization: `Bearer ${session.token}` });
+  const sql = <Row = unknown>(query: string, params: unknown[] = []): Promise<Row[]> =>
+    app.get(DataSource).query(query, params);
+
+  /** The stored row of a refresh token, found by the hash the server keeps. */
+  const tokenRow = async (refreshToken: string): Promise<TokenRow> => {
+    const [row] = await sql<TokenRow>(
+      `SELECT session_id, session_ends_at, expires_at FROM refresh_tokens WHERE token_hash = encode(sha256($1::bytea), 'hex')`,
+      [refreshToken],
+    );
+
+    return row;
+  };
 
   const register = async (handle: string, extra: Record<string, unknown> = {}): Promise<Session> => {
     const response = await api()
@@ -171,15 +185,94 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
         .expect((response) => expect(response.body.error.code).toBe('EMAIL_TAKEN'));
     });
 
-    it('rotates refresh tokens and ends every session when an old one is reused', async () => {
+    it('rotates refresh tokens and ends every session when an old one is reused later', async () => {
       const eve = await register('eve');
+      const laptop = await register('eve2');
 
       const first = await api().post('/api/v1/auth/refresh').send({ refreshToken: eve.refreshToken }).expect(200);
 
       expect(first.body.data.refreshToken).not.toBe(eve.refreshToken);
 
+      // A copy turning up after the grace: the token was swapped a minute ago.
+      await sql(
+        `UPDATE refresh_tokens SET rotated_at = now() - interval '1 minute' WHERE rotated_at IS NOT NULL AND user_id = $1`,
+        [eve.user.id],
+      );
+
       await api().post('/api/v1/auth/refresh').send({ refreshToken: eve.refreshToken }).expect(401);
       await api().post('/api/v1/auth/refresh').send({ refreshToken: first.body.data.refreshToken }).expect(401);
+      // Someone else's sign-in is untouched.
+      await api().post('/api/v1/auth/refresh').send({ refreshToken: laptop.refreshToken }).expect(200);
+    });
+
+    it('keeps the sign-in when two tabs refresh with the same token at once', async () => {
+      const tab = await register('tabs');
+
+      const [tabA, tabB] = await Promise.all([
+        api().post('/api/v1/auth/refresh').send({ refreshToken: tab.refreshToken }),
+        api().post('/api/v1/auth/refresh').send({ refreshToken: tab.refreshToken }),
+      ]);
+
+      expect([tabA.status, tabB.status]).toEqual([200, 200]);
+      expect(tabA.body.data.refreshToken).not.toBe(tabB.body.data.refreshToken);
+
+      // A device that never got the answer can still use its old token moments later.
+      const retried = await api().post('/api/v1/auth/refresh').send({ refreshToken: tab.refreshToken }).expect(200);
+
+      for (const next of [tabA.body.data.refreshToken, tabB.body.data.refreshToken, retried.body.data.refreshToken]) {
+        await api().post('/api/v1/auth/refresh').send({ refreshToken: next }).expect(200);
+      }
+    });
+
+    it('ends a sign-in with email and password 30 days after it started, however often it refreshes', async () => {
+      await register('cap30', { email: 'cap30@example.com', password: 'thirty days please' });
+
+      const login = await api()
+        .post('/api/v1/auth/login')
+        .send({ email: 'cap30@example.com', password: 'thirty days please' })
+        .expect(200);
+      const started = await tokenRow(login.body.data.refreshToken);
+      const endsAt = started.session_ends_at?.getTime() ?? 0;
+      const days = (endsAt - Date.now()) / 86_400_000;
+
+      expect(days).toBeGreaterThan(29.99);
+      expect(days).toBeLessThanOrEqual(30);
+      expect(started.expires_at.getTime()).toBe(endsAt);
+
+      const refreshed = await api()
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: login.body.data.refreshToken })
+        .expect(200);
+      const next = await tokenRow(refreshed.body.data.refreshToken);
+
+      expect(next.session_id).toBe(started.session_id);
+      expect(next.expires_at.getTime()).toBe(endsAt);
+
+      // Day 30 arrives.
+      await sql(`UPDATE refresh_tokens SET expires_at = now() - interval '1 second' WHERE session_id = $1`, [
+        started.session_id,
+      ]);
+
+      const ended = await api()
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: refreshed.body.data.refreshToken })
+        .expect(401);
+
+      expect(ended.body.error.code).toBe('SESSION_ENDED');
+    });
+
+    it('keeps a profile that lives on one device signed in while it is used, and starts the 30 days once it gets an account', async () => {
+      const solo = await register('solo');
+      expect((await tokenRow(solo.refreshToken)).session_ends_at).toBeNull();
+
+      await api()
+        .post('/api/v1/me/account')
+        .set(auth(solo))
+        .send({ email: 'solo@example.com', password: 'now with an account' })
+        .expect(200);
+
+      const refreshed = await api().post('/api/v1/auth/refresh').send({ refreshToken: solo.refreshToken }).expect(200);
+      expect((await tokenRow(refreshed.body.data.refreshToken)).session_ends_at).not.toBeNull();
     });
 
     it('refuses requests without a valid token', async () => {
@@ -187,11 +280,21 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       await api().get('/api/v1/me').set({ Authorization: 'Bearer nonsense' }).expect(401);
     });
 
-    it('signs out by revoking the refresh token', async () => {
+    it('signs out by ending every token of that sign-in, and only that one', async () => {
       const fay = await register('fay');
+      const otherDevice = await api()
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: (await register('fay2')).refreshToken })
+        .expect(200);
+      const [tabA, tabB] = await Promise.all([
+        api().post('/api/v1/auth/refresh').send({ refreshToken: fay.refreshToken }),
+        api().post('/api/v1/auth/refresh').send({ refreshToken: fay.refreshToken }),
+      ]);
 
-      await api().post('/api/v1/auth/logout').send({ refreshToken: fay.refreshToken }).expect(200);
+      await api().post('/api/v1/auth/logout').send({ refreshToken: tabA.body.data.refreshToken }).expect(200);
+      await api().post('/api/v1/auth/refresh').send({ refreshToken: tabB.body.data.refreshToken }).expect(401);
       await api().post('/api/v1/auth/refresh').send({ refreshToken: fay.refreshToken }).expect(401);
+      await api().post('/api/v1/auth/refresh').send({ refreshToken: otherDevice.body.data.refreshToken }).expect(200);
     });
   });
 
@@ -208,7 +311,10 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
         .send({ itemIds: ['mbr_made-in-lagos', 'tmm_56292'] })
         .expect(201);
 
-      expect((many.body.data.added as { status: string }[]).map((entry) => entry.status)).toEqual(['unwatched', 'unwatched']);
+      expect((many.body.data.added as { status: string }[]).map((entry) => entry.status)).toEqual([
+        'unwatched',
+        'unwatched',
+      ]);
     });
 
     it('adds, changes and removes entries, and only known titles', async () => {
@@ -474,7 +580,10 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       const meta = await api().get('/api/v1/library?q=%20%20Lagos%20%20').set(auth(finder)).expect(200);
 
       expect(meta.body.meta).toEqual(expect.objectContaining({ q: 'Lagos', total: 1 }));
-      await api().get(`/api/v1/library?q=${'a'.repeat(101)}`).set(auth(finder)).expect(400);
+      await api()
+        .get(`/api/v1/library?q=${'a'.repeat(101)}`)
+        .set(auth(finder))
+        .expect(400);
     });
 
     it('removes several entries and changes their status at once', async () => {
@@ -527,7 +636,11 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       await api().post('/api/v1/library').set(auth(picker)).send({ itemId: titles[1] }).expect(201);
 
       await api().post('/api/v1/library/batch/remove').set(auth(picker)).send({ ids: [] }).expect(400);
-      await api().post('/api/v1/library/batch/remove').set(auth(picker)).send({ ids: ['nope'] }).expect(400);
+      await api()
+        .post('/api/v1/library/batch/remove')
+        .set(auth(picker))
+        .send({ ids: ['nope'] })
+        .expect(400);
       await api()
         .patch('/api/v1/library/batch')
         .set(auth(picker))
@@ -1165,6 +1278,9 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
           user: expect.objectContaining({ id: ike.user.id, passkeyCount: 1, hasAccount: true }),
         }),
       );
+
+      // A passkey is a way back in, so this sign-in ends 30 days from now like a password one.
+      expect((await tokenRow(first.body.data.refreshToken)).session_ends_at).not.toBeNull();
 
       // A device-bound key counts up; a second sign-in still works and the list shows it was used.
       expect((await signInWith(device)).status).toBe(200);
