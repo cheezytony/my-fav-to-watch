@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { type ReactElement, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -74,7 +75,9 @@ const FILTER_ROWS: FilterRow[] = ['kind', 'year', 'genre', 'country'];
  */
 const PersonScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
-  const page = usePersonPage(typeof id === 'string' ? id : '');
+  const personId = typeof id === 'string' ? id : '';
+  const page = usePersonPage(personId);
+  const refresh = [QUERY_KEYS.browse.person(personId)];
   const [half, setHalf] = useState<Half | null>(null);
   const [query, setQuery] = useState<ListQuery>(() => defaultQuery('popular'));
   const [search, setSearch] = useState('');
@@ -102,9 +105,10 @@ const PersonScreen = (): ReactElement => {
     return <Screen header={<ScreenHeader back />}><PersonPageSkeleton label="Loading filmography" /></Screen>;
   }
 
-  if (page.isError || !data) {
+  // Only with nothing to show: a refresh that fails keeps the page and says so in a notice.
+  if (!data) {
     return (
-      <Screen header={<ScreenHeader back />}>
+      <Screen header={<ScreenHeader back />} refresh={refresh}>
         <ErrorState message={page.error?.message ?? 'We couldn’t open this person.'} onRetry={() => void page.refetch()} />
       </Screen>
     );
@@ -116,6 +120,7 @@ const PersonScreen = (): ReactElement => {
   return (
     <Screen
       mesh="bloom"
+      refresh={refresh}
       header={<ScreenHeader back right={acting.length + crew.length > 0 ? <SelectButton picks={picks} /> : undefined} />}
       footer={<PickBar picks={picks} />}
     >

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import { useWindowDimensions } from 'react-native';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { applyApiError, Form, FormStatus, SubmitButton } from '@/components/form';
 import { CatalogPickerField } from '@/components/media/catalog-picker-field';
 import { CatalogSearch } from '@/components/media/catalog-search';
@@ -17,6 +18,9 @@ import { SIZES, SPACING } from '@/theme';
 import type { ApiError } from '@/types';
 
 type StarterValues = { starterItemIds: string[] };
+
+/** Pulling down reloads the popular picks and any search shown. */
+const REFRESH_KEYS = [QUERY_KEYS.catalogAll];
 
 const StartersStep = (): ReactElement => {
   const { width } = useWindowDimensions();
@@ -51,6 +55,7 @@ const StartersStep = (): ReactElement => {
         total={3}
         mesh="sunrise"
         base="sunrise"
+        refresh={REFRESH_KEYS}
         title="Start your shelves"
         body="Tick anything you’ve watched or listened to, or search for more. Pick as many as you like, or none and add them later."
         footer={

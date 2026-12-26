@@ -10,7 +10,11 @@ export const QUERY_KEYS = {
   suggestions: (genres: string[]) => ['catalog', 'suggestions', [...genres].sort()] as const,
   handleAvailable: (handle: string) => ['handle-available', handle] as const,
   mediaLinks: (id: string, region: string | undefined) => ['catalog', 'links', id, region ?? 'auto'] as const,
+  /** A title's links in every region, to reload them all at once. */
+  mediaLinksOf: (id: string) => ['catalog', 'links', id] as const,
   watchRegion: ['watch-region'] as const,
+  /** Every catalog answer: searches, suggestions, links and browse pages. */
+  catalogAll: ['catalog'] as const,
   catalog: (params: { q: string; kind: KindFilter; filters: CatalogFilters }) => ['catalog', params] as const,
   /** Title, person and artist pages. Under catalog, so they stay off the device like searches. */
   browse: {

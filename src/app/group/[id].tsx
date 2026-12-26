@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronRight, Globe, Lock, Pencil } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -37,6 +38,7 @@ const GroupScreen = (): ReactElement => {
   const user = useCurrentUser();
   const { confirm, notify } = useSheets();
   const group = useGroup(id);
+  const refresh = [QUERY_KEYS.groups.detail(id)];
   const leave = useLeaveGroup();
   const setEditor = useSetGroupEditor();
   const [search, setSearch] = useState('');
@@ -45,9 +47,10 @@ const GroupScreen = (): ReactElement => {
     return <Screen header={<ScreenHeader back />}><HeroPageSkeleton label="Loading group" row="avatar" /></Screen>;
   }
 
-  if (group.isError || !group.data) {
+  // Only with nothing to show: a refresh that fails keeps the page and says so in a notice.
+  if (!group.data) {
     return (
-      <Screen header={<ScreenHeader back />}>
+      <Screen header={<ScreenHeader back />} refresh={refresh}>
         <ErrorState message={group.error?.message ?? 'We couldn’t open this group.'} onRetry={() => void group.refetch()} />
       </Screen>
     );
@@ -104,6 +107,7 @@ const GroupScreen = (): ReactElement => {
     <Screen
       mesh="lilac"
       base="dusk"
+      refresh={refresh}
       header={
         <ScreenHeader
           back

@@ -1,10 +1,13 @@
+import type { QueryKey } from '@tanstack/react-query';
 import { type ReactElement, type ReactNode, useCallback, useMemo, useRef } from 'react';
-import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type ScrollViewProps, StyleSheet, View } from 'react-native';
-// Gesture Handler's ScrollView lets a drag that starts on a handle inside it win over scrolling.
-import { ScrollView } from 'react-native-gesture-handler';
+import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, StyleSheet, View } from 'react-native';
+// Gesture Handler's ScrollView lets a drag that starts on a handle inside it win over scrolling. Its RefreshControl
+// is the one that ScrollView coordinates with, so a pull never fights a drag.
+import { RefreshControl, ScrollView } from 'react-native-gesture-handler';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
+import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
 import { MeshBackground } from './mesh-background';
 import { type ScreenScroll, ScreenScrollContext } from './screen-scroll';
 import { FadeIn } from '@/components/motion/fade-in';
@@ -18,11 +21,15 @@ type ScreenProps = {
   footer?: ReactNode;
   /** Leaves room for the floating tab bar. */
   withTabBar?: boolean;
-  refreshControl?: ScrollViewProps['refreshControl'];
+  /** Query keys to reload when the person pulls the screen down. Leave out for a screen with nothing fetched. */
+  refresh?: readonly QueryKey[];
 };
 
-export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true, header, footer, withTabBar = false, refreshControl }: ScreenProps): ReactElement => {
+const NOTHING_TO_REFRESH: readonly QueryKey[] = [];
+
+export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true, header, footer, withTabBar = false, refresh = NOTHING_TO_REFRESH }: ScreenProps): ReactElement => {
   const insets = useSafeAreaInsets();
+  const pull = usePullToRefresh(refresh);
   // The floating tab bar covers the bottom of the screen: a footer sits above it, and the scroll
   // content only needs room for it when there is no footer in between.
   const tabBarRoom = withTabBar ? SIZES.tabBarHeight : 0;
@@ -61,7 +68,11 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
           contentContainerStyle={[CONTAINERS.content, { paddingBottom: bottomPad }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          refreshControl={refreshControl}
+          refreshControl={
+            pull.enabled ? (
+              <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={COLORS.action.active} colors={[COLORS.action.active]} />
+            ) : undefined
+          }
           onScroll={onScroll}
           scrollEventThrottle={16}
           onContentSizeChange={(_width, height) => {

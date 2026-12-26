@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { KeyRound, LogOut } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { Stagger } from '@/components/motion/stagger';
@@ -74,7 +75,7 @@ const ProfileTab = (): ReactElement => {
     <Screen
       mesh="garden"
       withTabBar
-      refreshControl={<RefreshControl refreshing={profile.isRefetching} onRefresh={() => void profile.refetch()} tintColor={COLORS.action.active} />}
+      refresh={[QUERY_KEYS.profile.detail(user.handle)]}
       header={
         <ScreenHeader
           title={user.isProfilePublic ? 'Your public profile' : 'Your profile (private)'}
@@ -106,7 +107,7 @@ const ProfileTab = (): ReactElement => {
           </GlassSurface>
         )}
         {profile.isLoading ? <ProfileSkeleton label="Loading your profile" /> : null}
-        {profile.isError ? <ErrorState message={profile.error.message} onRetry={() => void profile.refetch()} /> : null}
+        {profile.isError && !profile.data ? <ErrorState message={profile.error.message} onRetry={() => void profile.refetch()} /> : null}
         {profile.data ? (
           <ProfileView
             profile={profile.data.data}

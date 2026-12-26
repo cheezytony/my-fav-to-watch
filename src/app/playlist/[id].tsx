@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ListPlus, Pencil, Plus, Share2, Trash2, X } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
+import { QUERY_KEYS } from '@/api/query-keys';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
@@ -51,6 +52,7 @@ const PlaylistScreen = (): ReactElement => {
   const user = useCurrentUser();
   const { confirm, notify } = useSheets();
   const playlist = usePlaylist(id);
+  const refresh = [QUERY_KEYS.playlists.detail(id)];
   const update = useUpdatePlaylist();
   const removeItem = useRemoveFromPlaylist();
   const isRemoving = (itemId: string): boolean => removeItem.isPending && removeItem.variables?.itemId === itemId;
@@ -68,9 +70,10 @@ const PlaylistScreen = (): ReactElement => {
     return <Screen header={<ScreenHeader back />}><HeroPageSkeleton label="Loading playlist" /></Screen>;
   }
 
-  if (playlist.isError || !playlist.data) {
+  // Only with nothing to show: a refresh that fails keeps the page and says so in a notice.
+  if (!playlist.data) {
     return (
-      <Screen header={<ScreenHeader back />}>
+      <Screen header={<ScreenHeader back />} refresh={refresh}>
         <ErrorState message={playlist.error?.message ?? 'We couldn’t open this playlist.'} onRetry={() => void playlist.refetch()} />
       </Screen>
     );
@@ -213,6 +216,7 @@ const PlaylistScreen = (): ReactElement => {
   return (
     <Screen
       mesh="sunrise"
+      refresh={refresh}
       footer={
         selection.selecting ? (
           <SelectionBar items={[...picked]} onRemove={(itemId) => selection.drop([itemId])} onClear={selection.clear}>
