@@ -1,6 +1,6 @@
 import type { Credit } from '@/api/browse-api';
 import { creditRoute, titleRoute } from '../browse-routes';
-import { creditCaption, groupCredits, initials, peopleHeading } from '../credits';
+import { bylineParts, creditCaption, groupCredits, initials, peopleHeading } from '../credits';
 
 describe('groupCredits', () => {
   const people: Credit[] = [
@@ -58,5 +58,53 @@ describe('browse routes', () => {
       params: { id: 'mba_x', title: 'Made in Lagos', creator: 'Wizkid' },
     });
     expect(titleRoute({ id: 'tmm_1', title: 'A', creator: '' }).params).toEqual({ id: 'tmm_1', title: 'A' });
+  });
+});
+
+describe('bylineParts', () => {
+  const wizkid: Credit = { id: 'mbr_1', name: 'Wizkid', role: 'artist' };
+  const burna: Credit = { id: 'mbr_2', name: 'Burna Boy', role: 'artist' };
+  const tems: Credit = { id: 'itr_3', name: 'Tems', role: 'artist' };
+
+  it('gives each credited artist in the line their own piece, keeping the words between', () => {
+    expect(bylineParts('Wizkid feat. Burna Boy & Tems', [wizkid, burna, tems])).toEqual([
+      { text: 'Wizkid', credit: wizkid },
+      { text: ' feat. ' },
+      { text: 'Burna Boy', credit: burna },
+      { text: ' & ' },
+      { text: 'Tems', credit: tems },
+    ]);
+  });
+
+  it('matches names whatever their case, and keeps the line as written', () => {
+    expect(bylineParts('WizKid', [wizkid])).toEqual([{ text: 'WizKid', credit: wizkid }]);
+  });
+
+  it('adds artists the line leaves out after feat.', () => {
+    expect(bylineParts('Wizkid', [wizkid, burna, tems])).toEqual([
+      { text: 'Wizkid', credit: wizkid },
+      { text: ' feat. ' },
+      { text: 'Burna Boy', credit: burna },
+      { text: ' & ' },
+      { text: 'Tems', credit: tems },
+    ]);
+  });
+
+  it('joins a left-out artist to a line that already features someone', () => {
+    expect(bylineParts('Wizkid feat. Tems', [wizkid, tems, burna]).map((part) => part.text).join('')).toBe(
+      'Wizkid feat. Tems & Burna Boy',
+    );
+  });
+
+  it('prefers the longer name where two overlap, and ignores anyone who is not an artist', () => {
+    const burnaOnly: Credit = { id: 'mbr_4', name: 'Burna', role: 'artist' };
+    const director: Credit = { id: 'tmp_5', name: 'Wizkid', role: 'director' };
+
+    expect(bylineParts('Burna Boy & Burna', [burnaOnly, burna, director])).toEqual([
+      { text: 'Burna Boy', credit: burna },
+      { text: ' & ' },
+      { text: 'Burna', credit: burnaOnly },
+    ]);
+    expect(bylineParts('Someone', [director])).toEqual([{ text: 'Someone' }]);
   });
 });

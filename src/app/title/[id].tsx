@@ -9,7 +9,8 @@ import { ScreenHeader } from '@/components/layout/screen-header';
 import { AddToLibraryButton } from '@/components/media/add-to-library-button';
 import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
 import { BrowseList, CreditRow, TitleRow } from '@/components/media/browse-rows';
-import { itemByline, KIND_META } from '@/components/media/kind-meta';
+import { CreditedByline } from '@/components/media/credited-byline';
+import { KIND_META } from '@/components/media/kind-meta';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
 import { Poster } from '@/components/media/poster';
@@ -68,11 +69,7 @@ const TitleScreen = (): ReactElement => {
             <AppText variant="heading" accessibilityRole="header">
               {item.title}
             </AppText>
-            {itemByline(item) ? (
-              <AppText variant="body" color={COLORS.text.secondary}>
-                {itemByline(item)}
-              </AppText>
-            ) : null}
+            <CreditedByline item={item} people={people} />
             <AppText variant="caption" color={COLORS.text.muted}>
               {metaLine(item)}
             </AppText>
