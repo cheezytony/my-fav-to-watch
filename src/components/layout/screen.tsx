@@ -7,9 +7,11 @@ import { RefreshControl, ScrollView } from 'react-native-gesture-handler';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
+import { useWebPullGesture } from '@/hooks/use-web-pull-gesture';
 import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
 import { MeshBackground } from './mesh-background';
 import { type ScreenScroll, ScreenScrollContext } from './screen-scroll';
+import { WebPullIndicator } from './web-pull-indicator';
 import { FadeIn } from '@/components/motion/fade-in';
 
 type ScreenProps = {
@@ -35,6 +37,7 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
   const tabBarRoom = withTabBar ? SIZES.tabBarHeight : 0;
   const bottomPad = insets.bottom + (footer ? 0 : tabBarRoom) + SPACING.xxl;
   const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const webPull = useWebPullGesture({ scrollRef, enabled: scroll && pull.enabled && !pull.native, refreshing: pull.refreshing, onRefresh: pull.onRefresh });
   const offset = useSharedValue(0);
   const metrics = useRef({ offset: 0, content: 0, viewport: 0 });
 
@@ -61,6 +64,7 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
     <View style={CONTAINERS.screen}>
       <MeshBackground mesh={mesh} base={base} />
       <FadeIn style={{ paddingTop: insets.top + SPACING.sm }}>{header}</FadeIn>
+      {scroll && pull.enabled && !pull.native ? <WebPullIndicator distance={webPull} refreshing={pull.refreshing} /> : null}
       {scroll ? (
         <ScrollView
           ref={scrollRef}
@@ -69,7 +73,7 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           refreshControl={
-            pull.enabled ? (
+            pull.enabled && pull.native ? (
               <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={COLORS.action.active} colors={[COLORS.action.active]} />
             ) : undefined
           }
