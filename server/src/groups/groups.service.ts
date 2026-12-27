@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { type DataSource, In, type Repository } from 'typeorm';
+import { type DataSource, In, IsNull, type Repository } from 'typeorm';
 import { ConflictException, ForbiddenException, NotFoundException } from '../common/errors/app-exceptions.js';
 import { type Page, type PageMeta, pageMeta } from '../common/pagination/pagination.js';
 import { InviteCodesService } from '../invites/invite-codes.service.js';
@@ -8,7 +8,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { pickPalette } from '../media/cover-style.js';
 import { PlaylistEntity } from '../playlists/playlist.entity.js';
 import { type PlaylistSummaryView, toPlaylistSummary } from '../playlists/playlist.view.js';
-import type { CreateGroupDto, UpdateGroupDto } from './dto/group.dto.js';
+import type { CreateGroupDto, RestoreGroupDto, UpdateGroupDto } from './dto/group.dto.js';
 import { GroupMemberEntity } from './group-member.entity.js';
 import { GroupEntity } from './group.entity.js';
 import { type GroupView, toGroupView } from './group.view.js';
@@ -161,6 +161,41 @@ export class GroupsService {
     }
 
     return { id };
+  }
+
+  /**
+   * Brings back a group its owner deleted: the undo of a delete. Deleting took its playlists out of
+   * it, so the playlists it held go back in, as long as nobody filed them elsewhere meanwhile and
+   * their owners are still in the group.
+   */
+  async restore(userId: string, id: string, { playlistIds = [] }: RestoreGroupDto): Promise<GroupView> {
+    const group = await this.groups.findOne({ where: { id }, withDeleted: true });
+
+    if (!group) {
+      throw new NotFoundException('That group');
+    }
+
+    if (group.ownerId !== userId) {
+      throw new ForbiddenException('Only the person who made this group can bring it back.');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      if (group.deletedAt) {
+        await manager.getRepository(GroupEntity).restore({ id });
+      }
+
+      const memberIds = (
+        await manager.getRepository(GroupMemberEntity).find({ select: { userId: true }, where: { groupId: id } })
+      ).map((member) => member.userId);
+
+      if (playlistIds.length > 0 && memberIds.length > 0) {
+        await manager
+          .getRepository(PlaylistEntity)
+          .update({ id: In([...new Set(playlistIds)]), groupId: IsNull(), ownerId: In(memberIds) }, { groupId: id });
+      }
+    });
+
+    return this.get(id, userId);
   }
 
   private async findBare(id: string): Promise<GroupEntity> {

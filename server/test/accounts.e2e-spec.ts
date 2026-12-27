@@ -652,6 +652,42 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
         .send({ ids: Array.from({ length: 101 }, () => entryIds[0]), status: 'finished' })
         .expect(400);
     });
+
+    it('puts removed entries back as they were, unless the title was added again since', async () => {
+      const keeper = await register('keeper', { starterItemIds: [] });
+      const other = await register('keeper.other', { starterItemIds: [] });
+      const titles = await seedTitles('9400', 3);
+      const added = await api()
+        .post('/api/v1/library/batch')
+        .set(auth(keeper))
+        .send({ itemIds: titles, status: 'finished', rating: 4, note: 'Loved it' })
+        .expect(201);
+      const entryIds: string[] = added.body.data.added.map((entry: { id: string }) => entry.id);
+      const theirs = await api().post('/api/v1/library').set(auth(other)).send({ itemId: titles[0] }).expect(201);
+
+      await api().post('/api/v1/library/batch/remove').set(auth(keeper)).send({ ids: entryIds }).expect(200);
+      await api().delete(`/api/v1/library/${theirs.body.data.id}`).set(auth(other)).expect(200);
+      // The third title goes back in by hand before the undo, so its old entry can't come back.
+      await api().post('/api/v1/library').set(auth(keeper)).send({ itemId: titles[2] }).expect(201);
+
+      const restored = await api()
+        .post('/api/v1/library/batch/restore')
+        .set(auth(keeper))
+        .send({ ids: [...entryIds, theirs.body.data.id] })
+        .expect(200);
+
+      expect(restored.body.data).toEqual({
+        ids: [entryIds[0], entryIds[1]],
+        missingIds: [entryIds[2], theirs.body.data.id],
+      });
+
+      const back = await api().get(`/api/v1/library/${entryIds[0]}`).set(auth(keeper)).expect(200);
+
+      expect(back.body.data).toEqual(expect.objectContaining({ status: 'finished', rating: 4, note: 'Loved it' }));
+      // Someone else's removed entry stays removed.
+      await api().get(`/api/v1/library/${theirs.body.data.id}`).set(auth(other)).expect(404);
+      await api().post('/api/v1/library/batch/restore').set(auth(keeper)).send({ ids: [] }).expect(400);
+    });
   });
 
   describe('playlists, groups and invite codes', () => {
@@ -909,6 +945,52 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
         .expect((response) => expect(response.body.data.members).toHaveLength(1));
       await api().delete(`/api/v1/playlists/${playlist.id}`).set(auth(owner)).expect(200);
       await api().get(`/api/v1/playlists/${playlist.id}`).set(auth(owner)).expect(404);
+    });
+
+    it('lets the owner bring back a deleted playlist or group, with what it held', async () => {
+      const owner = await register('undo.owner');
+      const friend = await register('undo.friend');
+      const titles = await seedTitles('9500', 2);
+      const group = (await api().post('/api/v1/groups').set(auth(owner)).send({ name: 'Undo club' }).expect(201)).body
+        .data as { id: string; inviteCode: string };
+      const playlist = (
+        await api()
+          .post('/api/v1/playlists')
+          .set(auth(owner))
+          .send({ title: 'Undo list', groupId: group.id })
+          .expect(201)
+      ).body.data as { id: string; inviteCode: string };
+
+      await api().post(`/api/v1/playlists/${playlist.id}/items`).set(auth(owner)).send({ itemIds: titles }).expect(200);
+      await api().post('/api/v1/invites/accept').set(auth(friend)).send({ code: playlist.inviteCode }).expect(200);
+
+      await api().delete(`/api/v1/playlists/${playlist.id}`).set(auth(owner)).expect(200);
+      await api().get(`/api/v1/playlists/${playlist.id}`).set(auth(owner)).expect(404);
+      await api().post(`/api/v1/playlists/${playlist.id}/restore`).set(auth(friend)).expect(403);
+
+      const back = await api().post(`/api/v1/playlists/${playlist.id}/restore`).set(auth(owner)).expect(200);
+
+      expect(back.body.data.items.map((item: { id: string }) => item.id)).toEqual(titles);
+      expect(back.body.data.members).toHaveLength(2);
+      // Bringing back one that isn't deleted changes nothing.
+      await api().post(`/api/v1/playlists/${playlist.id}/restore`).set(auth(owner)).expect(200);
+
+      await api().delete(`/api/v1/groups/${group.id}`).set(auth(owner)).expect(200);
+      await api().get(`/api/v1/groups/${group.id}`).expect(404);
+      await api().post(`/api/v1/groups/${group.id}/restore`).set(auth(friend)).send({}).expect(403);
+
+      const groupBack = await api()
+        .post(`/api/v1/groups/${group.id}/restore`)
+        .set(auth(owner))
+        .send({ playlistIds: [playlist.id] })
+        .expect(200);
+
+      expect(groupBack.body.data.playlists).toEqual([expect.objectContaining({ id: playlist.id })]);
+      await api()
+        .post(`/api/v1/groups/${group.id}/restore`)
+        .set(auth(owner))
+        .send({ playlistIds: ['nope'] })
+        .expect(400);
     });
 
     it('lets group editors file playlists under the group', async () => {

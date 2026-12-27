@@ -30,7 +30,7 @@ export const useQuickAdd = (item: MediaItem | undefined): QuickAdd => {
     }
 
     rememberItems([item]);
-    // It shows as added straight away; the Undo pop-up counts down before anything is sent.
+    // It shows as added straight away, while the request goes; the pop-up offers Undo.
     setState({ kind: 'held' });
     mutation.mutate(
       { itemIds: [item.id], rating: 0, note: '', isPublic: true },

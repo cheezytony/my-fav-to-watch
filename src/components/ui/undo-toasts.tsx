@@ -1,15 +1,15 @@
 import { X } from 'lucide-react-native';
 import { type ReactElement, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { dismissNote, type HeldWriteNote, undoWrite } from '@/features/undo/held-writes';
-import { useHeldWrites } from '@/hooks/use-held-writes';
+import { dismissNote, pressUndo, type UndoNote } from '@/features/undo/undo-notes';
+import { useUndoNotes } from '@/hooks/use-undo-notes';
 import { COLORS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
 import { PressableScale } from './pressable-scale';
 
-/** At most this many pop-ups show at once, the newest at the bottom; older ones keep counting. */
+/** At most this many pop-ups show at once, the newest at the bottom; older ones keep counting down. */
 export const MAX_SHOWN_NOTES = 3;
 
 /** Where the pop-up ends up as its time runs out: still readable, still easy to press. */
@@ -33,15 +33,16 @@ const useSecondsLeft = (endsAt: number): number => {
   return seconds;
 };
 
-type WaitingNote = Extract<HeldWriteNote, { kind: 'waiting' }>;
-type FailedNote = Extract<HeldWriteNote, { kind: 'failed' }>;
+type DoneNote = Extract<UndoNote, { kind: 'done' }>;
+type FailedNote = Extract<UndoNote, { kind: 'failed' }>;
 
 /**
- * One change waiting to be sent: what it did, the seconds left, and Undo. As the time runs out the
+ * One saved change: what it did, the seconds left to undo it, and Undo. As the time runs out the
  * bar along its foot shrinks away and the pop-up slowly fades and shrinks a little. With reduced
- * motion it stays still and only the number counts down.
+ * motion it stays still and only the number counts down. Undo turns into a spinner while the
+ * opposite change is sent.
  */
-const WaitingToast = ({ note }: { note: WaitingNote }): ReactElement => {
+const DoneToast = ({ note }: { note: DoneNote }): ReactElement => {
   const reduceMotion = useReducedMotion();
   const seconds = useSecondsLeft(note.endsAt);
   const total = note.endsAt - note.startedAt;
@@ -79,7 +80,7 @@ const WaitingToast = ({ note }: { note: WaitingNote }): ReactElement => {
   const what = note.label.body ? `${note.label.done}: ${note.label.body}` : note.label.done;
 
   return (
-    <Animated.View style={[styles.card, cardStyle]} accessibilityLabel={`${what}. ${seconds} seconds to undo.`}>
+    <Animated.View style={[styles.card, cardStyle]} accessibilityLabel={note.undoing ? `Undoing: ${what}` : `${what}. ${seconds} seconds to undo.`}>
       <View style={styles.row}>
         <View style={styles.timer} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <AppText variant="bodyStrong" color={COLORS.text.inverse}>
@@ -100,14 +101,20 @@ const WaitingToast = ({ note }: { note: WaitingNote }): ReactElement => {
           pressScale={MOTION.press.scale.button}
           accessibilityRole="button"
           accessibilityLabel={`Undo: ${what}`}
-          accessibilityHint={`${seconds} seconds left. Nothing has been sent yet.`}
+          accessibilityHint={`${seconds} seconds left.`}
+          accessibilityState={{ busy: note.undoing, disabled: note.undoing }}
+          disabled={note.undoing}
           hitSlop={8}
-          onPress={() => undoWrite(note.id)}
+          onPress={() => void pressUndo(note.id)}
           style={({ pressed }) => [styles.undo, pressed && styles.undoPressed]}
         >
-          <AppText variant="button" color={COLORS.text.primary}>
-            Undo
-          </AppText>
+          {note.undoing ? (
+            <ActivityIndicator size="small" color={COLORS.text.primary} />
+          ) : (
+            <AppText variant="button" color={COLORS.text.primary}>
+              Undo
+            </AppText>
+          )}
         </PressableScale>
       </View>
       {reduceMotion ? null : (
@@ -119,7 +126,7 @@ const WaitingToast = ({ note }: { note: WaitingNote }): ReactElement => {
   );
 };
 
-/** A change the person saw happen, refused by the server and put back. Goes away by itself. */
+/** A change, or its Undo, that the server refused. The screen shows what the server holds. Goes away by itself. */
 const FailedToast = ({ note }: { note: FailedNote }): ReactElement => (
   <View style={[styles.card, styles.failed]} accessibilityRole="alert">
     <View style={styles.row}>
@@ -128,7 +135,7 @@ const FailedToast = ({ note }: { note: FailedNote }): ReactElement => (
           {note.label.body ? `${note.label.failed}: ${note.label.body}` : note.label.failed}
         </AppText>
         <AppText variant="caption" color={INVERSE_SOFT} numberOfLines={2}>
-          {`${note.message} It’s back as it was.`}
+          {note.label.failed === 'Couldn’t undo that' ? `${note.message} The change stays.` : `${note.message} It’s back as it was.`}
         </AppText>
       </View>
       <PressableScale
@@ -146,11 +153,11 @@ const FailedToast = ({ note }: { note: FailedNote }): ReactElement => (
 );
 
 /**
- * The Undo pop-ups above everything else, near the bottom of the screen: one for each change still
- * waiting to be sent, and a note for any the server refused.
+ * The Undo pop-ups above everything else, near the bottom of the screen: one for each recent change
+ * that can still be undone, and a note for any the server refused.
  */
 export const UndoToasts = (): ReactElement | null => {
-  const notes = useHeldWrites();
+  const notes = useUndoNotes();
   const insets = useSafeAreaInsets();
 
   if (notes.length === 0) {
@@ -160,7 +167,7 @@ export const UndoToasts = (): ReactElement | null => {
   return (
     <View style={[styles.layer, { bottom: insets.bottom + SIZES.tabBarHeight + SPACING.lg }]}>
       {notes.slice(-MAX_SHOWN_NOTES).map((note) =>
-        note.kind === 'waiting' ? <WaitingToast key={note.id} note={note} /> : <FailedToast key={note.id} note={note} />,
+        note.kind === 'done' ? <DoneToast key={note.id} note={note} /> : <FailedToast key={note.id} note={note} />,
       )}
     </View>
   );

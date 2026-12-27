@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, OptionalAuth, UserId, ViewerId } from '../auth/auth.guard.js';
 import { type Envelope, ok } from '../common/envelope.js';
 import { type PageMeta, toPage } from '../common/pagination/pagination.js';
 import { SetEditorDto } from '../common/members/set-editor.dto.js';
 import { IdParam } from '../common/validation/id-param.js';
-import { CreateGroupDto, GroupsQueryDto, UpdateGroupDto } from './dto/group.dto.js';
+import { CreateGroupDto, GroupsQueryDto, RestoreGroupDto, UpdateGroupDto } from './dto/group.dto.js';
 import type { GroupView } from './group.view.js';
 import { GroupsService } from './groups.service.js';
 
@@ -52,6 +52,17 @@ export class GroupsController {
     @Body() body: SetEditorDto,
   ): Promise<Envelope<GroupView, null>> {
     return ok(await this.groups.setEditor(userId, id, memberId, body.canEdit), null);
+  }
+
+  /** The owner brings back a group they deleted, with the playlists it held: the undo of a delete. */
+  @Post(':id/restore')
+  @HttpCode(200)
+  async restore(
+    @UserId() userId: string,
+    @IdParam('id', 'That group') id: string,
+    @Body() body: RestoreGroupDto,
+  ): Promise<Envelope<GroupView, null>> {
+    return ok(await this.groups.restore(userId, id, body), null);
   }
 
   @Delete(':id')

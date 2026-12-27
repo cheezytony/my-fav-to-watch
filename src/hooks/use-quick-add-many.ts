@@ -7,7 +7,7 @@ import type { ApiError, MediaItem } from '@/types';
 /** Where a one-tap add of several picked titles stands. */
 export type QuickAddManyState =
   | { kind: 'idle' }
-  /** Shown as added while the Undo pop-up counts down; nothing has been sent yet. */
+  /** Shown as added the moment Add is tapped, before the first answer. */
   | { kind: 'held' }
   | { kind: 'adding'; progress: AddProgress | null }
   | { kind: 'done'; outcome: AddOutcome };
@@ -28,7 +28,7 @@ const IDLE: QuickAddManyState = { kind: 'idle' };
 export const useQuickAddMany = (items: readonly MediaItem[]): QuickAddMany => {
   const [state, setState] = useState<QuickAddManyState>(IDLE);
   const onProgress = useCallback((progress: AddProgress | null) => {
-    // Progress only starts once the hold is over and the titles are on their way.
+    // Progress starts with the first chunk's answer.
     setState((current) => {
       if (current.kind === 'adding') {
         return { kind: 'adding', progress };

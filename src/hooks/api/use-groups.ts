@@ -1,4 +1,5 @@
 import { type QueryClient, type UseMutationResult, type UseQueryResult, useQueryClient } from '@tanstack/react-query';
+import { api, toApiError } from '@/api/client';
 import { QUERY_KEYS } from '@/api/query-keys';
 import type { ApiError, Group, Visibility } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
@@ -40,9 +41,9 @@ const changeGroup = async (queryClient: QueryClient, id: string, change: (group:
 
   await Promise.all([queryClient.cancelQueries({ queryKey: detailKey }), queryClient.cancelQueries({ queryKey: listKey })]);
 
-  const detail = withDetail ? queryClient.getQueryData<ApiResult<Group>>(detailKey) : undefined;
+  const detail = queryClient.getQueryData<ApiResult<Group>>(detailKey);
   const list = queryClient.getQueryData<ApiResult<Group[]>>(listKey);
-  const next = detail ? change(detail.data) : null;
+  const next = detail && withDetail ? change(detail.data) : null;
 
   if (detail && next) {
     queryClient.setQueryData<ApiResult<Group>>(detailKey, { ...detail, data: next });
@@ -66,6 +67,19 @@ const changeGroup = async (queryClient: QueryClient, id: string, change: (group:
   return { detail, list };
 };
 
+/** Sends one change for Undo, so a refusal reaches the pop-up in the API's own words. */
+const send = async (request: () => Promise<unknown>): Promise<void> => {
+  try {
+    await request();
+  } catch (error) {
+    throw toApiError(error);
+  }
+};
+
+/** The group as it was before a change, from what onMutate kept. */
+const groupBefore = (id: string, context: GroupCacheContext | undefined): Group | undefined =>
+  context?.detail?.data ?? context?.list?.data.find((group) => group.id === id);
+
 const restoreGroup = (queryClient: QueryClient, id: string, context: GroupCacheContext | undefined): void => {
   if (context?.detail) {
     queryClient.setQueryData(QUERY_KEYS.groups.detail(id), context.detail);
@@ -86,6 +100,16 @@ export const useUpdateGroup = (): UndoableMutationResult<Group, GroupUpdate, Gro
     body: ({ id: _id, ...rest }) => rest,
     invalidates: [QUERY_KEYS.groups.all, QUERY_KEYS.playlists.all],
     undo: ({ id, name }) => ({ done: 'Group saved', failed: 'Couldn’t save the group', body: name ?? groupName(queryClient, id) }),
+    // Saves the fields that changed back to what they were.
+    revert: async ({ id, ...changes }, _saved, context) => {
+      const before = groupBefore(id, context);
+
+      if (before) {
+        const previous = Object.fromEntries(Object.keys(changes).map((key) => [key, before[key as keyof typeof changes]]));
+
+        await send(() => api.patch(`/groups/${id}`, previous));
+      }
+    },
     onMutate: ({ id, ...changes }) => changeGroup(queryClient, id, (group) => ({ ...group, ...changes })),
     onRollback: ({ id }, context) => restoreGroup(queryClient, id, context),
   });
@@ -107,6 +131,20 @@ export const useLeaveGroup = (): UndoableMutationResult<{ id: string }, LeaveGro
       failed: isOwner ? 'Couldn’t delete the group' : 'Couldn’t leave the group',
       body: groupName(queryClient, id),
     }),
+    // The owner brings the group back with the playlists it held; anyone else joins again with its code.
+    revert: async ({ id, isOwner }, _saved, context) => {
+      const before = groupBefore(id, context);
+
+      if (isOwner) {
+        await send(() => api.post(`/groups/${id}/restore`, { playlistIds: before?.playlists.map((playlist) => playlist.id) ?? [] }));
+
+        return;
+      }
+
+      if (before?.inviteCode) {
+        await send(() => api.post('/invites/accept', { code: before.inviteCode }));
+      }
+    },
     // Only the list changes: the group's own page is closing, and keeps its copy in case of Undo.
     onMutate: ({ id }) => changeGroup(queryClient, id, () => null, { detail: false }),
     onRollback: ({ id }, context) => restoreGroup(queryClient, id, context),

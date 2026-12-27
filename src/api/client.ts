@@ -1,5 +1,4 @@
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
-import { isClosing } from '@/features/undo/held-writes';
 import type { ApiEnvelope, ApiError } from '@/types';
 import { refreshSession, type TokenPair, withRefreshLock } from './refresh-session';
 import { readStoredSession, writeStoredTokens } from './session-storage';
@@ -14,20 +13,11 @@ export const api: AxiosInstance = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
-
 api.interceptors.request.use((config) => {
   const { token } = getTokens();
 
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`);
-  }
-
-  // A change sent while the page is closing goes with keepalive, so the browser finishes it even
-  // though the page is gone before the answer comes.
-  if (isClosing() && WRITE_METHODS.has((config.method ?? 'get').toLowerCase()) && typeof fetch === 'function' && typeof document !== 'undefined') {
-    config.adapter = 'fetch';
-    config.fetchOptions = { ...config.fetchOptions, keepalive: true };
   }
 
   return config;

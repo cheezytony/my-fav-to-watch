@@ -57,6 +57,13 @@ export class PlaylistsController {
     return ok(await this.playlists.remove(userId, id), null);
   }
 
+  /** The owner brings back a playlist they deleted: the undo of a delete. */
+  @Post(':id/restore')
+  @HttpCode(200)
+  async restore(@UserId() userId: string, @IdParam('id', PLAYLIST) id: string): Promise<Envelope<PlaylistView, null>> {
+    return ok(await this.playlists.restore(userId, id), null);
+  }
+
   @Post(':id/items')
   @HttpCode(200)
   async addItems(
