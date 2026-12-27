@@ -56,7 +56,7 @@ const PickPlaylistsSheet = (): ReactElement => {
   }
 
   const newPlaylistButton = (
-    <Button label="New playlist" tone="light" size="md" icon={<ListPlus size={18} color={COLORS.text.primary} />} onPress={() => openNewPlaylist(items)} />
+    <Button label="New playlist" tone="positive" size="md" icon={<ListPlus size={18} color={COLORS.text.onColor} />} onPress={() => openNewPlaylist(items)} />
   );
 
   return (

@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, Globe, Lock, Pencil } from 'lucide-react-native';
+import { ChevronRight, Globe, ListPlus, Lock, Pencil } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { QUERY_KEYS } from '@/api/query-keys';
@@ -120,7 +120,7 @@ const GroupScreen = (): ReactElement => {
           footer={
             <View style={styles.heroFooter}>
               <AvatarStack users={data.members} size={30} />
-              <AppText variant="caption" color={COLORS.text.inverse}>
+              <AppText variant="caption" color={COLORS.text.onColor}>
                 {`${data.members.length} ${data.members.length === 1 ? 'member' : 'members'}`}
               </AppText>
             </View>
@@ -134,7 +134,7 @@ const GroupScreen = (): ReactElement => {
             </View>
             {canEdit ? (
               <View style={styles.flex}>
-                <Button label="New playlist" tone="light" size="md" onPress={() => router.push({ pathname: '/sheets/create-playlist', params: { groupId: data.id } })} />
+                <Button label="New playlist" tone="positive" size="md" icon={<ListPlus size={18} color={COLORS.text.onColor} />} onPress={() => router.push({ pathname: '/sheets/create-playlist', params: { groupId: data.id } })} />
               </View>
             ) : null}
           </View>
@@ -199,7 +199,7 @@ const GroupScreen = (): ReactElement => {
         ) : null}
         <MemberList members={data.members} ownerId={data.owner.id} editorIds={editorIdsOf(data)} onEditorChange={isOwner ? onEditorChange : undefined} />
 
-        {isMember ? <Button label={isOwner ? 'Delete group' : 'Leave group'} tone="negative" loading={leave.isPending} onPress={() => void onLeave()} /> : null}
+        {isMember ? <Button label={isOwner ? 'Delete group' : 'Leave group'} tone="danger" loading={leave.isPending} onPress={() => void onLeave()} /> : null}
       </Stagger>
     </Screen>
   );

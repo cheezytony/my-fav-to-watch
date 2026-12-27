@@ -10,7 +10,6 @@ import { ScreenHeader } from '@/components/layout/screen-header';
 import { Stagger } from '@/components/motion/stagger';
 import { TabListSkeleton } from '@/components/skeletons';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
 import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useGroups } from '@/hooks/api/use-groups';
 import { COLORS, SPACING } from '@/theme';
@@ -34,8 +33,8 @@ const GroupsTab = (): ReactElement => {
           subtitle="Your circles. Each one can hold its own playlists."
           right={
             <>
-              <IconButton label="Join with a code" icon={<Ticket size={20} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/join')} />
-              <IconButton label="New group" tone="dark" icon={<Plus size={22} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/create-group')} />
+              <Button label="Join with a code" tone="light" size="md" fullWidth={false} icon={<Ticket size={16} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/join')} />
+              <Button label="New group" tone="active" size="md" fullWidth={false} icon={<Plus size={16} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/create-group')} />
             </>
           }
         />

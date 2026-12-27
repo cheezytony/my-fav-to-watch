@@ -111,7 +111,7 @@ const LibraryTab = (): ReactElement => {
                 label={picked.length > 1 ? `Add ${picked.length} to playlist` : 'Add to playlist'}
                 tone="positive"
                 size="md"
-                icon={<ListPlus size={18} color={COLORS.text.inverse} />}
+                icon={<ListPlus size={18} color={COLORS.text.onColor} />}
                 disabled={busy}
                 onPress={() => openPlaylistPicker(picked.map((entry) => entry.item))}
               />

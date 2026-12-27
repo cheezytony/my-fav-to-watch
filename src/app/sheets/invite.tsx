@@ -146,7 +146,7 @@ const InviteSheet = (): ReactElement => {
       </View>
       <View style={styles.row}>
         <View style={styles.flex}>
-          <Button label="Share" tone="positive" size="md" icon={<Share2 size={18} color={COLORS.text.inverse} />} onPress={() => void onShare()} />
+          <Button label="Share" tone="positive" size="md" icon={<Share2 size={18} color={COLORS.text.onColor} />} onPress={() => void onShare()} />
         </View>
         <View style={styles.flex}>
           <Button label={content.code ? 'Copy code' : 'Copy handle'} tone="light" size="md" icon={<Copy size={18} color={COLORS.text.primary} />} onPress={() => void onCopy()} />

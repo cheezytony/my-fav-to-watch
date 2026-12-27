@@ -63,7 +63,7 @@ export const AddToLibraryButton = ({ item, entry, onOpenEntry }: AddToLibraryBut
         tone="positive"
         size="md"
         loading={state.kind === 'adding'}
-        icon={<Plus size={18} color={COLORS.text.inverse} />}
+        icon={<Plus size={18} color={COLORS.text.onColor} />}
         accessibilityLabel={`Add ${item.title} to your library`}
         onPress={add}
       />
