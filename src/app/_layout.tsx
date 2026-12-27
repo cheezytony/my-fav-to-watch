@@ -10,8 +10,10 @@ import { watchAppFocus } from '@/api/app-focus';
 import { CACHE_BUSTER, CACHE_MAX_AGE, queryClient, queryPersister, shouldKeepOnDevice } from '@/api/query-client';
 import { registerServiceWorker } from '@/config/service-worker';
 import { lockWebViewport } from '@/config/web-viewport';
+import { UndoToasts } from '@/components/ui/undo-toasts';
 import { AuthProvider } from '@/context/auth-context';
 import { SheetProvider } from '@/context/sheet-context';
+import { watchLeaving } from '@/features/undo/watch-leaving';
 import { pushTransition, sheetTransition } from '@/navigation/transitions';
 import { ROOT_SETTINGS } from '@/navigation/root-settings';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
@@ -73,6 +75,7 @@ const RootLayout = (): ReactElement | null => {
   useEffect(loadWebFonts, []);
   useEffect(lockWebViewport, []);
   useEffect(watchAppFocus, []);
+  useEffect(watchLeaving, []);
   useEffect(registerServiceWorker, []);
 
   if (!fontsLoaded && Platform.OS !== 'web') {
@@ -97,6 +100,7 @@ const RootLayout = (): ReactElement | null => {
             <SheetProvider>
               <StatusBar style="dark" />
               <RootStack />
+              <UndoToasts />
             </SheetProvider>
           </AuthProvider>
         </PersistQueryClientProvider>

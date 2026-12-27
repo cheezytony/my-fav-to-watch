@@ -5,6 +5,7 @@ import { queryPersister } from '@/api/query-client';
 import { parseStoredSession, readStoredSession, SESSION_KEY, type StoredSession, writeStoredSession } from '@/api/session-storage';
 import { getTokens, setSessionExpiredHandler, setTokens, setTokensRefreshedHandler } from '@/api/token-store';
 import type { ApiEnvelope, User } from '@/types';
+import { settleHeldWrites } from '@/features/undo/held-writes';
 
 export type AuthStatus = 'loading' | 'guest' | 'signed-in';
 
@@ -96,6 +97,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }): ReactElemen
   }, [queryClient]);
 
   const signOut = useCallback(async (): Promise<void> => {
+    // Changes still in their Undo time go now, while the sign-in that made them still works.
+    await settleHeldWrites();
+
     const { refreshToken } = getTokens();
 
     if (refreshToken) {

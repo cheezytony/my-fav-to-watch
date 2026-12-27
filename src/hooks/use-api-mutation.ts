@@ -1,28 +1,43 @@
-import { type QueryKey, type UseMutationResult, useMutation, useQueryClient } from '@tanstack/react-query';
+import { type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { api, toApiError } from '@/api/client';
-import type { ApiEnvelope, ApiError } from '@/types';
+import type { WriteLabel } from '@/features/undo/held-writes';
+import type { ApiEnvelope } from '@/types';
+import { type UndoableMutationResult, useUndoableMutation } from './use-undoable-mutation';
 
 type Method = 'post' | 'patch' | 'put' | 'delete';
 
-type UseApiMutationOptions<TVariables, TResult> = {
+type UseApiMutationOptions<TVariables, TResult, TContext> = {
   method: Method;
   url: string | ((variables: TVariables) => string);
   body?: (variables: TVariables) => unknown;
-  /** Query keys to refresh after a successful write. */
-  invalidates: QueryKey[] | ((variables: TVariables, result: TResult) => QueryKey[]);
+  /** Query keys to refresh after the write, whether it worked or not. */
+  invalidates: QueryKey[] | ((variables: TVariables, result: TResult | undefined) => QueryKey[]);
   onSuccess?: (result: TResult, variables: TVariables) => void;
+  /**
+   * What the Undo pop-up says. Leave it out, or give null, for a write that must go at once, such
+   * as signing in or creating something the screen then opens.
+   */
+  undo?: (variables: TVariables) => WriteLabel | null;
+  /** Shows the change on screen before it is sent; give back what onRollback needs to put it back. */
+  onMutate?: (variables: TVariables) => Promise<TContext> | TContext;
+  /** Puts things back after Undo or a refusal. */
+  onRollback?: (variables: TVariables, context: TContext | undefined) => void;
 };
 
-export const useApiMutation = <TVariables = void, TResult = unknown>({
+export const useApiMutation = <TVariables = void, TResult = unknown, TContext = unknown>({
   method,
   url,
   body,
   invalidates,
   onSuccess,
-}: UseApiMutationOptions<TVariables, TResult>): UseMutationResult<TResult, ApiError, TVariables> => {
+  undo = () => null,
+  onMutate,
+  onRollback,
+}: UseApiMutationOptions<TVariables, TResult, TContext>): UndoableMutationResult<TResult, TVariables, TContext> => {
   const queryClient = useQueryClient();
 
-  return useMutation<TResult, ApiError, TVariables>({
+  return useUndoableMutation<TResult, TVariables, TContext>({
+    undo,
     mutationFn: async (variables) => {
       const path = typeof url === 'function' ? url(variables) : url;
       const payload = body ? body(variables) : variables;
@@ -39,12 +54,14 @@ export const useApiMutation = <TVariables = void, TResult = unknown>({
         throw toApiError(error);
       }
     },
-    onSuccess: async (result, variables) => {
+    ...(onMutate ? { onMutate } : {}),
+    onError: (_error, variables, context) => onRollback?.(variables, context),
+    onSuccess: (result, variables) => onSuccess?.(result, variables),
+    onSettled: async (result, error, variables) => {
+      // Nothing was sent after an Undo, but the rollback may have raced a refresh: fetch again either way.
       const keys = typeof invalidates === 'function' ? invalidates(variables, result) : invalidates;
 
       await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-
-      onSuccess?.(result, variables);
     },
   });
 };
