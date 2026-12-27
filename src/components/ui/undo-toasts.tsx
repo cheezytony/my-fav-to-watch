@@ -13,8 +13,8 @@ import { PressableScale } from './pressable-scale';
 export const MAX_SHOWN_NOTES = 3;
 
 /** Where the pop-up ends up as its time runs out: still readable, still easy to press. */
-const FADE_TO = 0.55;
-const SHRINK_TO = 0.92;
+const FADE_TO = 0.8;
+const SHRINK_TO = 0.9;
 const ENTER_MS = 220;
 const TICK_MS = 250;
 
@@ -83,16 +83,16 @@ const DoneToast = ({ note }: { note: DoneNote }): ReactElement => {
     <Animated.View style={[styles.card, cardStyle]} accessibilityLabel={note.undoing ? `Undoing: ${what}` : `${what}. ${seconds} seconds to undo.`}>
       <View style={styles.row}>
         <View style={styles.timer} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <AppText variant="bodyStrong" color={COLORS.text.inverse}>
+          <AppText variant="bodyStrong" color={TOAST_TEXT}>
             {String(seconds)}
           </AppText>
         </View>
         <View style={styles.text} accessibilityLiveRegion="polite">
-          <AppText variant="label" color={COLORS.text.inverse} numberOfLines={1}>
+          <AppText variant="bodyStrong" color={TOAST_TEXT} numberOfLines={1}>
             {note.label.done}
           </AppText>
           {note.label.body ? (
-            <AppText variant="caption" color={INVERSE_SOFT} numberOfLines={1}>
+            <AppText variant="caption" color={TOAST_SOFT} numberOfLines={1}>
               {note.label.body}
             </AppText>
           ) : null}
@@ -109,9 +109,9 @@ const DoneToast = ({ note }: { note: DoneNote }): ReactElement => {
           style={({ pressed }) => [styles.undo, pressed && styles.undoPressed]}
         >
           {note.undoing ? (
-            <ActivityIndicator size="small" color={COLORS.text.primary} />
+            <ActivityIndicator size="small" color={COLORS.text.inverse} />
           ) : (
-            <AppText variant="button" color={COLORS.text.primary}>
+            <AppText variant="buttonSmall" color={COLORS.text.inverse}>
               Undo
             </AppText>
           )}
@@ -131,10 +131,10 @@ const FailedToast = ({ note }: { note: FailedNote }): ReactElement => (
   <View style={[styles.card, styles.failed]} accessibilityRole="alert">
     <View style={styles.row}>
       <View style={styles.text} accessibilityLiveRegion="assertive">
-        <AppText variant="label" color={COLORS.text.inverse} numberOfLines={1}>
+        <AppText variant="bodyStrong" color={TOAST_TEXT} numberOfLines={1}>
           {note.label.body ? `${note.label.failed}: ${note.label.body}` : note.label.failed}
         </AppText>
-        <AppText variant="caption" color={INVERSE_SOFT} numberOfLines={2}>
+        <AppText variant="caption" color={TOAST_TEXT} numberOfLines={2}>
           {note.label.failed === 'Couldn’t undo that' ? `${note.message} The change stays.` : `${note.message} It’s back as it was.`}
         </AppText>
       </View>
@@ -146,7 +146,7 @@ const FailedToast = ({ note }: { note: FailedNote }): ReactElement => (
         onPress={() => dismissNote(note.id)}
         style={styles.dismiss}
       >
-        <X size={SIZES.icon.sm} color={COLORS.text.inverse} />
+        <X size={SIZES.icon.sm} color={TOAST_TEXT} />
       </PressableScale>
     </View>
   </View>
@@ -173,7 +173,10 @@ export const UndoToasts = (): ReactElement | null => {
   );
 };
 
-const INVERSE_SOFT = 'rgba(255, 255, 255, 0.72)';
+/** The toast is a light cream card so it stands out on the dark app, with plum text. */
+const TOAST_BG = 'rgba(255, 244, 236, 0.95)';
+const TOAST_TEXT = PALETTE.plum;
+const TOAST_SOFT = '#6A4E3E';
 
 const styles = StyleSheet.create({
   layer: {
@@ -188,14 +191,9 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 480,
-    borderRadius: SIZES.radius.md,
-    backgroundColor: PALETTE.ink,
+    borderRadius: SIZES.radius.lg,
+    backgroundColor: TOAST_BG,
     overflow: 'hidden',
-    shadowColor: PALETTE.black,
-    shadowOpacity: 0.22,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
   },
   failed: { backgroundColor: COLORS.action.danger },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.md, paddingHorizontal: SPACING.md },
@@ -203,8 +201,8 @@ const styles = StyleSheet.create({
     width: SIZES.control.sm,
     height: SIZES.control.sm,
     borderRadius: SIZES.radius.pill,
-    borderWidth: 2,
-    borderColor: PALETTE.yellow,
+    borderWidth: 3,
+    borderColor: PALETTE.emberDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -213,12 +211,12 @@ const styles = StyleSheet.create({
     minHeight: SIZES.control.sm,
     paddingHorizontal: SPACING.lg,
     borderRadius: SIZES.radius.pill,
-    backgroundColor: PALETTE.yellow,
+    backgroundColor: COLORS.action.active,
     alignItems: 'center',
     justifyContent: 'center',
   },
   undoPressed: { opacity: 0.85 },
   dismiss: { width: SIZES.control.sm, height: SIZES.control.sm, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 3, backgroundColor: 'rgba(255, 255, 255, 0.12)' },
-  bar: { height: 3, width: '100%', backgroundColor: PALETTE.yellow, transformOrigin: 'left' },
+  track: { height: 3, backgroundColor: 'rgba(28, 19, 15, 0.14)' },
+  bar: { height: 3, width: '100%', backgroundColor: PALETTE.emberDeep, transformOrigin: 'left' },
 });
