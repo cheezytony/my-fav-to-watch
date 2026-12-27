@@ -3,8 +3,15 @@ import { api, toApiError } from '@/api/client';
 import { recallItems } from '@/api/item-memory';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { withoutPlaylistItem, withoutPlaylistItems } from '@/features/playlists/remove-item';
-import { type PlaylistsAddOutcome, settledPlaylists, sortPlaylistResults, withItemsInPlaylists, withoutItemsInPlaylist } from '@/features/playlists/add-to-playlists';
-import { reportWriteFailed, type WriteLabel } from '@/features/undo/held-writes';
+import {
+  missingItemIds,
+  type PlaylistsAddOutcome,
+  settledPlaylists,
+  sortPlaylistResults,
+  withItemsInPlaylists,
+  withoutItemsInPlaylist,
+} from '@/features/playlists/add-to-playlists';
+import { reportFailed, type UndoLabel } from '@/features/undo/undo-notes';
 import { thatOrThose, titlesBody } from '@/features/undo/labels';
 import type { ApiEnvelope, ApiError, MediaItem, Playlist, Visibility } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
@@ -66,6 +73,37 @@ const changePlaylist = async (queryClient: QueryClient, id: string, change: (pla
   return { detail, list };
 };
 
+/** Sends one change for Undo, so a refusal reaches the pop-up in the API's own words. */
+const send = async (request: () => Promise<unknown>): Promise<void> => {
+  try {
+    await request();
+  } catch (error) {
+    throw toApiError(error);
+  }
+};
+
+/** The playlist as it was before a change, from what onMutate kept. */
+const playlistBefore = (id: string, context: PlaylistCacheContext | undefined): Playlist | undefined =>
+  context?.detail?.data ?? context?.list?.data.find((playlist) => playlist.id === id);
+
+/** Puts titles back and the playlist's order as it was: the undo of a remove. */
+const putItemsBack = async (id: string, itemIds: readonly string[], before: Playlist | undefined): Promise<void> => {
+  await send(() => api.post(`/playlists/${id}/items`, { itemIds }));
+
+  if (before && before.items.length > 1) {
+    await send(() => api.put(`/playlists/${id}/items/order`, { itemIds: before.items.map((item) => item.id) }));
+  }
+};
+
+/** Takes out the titles of `itemIds` that the playlist didn't hold before: the undo of an add. */
+const takeOutNew = async (id: string, itemIds: readonly string[], before: Playlist | undefined): Promise<void> => {
+  const fresh = missingItemIds(before, itemIds);
+
+  if (fresh.length > 0) {
+    await send(() => api.post(`/playlists/${id}/items/remove`, { itemIds: fresh }));
+  }
+};
+
 const restorePlaylist = (queryClient: QueryClient, id: string, context: PlaylistCacheContext | undefined): void => {
   if (context?.detail) {
     queryClient.setQueryData(QUERY_KEYS.playlists.detail(id), context.detail);
@@ -98,7 +136,7 @@ export const useCreatePlaylist = (): UseMutationResult<Playlist, ApiError, NewPl
 
 export type PlaylistUpdate = Partial<Omit<NewPlaylistInput, 'groupId'>> & { id: string };
 
-const updateLabel = (update: PlaylistUpdate, title: string | undefined): WriteLabel => {
+const updateLabel = (update: PlaylistUpdate, title: string | undefined): UndoLabel => {
   if (update.visibility && update.title === undefined && update.description === undefined) {
     return { done: update.visibility === 'public' ? 'Playlist is public' : 'Playlist is private', failed: 'Couldn’t change that', body: title };
   }
@@ -116,6 +154,16 @@ export const useUpdatePlaylist = (): UndoableMutationResult<Playlist, PlaylistUp
     body: ({ id: _id, ...rest }) => rest,
     invalidates: [QUERY_KEYS.playlists.all, QUERY_KEYS.groups.all, QUERY_KEYS.profile.all],
     undo: (update) => updateLabel(update, playlistTitle(queryClient, update.id)),
+    // Saves the fields that changed back to what they were.
+    revert: async ({ id, ...changes }, _saved, context) => {
+      const before = playlistBefore(id, context);
+
+      if (before) {
+        const previous = Object.fromEntries(Object.keys(changes).map((key) => [key, before[key as keyof typeof changes]]));
+
+        await send(() => api.patch(`/playlists/${id}`, previous));
+      }
+    },
     onMutate: ({ id, ...changes }) => changePlaylist(queryClient, id, (playlist) => ({ ...playlist, ...changes })),
     onRollback: ({ id }, context) => restorePlaylist(queryClient, id, context),
   });
@@ -137,6 +185,20 @@ export const useLeavePlaylist = (): UndoableMutationResult<{ id: string }, Leave
       failed: isOwner ? 'Couldn’t delete the playlist' : 'Couldn’t leave the playlist',
       body: playlistTitle(queryClient, id),
     }),
+    // The owner brings the deleted playlist back; anyone else joins again with its code.
+    revert: async ({ id, isOwner }, _saved, context) => {
+      if (isOwner) {
+        await send(() => api.post(`/playlists/${id}/restore`));
+
+        return;
+      }
+
+      const code = playlistBefore(id, context)?.inviteCode;
+
+      if (code) {
+        await send(() => api.post('/invites/accept', { code }));
+      }
+    },
     // Only the list changes: the playlist's own page is closing, and keeps its copy in case of Undo.
     onMutate: async ({ id }) => {
       const listKey = QUERY_KEYS.playlists.list;
@@ -144,12 +206,14 @@ export const useLeavePlaylist = (): UndoableMutationResult<{ id: string }, Leave
       await queryClient.cancelQueries({ queryKey: listKey });
 
       const list = queryClient.getQueryData<ApiResult<Playlist[]>>(listKey);
+      const detail = queryClient.getQueryData<ApiResult<Playlist>>(QUERY_KEYS.playlists.detail(id));
 
       if (list) {
         queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, { ...list, data: list.data.filter((playlist) => playlist.id !== id) });
       }
 
-      return { detail: undefined, list };
+      // The detail stays as it is; it is kept so Undo can read the invite code from it.
+      return { detail, list };
     },
     onRollback: ({ id }, context) => restorePlaylist(queryClient, id, context),
   });
@@ -169,6 +233,7 @@ export const useAddToPlaylist = (): UndoableMutationResult<Playlist, { id: strin
       failed: `Couldn’t add ${thatOrThose(itemIds.length)}`,
       body: titlesBody(itemIds.map((itemId) => recallItems([itemId])[0]?.title)),
     }),
+    revert: ({ id, itemIds }, _saved, context) => takeOutNew(id, itemIds, playlistBefore(id, context)),
     onMutate: ({ id, itemIds }) =>
       changePlaylist(queryClient, id, (playlist) => withItemsInPlaylists([playlist], [id], recallItems(itemIds))[0] ?? playlist),
     onRollback: ({ id }, context) => restorePlaylist(queryClient, id, context),
@@ -189,7 +254,7 @@ type AddToPlaylistsContext = { previous: ApiResult<Playlist[]> | undefined };
 export const useAddToPlaylists = ({ undoable = true }: { undoable?: boolean } = {}): UndoableMutationResult<PlaylistsAddOutcome, AddToPlaylistsInput, AddToPlaylistsContext> => {
   const queryClient = useQueryClient();
   const listKey = QUERY_KEYS.playlists.list;
-  const addLabel = (input: AddToPlaylistsInput): WriteLabel => {
+  const addLabel = (input: AddToPlaylistsInput): UndoLabel => {
     const items = inputItems(input);
     const [only] = input.playlistIds;
 
@@ -202,6 +267,14 @@ export const useAddToPlaylists = ({ undoable = true }: { undoable?: boolean } = 
 
   return useUndoableMutation<PlaylistsAddOutcome, AddToPlaylistsInput, AddToPlaylistsContext>({
     undo: (input) => (undoable ? addLabel(input) : null),
+    // Takes the titles out of each playlist that took them, leaving any it already held.
+    revert: async (input, outcome, context) => {
+      const itemIds = inputItems(input).map((item) => item.id);
+
+      for (const playlist of outcome.added) {
+        await takeOutNew(playlist.id, itemIds, context?.previous?.data.find((candidate) => candidate.id === playlist.id));
+      }
+    },
     mutationFn: async (input) => {
       const { playlistIds } = input;
       const itemIds = inputItems(input).map((item) => item.id);
@@ -246,7 +319,7 @@ export const useAddToPlaylists = ({ undoable = true }: { undoable?: boolean } = 
       const failure = outcome.failed[0];
 
       if (undoable && failure) {
-        reportWriteFailed(addLabel(input), failure.error);
+        reportFailed(addLabel(input), failure.error);
       }
     },
     onSettled: async () => {
@@ -320,6 +393,7 @@ export const useRemoveFromPlaylist = (): UndoableMutationResult<Playlist, Remove
       failed: 'Couldn’t remove that',
       body: itemTitles(queryClient, id, [itemId])[0],
     }),
+    revert: ({ id, itemId }, _saved, context) => putItemsBack(id, [itemId], context?.previous?.data),
     mutationFn: async ({ id, itemId }) => {
       try {
         const response = await api.delete<ApiEnvelope<Playlist>>(`/playlists/${id}/items/${itemId}`);
@@ -377,6 +451,7 @@ export const useRemoveItemsFromPlaylist = (): UndoableMutationResult<Playlist, R
       failed: `Couldn’t remove ${thatOrThose(itemIds.length)}`,
       body: titlesBody(itemTitles(queryClient, id, itemIds)),
     }),
+    revert: ({ id, itemIds }, _saved, context) => putItemsBack(id, itemIds, context?.previous?.data),
     mutationFn: async ({ id, itemIds }) => {
       try {
         const response = await api.post<ApiEnvelope<Playlist>>(`/playlists/${id}/items/remove`, { itemIds });
@@ -439,6 +514,13 @@ export const useReorderPlaylist = (): UndoableMutationResult<Playlist, ReorderIn
 
   return useUndoableMutation<Playlist, ReorderInput, ReorderContext>({
     undo: ({ id }) => ({ done: 'Order changed', failed: 'Couldn’t save the new order', body: playlistTitle(queryClient, id) }),
+    revert: async ({ id }, _saved, context) => {
+      const before = context?.previous?.data;
+
+      if (before) {
+        await send(() => api.put(`/playlists/${id}/items/order`, { itemIds: before.items.map((item) => item.id) }));
+      }
+    },
     mutationFn: async ({ id, itemIds }) => {
       try {
         const response = await api.put<ApiEnvelope<Playlist>>(`/playlists/${id}/items/order`, { itemIds });

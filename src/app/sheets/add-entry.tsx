@@ -61,7 +61,7 @@ const AddEntrySheet = (): ReactElement => {
       onSubmit={(values, helpers) => {
         const { itemIds } = values;
 
-        // Shown as added at once, and the picks clear for the next ones; the Undo pop-up counts down first.
+        // Shown as added at once, and the picks clear for the next ones; the pop-up offers Undo.
         setAddedHere((current) => new Set([...current, ...itemIds]));
         helpers.resetForm({ values: { ...values, itemIds: [], status: DEFAULT_ADD_STATUS, rating: 0, note: '' }, status: undefined });
         add.mutate(

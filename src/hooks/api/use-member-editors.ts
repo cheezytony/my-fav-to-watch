@@ -31,6 +31,13 @@ const useSetEditor = <T extends Editable>({ path, detailKey, alsoRefresh }: Opti
 
       return { done: canEdit ? `${name} can edit` : `${name} can only view`, failed: 'Couldn’t change that' };
     },
+    revert: async ({ id, memberId, canEdit }) => {
+      try {
+        await api.patch(`/${path}/${id}/members/${memberId}`, { canEdit: !canEdit });
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
     mutationFn: async ({ id, memberId, canEdit }) => {
       try {
         const response = await api.patch<ApiEnvelope<T>>(`/${path}/${id}/members/${memberId}`, { canEdit });

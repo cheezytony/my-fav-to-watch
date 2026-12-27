@@ -25,7 +25,7 @@ import {
 } from '@/features/library/add-entries';
 import { type EntryChanges, withEntryChanges, withListEntryChanges } from '@/features/library/entry-changes';
 import { withoutListEntries } from '@/features/library/remove-entry';
-import { reportWriteFailed } from '@/features/undo/held-writes';
+import { reportFailed } from '@/features/undo/undo-notes';
 import { thatOrThose, titlesBody } from '@/features/undo/labels';
 import { withEntryStatus, withListEntriesStatus, withListEntryStatus } from '@/features/library/watched';
 import { type CatalogResults, joinSearchPages } from '@/features/catalog/search-pages';
@@ -48,6 +48,49 @@ const entryTitles = (queryClient: QueryClient, ids: readonly string[]): (string 
   });
 
   return ids.map((id) => titles.get(id) ?? queryClient.getQueryData<ApiResult<LibraryEntry>>(QUERY_KEYS.library.entry(id))?.data.item.title);
+};
+
+/** Sends one change for Undo, so a refusal reaches the pop-up in the API's own words. */
+const send = async (request: () => Promise<unknown>): Promise<void> => {
+  try {
+    await request();
+  } catch (error) {
+    throw toApiError(error);
+  }
+};
+
+/** Removes entries again, or puts removed ones back: the two halves of add and remove. */
+const removeEntriesRequest = (ids: readonly string[]): Promise<void> => send(() => api.post('/library/batch/remove', { ids }));
+const restoreEntriesRequest = (ids: readonly string[]): Promise<void> => send(() => api.post('/library/batch/restore', { ids }));
+
+/** Entries as they were before a change, by id, from what onMutate kept. */
+const entriesBefore = (lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][], entry?: ApiResult<LibraryEntry>): Map<string, LibraryEntry> => {
+  const before = new Map<string, LibraryEntry>();
+
+  lists.forEach(([, list]) => list?.data.forEach((row) => before.set(row.id, row)));
+
+  if (entry) {
+    before.set(entry.data.id, entry.data);
+  }
+
+  return before;
+};
+
+/** Gives entries back the statuses they had, one call per status. */
+const restoreStatuses = async (ids: readonly string[], before: Map<string, LibraryEntry>): Promise<void> => {
+  const byStatus = new Map<EntryStatus, string[]>();
+
+  ids.forEach((id) => {
+    const status = before.get(id)?.status;
+
+    if (status) {
+      byStatus.set(status, [...(byStatus.get(status) ?? []), id]);
+    }
+  });
+
+  for (const [status, group] of byStatus) {
+    await send(() => api.patch('/library/batch', { ids: group, status }));
+  }
 };
 
 /** Newest first with no filters, as the library has always opened. */
@@ -171,6 +214,12 @@ export const useAddEntries = ({ onProgress }: AddEntriesOptions = {}): UndoableM
 
   return useUndoableMutation<AddOutcome, NewEntriesInput>({
     undo: addLabel,
+    // Takes out only what this add put in; titles that were already there stay.
+    revert: async (_input, outcome) => {
+      if (outcome.added.length > 0) {
+        await removeEntriesRequest(outcome.added.map((entry) => entry.id));
+      }
+    },
     mutationFn: async ({ itemIds, ...fields }) => {
       const outcomes: AddOutcome[] = [];
       let done = 0;
@@ -197,7 +246,7 @@ export const useAddEntries = ({ onProgress }: AddEntriesOptions = {}): UndoableM
       const failure = outcome.failed[0];
 
       if (failure) {
-        reportWriteFailed({ ...addLabel(input), failed: `Couldn’t add ${outcome.failed.length === 1 ? 'one title' : `${outcome.failed.length} titles`}` }, failure.error);
+        reportFailed({ ...addLabel(input), failed: `Couldn’t add ${outcome.failed.length === 1 ? 'one title' : `${outcome.failed.length} titles`}` }, failure.error);
       }
     },
     onSettled: async () => {
@@ -230,6 +279,18 @@ export const useUpdateEntry = (): UndoableMutationResult<LibraryEntry, EntryUpda
     body: ({ id: _id, ...rest }) => rest,
     invalidates: [QUERY_KEYS.library.all, QUERY_KEYS.profile.all],
     undo: ({ id }) => ({ done: 'Saved', failed: 'Couldn’t save that', body: entryTitles(queryClient, [id])[0] }),
+    // Saves the fields that changed back to what they were.
+    revert: async ({ id, ...changes }, _saved, context) => {
+      const before = entriesBefore(context?.lists ?? [], context?.entry).get(id);
+
+      if (!before) {
+        return;
+      }
+
+      const previous = Object.fromEntries(Object.keys(changes).map((key) => [key, before[key as keyof EntryChanges]]));
+
+      await send(() => api.patch(`/library/${id}`, previous));
+    },
     onMutate: async ({ id, ...changes }) => {
       const entryKey = QUERY_KEYS.library.entry(id);
       const edit: EntryChanges = changes;
@@ -273,6 +334,7 @@ export const useRemoveEntry = (): UndoableMutationResult<{ id: string }, string,
 
   return useUndoableMutation<{ id: string }, string, RemoveEntryContext>({
     undo: (id) => ({ done: 'Removed from your library', failed: 'Couldn’t remove that', body: entryTitles(queryClient, [id])[0] }),
+    revert: (id) => restoreEntriesRequest([id]),
     mutationFn: async (id) => {
       try {
         const response = await api.delete<ApiEnvelope<{ id: string }>>(`/library/${id}`);
@@ -328,6 +390,7 @@ export const useSetWatchStatus = (): UndoableMutationResult<LibraryEntry, WatchS
       failed: 'Couldn’t change that',
       body: entryTitles(queryClient, [id])[0],
     }),
+    revert: ({ id }, _saved, context) => restoreStatuses([id], entriesBefore(context?.lists ?? [], context?.entry)),
     mutationFn: async ({ id, status }) => {
       try {
         const response = await api.patch<ApiEnvelope<LibraryEntry>>(`/library/${id}`, { status });
@@ -388,6 +451,11 @@ export const useRemoveEntries = (): UndoableMutationResult<ChangeEntriesResult, 
 
   return useUndoableMutation<ChangeEntriesResult, string[], ListsContext>({
     undo: (ids) => ({ done: 'Removed from your library', failed: `Couldn’t remove ${thatOrThose(ids.length)}`, body: titlesBody(entryTitles(queryClient, ids)) }),
+    revert: async (_ids, result) => {
+      if (result.ids.length > 0) {
+        await restoreEntriesRequest(result.ids);
+      }
+    },
     mutationFn: async (ids) => {
       try {
         const response = await api.post<ApiEnvelope<ChangeEntriesResult>>('/library/batch/remove', { ids });
@@ -438,6 +506,7 @@ export const useSetEntriesStatus = (): UndoableMutationResult<ChangeEntriesResul
       failed: `Couldn’t change ${thatOrThose(ids.length)}`,
       body: titlesBody(entryTitles(queryClient, ids)),
     }),
+    revert: (_input, result, context) => restoreStatuses(result.ids, entriesBefore(context?.lists ?? [])),
     mutationFn: async (input) => {
       try {
         const response = await api.patch<ApiEnvelope<ChangeEntriesResult>>('/library/batch', input);
