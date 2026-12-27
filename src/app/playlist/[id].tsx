@@ -1,14 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ListPlus, Pencil, Plus, Share2, Trash2, X } from 'lucide-react-native';
+import { ListPlus, Pencil, Plus, Share2, Trash2 } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
-import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { AvatarStack } from '@/components/media/avatar';
 import { ListControls } from '@/components/media/list-controls';
-import { itemByline, KIND_META } from '@/components/media/kind-meta';
+import { itemByline } from '@/components/media/kind-meta';
 import { Poster } from '@/components/media/poster';
 import { SelectAllToggle, SelectionAction, SelectionBar, SelectToggle } from '@/components/media/selection-controls';
 import { Stagger } from '@/components/motion/stagger';
@@ -22,6 +22,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PickMark } from '@/components/ui/pick-mark';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { RemoveButton } from '@/components/ui/remove-button';
 import { SearchField } from '@/components/ui/search-field';
 import { Segmented } from '@/components/ui/segmented';
 import { SortableList } from '@/components/ui/sortable-list';
@@ -190,7 +191,7 @@ const PlaylistScreen = (): ReactElement => {
                 label={picked.length > 1 ? `Add ${picked.length} to library` : 'Add to library'}
                 tone="positive"
                 size="md"
-                icon={<Plus size={18} color={COLORS.text.inverse} />}
+                icon={<Plus size={18} color={COLORS.text.onColor} />}
                 loading={addToLibrary.isPending}
                 disabled={busy}
                 onPress={onAddPickedToLibrary}
@@ -199,9 +200,9 @@ const PlaylistScreen = (): ReactElement => {
             <SelectionAction>
               <Button
                 label="Add to playlist"
-                tone="light"
+                tone="positive"
                 size="md"
-                icon={<ListPlus size={18} color={COLORS.text.primary} />}
+                icon={<ListPlus size={18} color={COLORS.text.onColor} />}
                 disabled={busy}
                 onPress={() => openPlaylistPicker(picked)}
               />
@@ -248,7 +249,7 @@ const PlaylistScreen = (): ReactElement => {
           footer={
             <View style={styles.heroFooter}>
               <AvatarStack users={data.members} size={30} />
-              <AppText variant="caption" color={COLORS.text.inverse}>
+              <AppText variant="caption" color={COLORS.text.onColor}>
                 {`${data.members.length} ${data.members.length === 1 ? 'member' : 'members'} · ${data.items.length} titles`}
               </AppText>
             </View>
@@ -260,14 +261,14 @@ const PlaylistScreen = (): ReactElement => {
             <View style={styles.flex}>
               <Button
                 label="Share & invite"
-                icon={<Share2 size={18} color={COLORS.text.inverse} />}
+                icon={<Share2 size={18} color={COLORS.text.onColor} />}
                 tone="positive"
                 size="md"
                 onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'playlist', id: data.id } })} />
             </View>
             {canEdit ? (
               <View style={styles.flex}>
-                <Button label="Add titles" tone="light" size="md" onPress={() => router.push({ pathname: '/sheets/add-to-playlist/[id]', params: { id: data.id } })} />
+                <Button label="Add titles" tone="positive" size="md" icon={<Plus size={18} color={COLORS.text.onColor} />} onPress={() => router.push({ pathname: '/sheets/add-to-playlist/[id]', params: { id: data.id } })} />
               </View>
             ) : null}
           </View>
@@ -380,7 +381,6 @@ const PlaylistScreen = (): ReactElement => {
               handleLabel={({ item }, position) => `Reorder ${item.title}, number ${position + 1}`}
               rowStyle={(position) => [styles.itemRow, position > 0 && styles.divider]}
               renderItem={({ item, rank: index }) => {
-                const meta = KIND_META[item.kind];
                 const isPicked = selection.isPicked(item.id);
                 const blocked = selection.full && !isPicked;
 
@@ -398,33 +398,23 @@ const PlaylistScreen = (): ReactElement => {
                       style={styles.itemMain}
                       onPress={() => (selection.selecting ? selection.toggle(item) : openTitle(item))}
                     >
-                      <Poster item={item} width={44} />
+                      <Poster item={item} width={40} badge />
                       <View style={styles.flex}>
                         <AppText variant="bodyStrong" numberOfLines={1}>
                           {item.title}
                         </AppText>
                         <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
-                          {itemByline(item)}
-                        </AppText>
-                        <AppText variant="caption" color={COLORS.text.muted} numberOfLines={1}>
-                          {`${meta.label} · ${item.year}`}
+                          {`${itemByline(item)} · ${item.year}`}
                         </AppText>
                       </View>
                     </PressableScale>
                     {selection.selecting ? <PickMark picked={isPicked} blocked={selection.full} /> : null}
                     {canEdit && !selection.selecting ? (
-                      <PressableScale
-                        pressScale={MOTION.press.scale.card}
-                        accessibilityRole="button"
+                      <RemoveButton
                         accessibilityLabel={`Remove ${item.title} from the playlist`}
-                        hitSlop={10}
-                        accessibilityState={{ busy: isRemoving(item.id), disabled: isRemoving(item.id) }}
-                        disabled={isRemoving(item.id)}
+                        busy={isRemoving(item.id)}
                         onPress={() => void onRemoveItem(item)}
-                        style={styles.remove}
-                      >
-                        {isRemoving(item.id) ? <ActivityIndicator size="small" color={COLORS.text.muted} /> : <X size={16} color={COLORS.text.muted} />}
-                      </PressableScale>
+                      />
                     ) : null}
                   </View>
                 );
@@ -441,7 +431,7 @@ const PlaylistScreen = (): ReactElement => {
         ) : null}
         <MemberList members={data.members} ownerId={data.owner.id} editorIds={editorIdsOf(data)} onEditorChange={isOwner ? onEditorChange : undefined} />
 
-        {isMember ? <Button label={isOwner ? 'Delete playlist' : 'Leave playlist'} tone="negative" loading={leave.isPending} onPress={() => void onLeave()} /> : null}
+        {isMember ? <Button label={isOwner ? 'Delete playlist' : 'Leave playlist'} tone="danger" loading={leave.isPending} onPress={() => void onLeave()} /> : null}
       </Stagger>
     </Screen>
   );
@@ -461,7 +451,6 @@ const styles = StyleSheet.create({
   itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border.subtle },
   rank: { minWidth: 30, textAlign: 'center' },
-  remove: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
 });
 
 export default withSignedInUser(PlaylistScreen);
