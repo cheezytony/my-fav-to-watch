@@ -3,7 +3,8 @@ import { CircleAlert, CircleCheck } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { useColors } from '@/context/tone-context';
+import { SIZES, SPACING } from '@/theme';
 import type { FormStatusValue } from './form';
 
 export const FormStatus = (): ReactElement | null => {
@@ -26,10 +27,11 @@ export const FormStatus = (): ReactElement | null => {
 const StatusBox = ({ tone, text }: { tone: 'success' | 'error'; text: string }): ReactElement => {
   const isError = tone === 'error';
   const Icon = isError ? CircleAlert : CircleCheck;
+  const colors = useColors();
 
   return (
     <View accessibilityRole="alert" style={[styles.box, isError ? styles.error : styles.success]}>
-      <Icon size={18} color={isError ? COLORS.action.danger : COLORS.action.positive} />
+      <Icon size={18} color={isError ? colors.action.danger : colors.action.positive} />
       <AppText variant="label" style={styles.text}>
         {text}
       </AppText>
@@ -45,7 +47,7 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     borderRadius: SIZES.radius.md,
   },
-  error: { backgroundColor: 'rgba(229, 55, 43, 0.1)' },
-  success: { backgroundColor: 'rgba(24, 169, 87, 0.12)' },
+  error: { backgroundColor: 'rgba(229, 55, 43, 0.14)' },
+  success: { backgroundColor: 'rgba(24, 169, 87, 0.16)' },
   text: { flex: 1 },
 });

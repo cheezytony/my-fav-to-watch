@@ -10,7 +10,7 @@ import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useWebPullGesture } from '@/hooks/use-web-pull-gesture';
-import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
+import { CONTAINERS, LIGHT_COLORS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
 
 type StepShellProps = {
   /** Leave both out for a screen outside the numbered steps, such as signing in. */
@@ -47,7 +47,7 @@ export const StepShell = ({ step, total, title, body, mesh, base, children, foot
       <AppText variant="title" accessibilityRole="header">
         {title}
       </AppText>
-      <AppText variant="body" color={COLORS.text.secondary}>
+      <AppText variant="body" color={LIGHT_COLORS.text.secondary}>
         {body}
       </AppText>
     </View>,
@@ -70,7 +70,7 @@ export const StepShell = ({ step, total, title, body, mesh, base, children, foot
           keyboardShouldPersistTaps="handled"
           refreshControl={
             pull.enabled && pull.native ? (
-              <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={COLORS.action.active} colors={[COLORS.action.active]} />
+              <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={LIGHT_COLORS.action.active} colors={[LIGHT_COLORS.action.active]} />
             ) : undefined
           }
         >
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
   scroll: { gap: SPACING.xl, flexGrow: 1 },
   pips: { flexDirection: 'row', gap: SPACING.xs },
   pip: { flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.6)' },
-  pipDone: { backgroundColor: COLORS.action.negative },
+  pipDone: { backgroundColor: LIGHT_COLORS.action.negative },
   titles: { gap: SPACING.sm },
   card: { borderRadius: SIZES.radius.xl, padding: SPACING.xl, gap: SPACING.lg },
   footer: { gap: SPACING.md, marginTop: 'auto' },

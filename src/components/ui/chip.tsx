@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { useColors } from '@/context/tone-context';
+import { SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
 import { PressableScale } from './pressable-scale';
 
@@ -9,23 +10,35 @@ type ChipProps = {
   selected?: boolean;
   onPress?: () => void;
   icon?: ReactNode;
+  /** The fill when selected. Leave out for the cream (dark app) or black (onboarding) pill. */
   color?: string;
 };
 
-export const Chip = ({ label, selected = false, onPress, icon, color = COLORS.action.active }: ChipProps): ReactElement => (
-  <PressableScale
-    accessibilityRole={onPress ? 'button' : 'text'}
-    accessibilityState={{ selected }}
-    onPress={onPress}
-    disabled={!onPress}
-    style={({ pressed }) => [styles.base, selected && { backgroundColor: color, borderColor: color }, pressed && styles.pressed]}
-  >
-    {icon}
-    <AppText variant="label" color={selected ? COLORS.text.inverse : COLORS.text.primary}>
-      {label}
-    </AppText>
-  </PressableScale>
-);
+export const Chip = ({ label, selected = false, onPress, icon, color }: ChipProps): ReactElement => {
+  const colors = useColors();
+  const fill = color ?? colors.action.negative;
+  const selectedText = color ? colors.text.inverse : colors.action.onNegative;
+
+  return (
+    <PressableScale
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [
+        styles.base,
+        { backgroundColor: colors.bg.control, borderColor: colors.border.subtle },
+        selected && { backgroundColor: fill, borderColor: fill },
+        pressed && styles.pressed,
+      ]}
+    >
+      {icon}
+      <AppText variant="buttonSmall" color={selected ? selectedText : colors.text.primary}>
+        {label}
+      </AppText>
+    </PressableScale>
+  );
+};
 
 const styles = StyleSheet.create({
   base: {
@@ -35,9 +48,7 @@ const styles = StyleSheet.create({
     minHeight: SIZES.control.sm,
     paddingHorizontal: SPACING.lg,
     borderRadius: SIZES.radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.75)',
     borderWidth: 1,
-    borderColor: COLORS.border.subtle,
   },
   pressed: {
     opacity: 0.8,

@@ -25,7 +25,7 @@ export const Avatar = ({ user, size, ring = false }: AvatarProps): ReactElement 
     style={[{ width: size, height: size, borderRadius: size / 2 }, styles.frame, ring && styles.ring]}
   >
     <LinearGradient colors={user.avatarPalette} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-    <AppText variant={size > 60 ? 'title' : 'label'} color={COLORS.text.inverse} style={{ fontSize: size * 0.38, lineHeight: size * 0.44 }}>
+    <AppText variant={size > 60 ? 'title' : 'label'} color={COLORS.text.onColor} style={{ fontSize: size * 0.38, lineHeight: size * 0.44 }}>
       {initials(user.name)}
     </AppText>
   </View>
@@ -40,7 +40,7 @@ export const AvatarStack = ({ users, size = 28, max = 4 }: { users: AvatarProps[
     ))}
     {users.length > max ? (
       <View style={[styles.more, { width: size, height: size, borderRadius: size / 2, marginLeft: -size * 0.3 }]}>
-        <AppText variant="overline" color={COLORS.text.inverse}>{`+${users.length - max}`}</AppText>
+        <AppText variant="overline" color={COLORS.text.onColor}>{`+${users.length - max}`}</AppText>
       </View>
     ) : null}
   </View>

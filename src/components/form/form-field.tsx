@@ -2,7 +2,8 @@ import { useField, useFormikContext } from 'formik';
 import { cloneElement, type ReactElement, type Ref, useCallback, useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
-import { COLORS, SPACING } from '@/theme';
+import { useColors } from '@/context/tone-context';
+import { SPACING } from '@/theme';
 import { useFormFocus } from './form-focus-context';
 
 /** What every input passed to <FormField input={...} /> receives. */
@@ -53,6 +54,8 @@ export const FormField = <T,>({ name, label, hint, input }: FormFieldProps<T>): 
     }
   };
 
+  const colors = useColors();
+
   return (
     <View style={styles.field}>
       <AppText variant="label" nativeID={`${id}-label`}>
@@ -71,11 +74,11 @@ export const FormField = <T,>({ name, label, hint, input }: FormFieldProps<T>): 
         disabled: isSubmitting,
       })}
       {showError ? (
-        <AppText variant="caption" color={COLORS.text.accent} accessibilityLiveRegion="polite">
+        <AppText variant="caption" color={colors.text.accent} accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : hint ? (
-        <AppText variant="caption" color={COLORS.text.muted}>
+        <AppText variant="caption" color={colors.text.muted}>
           {hint}
         </AppText>
       ) : null}

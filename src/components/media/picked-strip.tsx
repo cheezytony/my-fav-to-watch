@@ -5,8 +5,9 @@ import { Poster } from '@/components/media/poster';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { useColors } from '@/context/tone-context';
 import { pickCountLabel } from '@/features/catalog/picks';
-import { COLORS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
+import { MOTION, SIZES, SPACING } from '@/theme';
 import type { MediaItem } from '@/types';
 
 type PickedStripProps = {
@@ -26,6 +27,7 @@ const THUMB_WIDTH = 56;
  * pages stays in view without pushing the results down. Tapping a cover lets it go.
  */
 export const PickedStrip = ({ items, count, max, onRemove, onClear }: PickedStripProps): ReactElement | null => {
+  const colors = useColors();
   if (count === 0) {
     return null;
   }
@@ -33,7 +35,7 @@ export const PickedStrip = ({ items, count, max, onRemove, onClear }: PickedStri
   return (
     <View style={styles.wrap}>
       <View style={styles.header}>
-        <AppText variant="caption" color={count >= max ? COLORS.text.primary : COLORS.text.secondary} accessibilityLiveRegion="polite">
+        <AppText variant="caption" color={count >= max ? colors.text.primary : colors.text.secondary} accessibilityLiveRegion="polite">
           {pickCountLabel(count, max)}
         </AppText>
         <Button label="Clear" tone="ghost" size="md" fullWidth={false} onPress={onClear} accessibilityLabel={`Clear all ${count} picks`} />
@@ -49,8 +51,8 @@ export const PickedStrip = ({ items, count, max, onRemove, onClear }: PickedStri
           >
             <View>
               <Poster item={item} width={THUMB_WIDTH} />
-              <View style={styles.remove}>
-                <X size={12} color={PALETTE.white} strokeWidth={3} />
+              <View style={[styles.remove, { backgroundColor: colors.action.negative }]}>
+                <X size={12} color={colors.action.onNegative} strokeWidth={3} />
               </View>
             </View>
           </PressableScale>
@@ -71,7 +73,6 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: SIZES.radius.sm,
-    backgroundColor: COLORS.action.negative,
     alignItems: 'center',
     justifyContent: 'center',
   },

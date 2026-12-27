@@ -10,9 +10,10 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { PickedStrip } from './picked-strip';
+import { useColors } from '@/context/tone-context';
 import type { CatalogResults } from '@/features/catalog/search-pages';
 import { type CatalogSearchState, usePickerItems } from '@/hooks/use-catalog-search';
-import { COLORS, SPACING } from '@/theme';
+import { SPACING } from '@/theme';
 
 type CatalogPickerFieldProps = {
   /** The form field that holds the picked ids. */
@@ -38,10 +39,11 @@ type CatalogPickerFieldProps = {
 
 /** The button under the grid that loads the next page, or says the last try failed and offers another. */
 const MoreResults = ({ catalog }: { catalog: CatalogResults }): ReactElement | null => {
+  const colors = useColors();
   if (catalog.loadMoreFailed) {
     return (
       <View style={styles.more} accessibilityRole="alert">
-        <AppText variant="body" color={COLORS.text.secondary} align="center">
+        <AppText variant="body" color={colors.text.secondary} align="center">
           {catalog.error?.message ?? 'More results didn’t load.'}
         </AppText>
         <Button label="Try again" tone="negative" size="md" fullWidth={false} onPress={catalog.loadMore} />

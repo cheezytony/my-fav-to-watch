@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { X } from 'lucide-react-native';
 import type { ReactElement, ReactNode } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStaggered } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
@@ -92,7 +92,6 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
     flexShrink: 1,
     minHeight: 0,
-    ...Platform.select({ web: { boxShadow: '0 -12px 40px rgba(29,20,36,0.18)' }, default: {} }),
   },
   sheetFixed: { flexGrow: 1 },
   bleed: {
@@ -108,7 +107,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 5,
     borderRadius: 3,
-    backgroundColor: 'rgba(29, 20, 36, 0.2)',
+    backgroundColor: 'rgba(255, 236, 222, 0.3)',
     marginBottom: SPACING.xs,
   },
   illustration: { alignItems: 'center' },
@@ -120,6 +119,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.bg.chip,
+    backgroundColor: COLORS.bg.control,
+    borderWidth: 1,
+    borderColor: COLORS.border.subtle,
   },
 });
