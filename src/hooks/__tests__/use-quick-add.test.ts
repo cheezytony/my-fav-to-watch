@@ -7,7 +7,7 @@ import type { LibraryEntry, MediaItem } from '@/types';
 jest.mock('@/hooks/api/use-library', () => ({ useAddEntries: jest.fn() }));
 jest.mock('@/api/item-memory', () => ({ rememberItems: jest.fn() }));
 
-type Callbacks = { onSuccess: (outcome: AddOutcome) => void; onError: (error: { code: string; message: string }) => void };
+type Callbacks = { onSuccess: (outcome: AddOutcome) => void; onError: (error: { code: string; message: string }) => void; onUndone: () => void };
 
 const item: MediaItem = {
   id: 'mbr_1',
@@ -36,7 +36,8 @@ describe('useQuickAdd', () => {
 
     await act(() => result.current.add());
 
-    expect(result.current.state).toEqual({ kind: 'adding' });
+    // Shown as added while the Undo pop-up counts down.
+    expect(result.current.state).toEqual({ kind: 'held' });
     expect(mutate).toHaveBeenCalledWith({ itemIds: ['mbr_1'], rating: 0, note: '', isPublic: true }, expect.any(Object));
 
     const callbacks = mutate.mock.calls[0]?.[1] as Callbacks;
@@ -56,5 +57,13 @@ describe('useQuickAdd', () => {
 
     await act(() => callbacks.onError({ code: 'NETWORK', message: 'Network is down.' }));
     expect(result.current.state).toEqual({ kind: 'failed', message: 'Network is down.' });
+  });
+
+  it('goes back to the Add button on Undo', async () => {
+    const { result } = await renderHook(() => useQuickAdd(item));
+
+    await act(() => result.current.add());
+    await act(() => (mutate.mock.calls[0]?.[1] as Callbacks).onUndone());
+    expect(result.current.state).toEqual({ kind: 'idle' });
   });
 });

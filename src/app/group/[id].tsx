@@ -36,7 +36,7 @@ const GROUP_SEARCH_FROM = 4;
 const GroupScreen = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const user = useCurrentUser();
-  const { confirm, notify } = useSheets();
+  const { confirm } = useSheets();
   const group = useGroup(id);
   const refresh = [QUERY_KEYS.groups.detail(id)];
   const leave = useLeaveGroup();
@@ -64,13 +64,7 @@ const GroupScreen = (): ReactElement => {
   const shownPlaylists = data.playlists.filter((playlist) => matchesText(search, [playlist.title]));
 
   const onEditorChange = (member: PublicUser, next: boolean): void => {
-    setEditor.mutate(
-      { id: data.id, memberId: member.id, canEdit: next },
-      {
-        onSuccess: () => notify({ title: next ? `${member.name} can edit` : `${member.name} can only view`, tone: 'success' }),
-        onError: (error) => notify({ title: 'Couldn’t change that', body: error.message, tone: 'error' }),
-      },
-    );
+    setEditor.mutate({ id: data.id, memberId: member.id, canEdit: next });
   };
 
   const onLeave = async (): Promise<void> => {
@@ -86,20 +80,13 @@ const GroupScreen = (): ReactElement => {
       return;
     }
 
-    try {
-      await leave.mutateAsync(data.id);
+    // The group leaves the list at once and the Undo pop-up says so; Undo brings it back there.
+    leave.mutate({ id: data.id, isOwner });
 
-      const notice = { title: isOwner ? 'Group deleted' : 'You left the group', tone: 'info' } as const;
-
-      // With somewhere to go back to, the notice takes this screen's place; opened from a link, go to the list first.
-      if (router.canGoBack()) {
-        notify(notice, { closeCurrent: true });
-      } else {
-        router.replace('/groups');
-        notify(notice);
-      }
-    } catch (error) {
-      notify({ title: 'That didn’t work', body: (error as Error).message, tone: 'error' });
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/groups');
     }
   };
 

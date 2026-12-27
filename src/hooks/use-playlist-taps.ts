@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { rememberItems } from '@/api/item-memory';
 import { missingItemIds, type PlaylistTapNote, type PlaylistTapState } from '@/features/playlists/add-to-playlists';
+import { isHeld, isUndone, undoWriteFor } from '@/features/undo/held-writes';
 import { useAddToPlaylists, useTakeBackFromPlaylist } from '@/hooks/api/use-playlists';
 import type { ApiError, MediaItem, Playlist } from '@/types';
 
@@ -17,7 +18,9 @@ const FALLBACK_ERROR = 'Something went wrong. Try again.';
 
 /**
  * The playlist picker's taps: a tap puts the titles in that playlist at once, and a second tap on
- * the same playlist takes back out only the titles the first tap added. A playlist that is busy
+ * the same playlist takes back out only the titles the first tap added. While the add still waits
+ * in its Undo pop-up, that second tap is the same as pressing Undo: nothing is sent either way.
+ * Once the add has gone, the second tap sends the take-back straight away. A playlist that is busy
  * ignores taps until its answer is in.
  */
 export const usePlaylistTaps = (items: readonly MediaItem[]): PlaylistTaps => {
@@ -27,6 +30,8 @@ export const usePlaylistTaps = (items: readonly MediaItem[]): PlaylistTaps => {
   const [note, setNote] = useState<PlaylistTapNote | null>(null);
   // Read inside tap so two quick taps on one playlist see each other.
   const statesRef = useRef(states);
+  // Each playlist's add that hasn't been answered yet, so a second tap can undo it while it waits.
+  const addsRef = useRef(new Map<string, Parameters<typeof add.mutateAsync>[0]>());
 
   const setState = useCallback((playlistId: string, state: PlaylistTapState | null): void => {
     const next = new Map(statesRef.current);
@@ -47,6 +52,17 @@ export const usePlaylistTaps = (items: readonly MediaItem[]): PlaylistTaps => {
       const playlistTitle = playlist.title;
 
       if (current?.kind === 'adding' || current?.kind === 'removing') {
+        return;
+      }
+
+      const waitingAdd = addsRef.current.get(playlist.id);
+
+      if (waitingAdd) {
+        // Still in its Undo time: the same as pressing Undo. Already on its way: wait for the answer.
+        if (isHeld(waitingAdd)) {
+          undoWriteFor(waitingAdd);
+        }
+
         return;
       }
 
@@ -76,24 +92,34 @@ export const usePlaylistTaps = (items: readonly MediaItem[]): PlaylistTaps => {
         return;
       }
 
+      const input = { items: freshItems, playlistIds: [playlist.id] };
+
       rememberItems([...freshItems]);
-      setState(playlist.id, { kind: 'adding' });
-      add.mutateAsync({ items: freshItems, playlistIds: [playlist.id] }).then(
+      // Shown as added at once; the Undo pop-up counts down before anything is sent.
+      addsRef.current.set(playlist.id, input);
+      setState(playlist.id, { kind: 'added', itemIds: fresh });
+      setNote({ kind: 'added', playlistTitle, count: fresh.length });
+      add.mutateAsync(input).then(
         (outcome) => {
+          addsRef.current.delete(playlist.id);
+
           const failure = outcome.failed[0];
 
           if (failure) {
             setState(playlist.id, null);
             setNote({ kind: 'add-failed', playlistTitle, count: freshItems.length, message: failure.error.message || FALLBACK_ERROR });
+          }
+        },
+        (error: ApiError) => {
+          addsRef.current.delete(playlist.id);
+          setState(playlist.id, null);
+
+          if (isUndone(error)) {
+            setNote({ kind: 'removed', playlistTitle, count: fresh.length });
 
             return;
           }
 
-          setState(playlist.id, { kind: 'added', itemIds: fresh });
-          setNote({ kind: 'added', playlistTitle, count: fresh.length });
-        },
-        (error: ApiError) => {
-          setState(playlist.id, null);
           setNote({ kind: 'add-failed', playlistTitle, count: freshItems.length, message: error.message || FALLBACK_ERROR });
         },
       );

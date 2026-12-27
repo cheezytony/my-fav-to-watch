@@ -24,7 +24,7 @@ import { useSheets } from '@/context/sheet-context';
 import { DEFAULT_LIBRARY_QUERY, useLibrary, useRemoveEntries, useSetEntriesStatus } from '@/hooks/api/use-library';
 import { openPlaylistPicker } from '@/features/catalog/open-picks';
 import { EMPTY_FACETS, hasListFilters, LIBRARY_SORTS, type ListQuery, MAX_LIBRARY_SEARCH, toggleFilter } from '@/features/lists/list-query';
-import { countTitles, MARK_STATUS, markedNotice, markLabels, removeEntriesConfirm } from '@/features/lists/selection';
+import { countTitles, MARK_STATUS, markLabels, removeEntriesConfirm } from '@/features/lists/selection';
 import { useNotifications } from '@/hooks/api/use-people';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useRemoveFromLibrary } from '@/hooks/use-remove-from-library';
@@ -46,7 +46,7 @@ const emptyTitle = (kinds: MediaKind[] | undefined): string =>
 
 const LibraryTab = (): ReactElement => {
   const user = useCurrentUser();
-  const { confirm, notify } = useSheets();
+  const { confirm } = useSheets();
   const [query, setQuery] = useState<ListQuery>(DEFAULT_LIBRARY_QUERY);
   const [search, setSearch] = useState('');
   const settledSearch = useDebouncedValue(search.trim());
@@ -82,17 +82,7 @@ const LibraryTab = (): ReactElement => {
   const onMark = (mark: 'done' | 'notYet'): void => {
     const chosen = [...picked];
 
-    setStatus.mutate(
-      { ids: chosen.map((entry) => entry.id), status: MARK_STATUS[mark] },
-      {
-        onSuccess: ({ missingIds }) => {
-          const gone = new Set(missingIds);
-
-          notify({ title: markedNotice(chosen.filter((entry) => !gone.has(entry.id)), mark), tone: 'success' });
-        },
-        onError: (error) => notify({ title: 'Couldn’t change that', body: error.message, tone: 'error' }),
-      },
-    );
+    setStatus.mutate({ ids: chosen.map((entry) => entry.id), status: MARK_STATUS[mark] });
   };
 
   const onRemovePicked = async (): Promise<void> => {
@@ -103,19 +93,9 @@ const LibraryTab = (): ReactElement => {
       return;
     }
 
-    try {
-      const { ids } = await removeMany.mutateAsync(chosen.map((entry) => entry.id));
-      const removed = new Set(ids);
-
-      selection.drop(chosen.filter((entry) => removed.has(entry.id)).map(entryKey));
-      notify({
-        title: 'Removed from your library',
-        body: countTitles(removed.size, chosen.find((entry) => removed.has(entry.id))?.item.title),
-        tone: 'info',
-      });
-    } catch (error) {
-      notify({ title: 'Couldn’t remove those', body: (error as Error).message, tone: 'error' });
-    }
+    // They leave the list at once; the Undo pop-up brings them back.
+    removeMany.mutate(chosen.map((entry) => entry.id));
+    selection.drop(chosen.map(entryKey));
   };
 
   return (

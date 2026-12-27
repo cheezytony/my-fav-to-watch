@@ -1,11 +1,80 @@
-import { type UseMutationResult, type UseQueryResult, useMutation, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, type UseMutationResult, type UseQueryResult, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, toApiError } from '@/api/client';
+import { recallItems } from '@/api/item-memory';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { withoutPlaylistItem, withoutPlaylistItems } from '@/features/playlists/remove-item';
 import { type PlaylistsAddOutcome, settledPlaylists, sortPlaylistResults, withItemsInPlaylists, withoutItemsInPlaylist } from '@/features/playlists/add-to-playlists';
+import { reportWriteFailed, type WriteLabel } from '@/features/undo/held-writes';
+import { thatOrThose, titlesBody } from '@/features/undo/labels';
 import type { ApiEnvelope, ApiError, MediaItem, Playlist, Visibility } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
+import { type UndoableMutationResult, useUndoableMutation } from '../use-undoable-mutation';
+
+/** A playlist's name from whatever is cached, for the Undo pop-up. */
+const playlistTitle = (queryClient: QueryClient, id: string): string | undefined =>
+  queryClient.getQueryData<ApiResult<Playlist>>(QUERY_KEYS.playlists.detail(id))?.data.title ??
+  queryClient.getQueryData<ApiResult<Playlist[]>>(QUERY_KEYS.playlists.list)?.data.find((playlist) => playlist.id === id)?.title;
+
+const quoted = (title: string | undefined): string => (title ? `“${title}”` : 'the playlist');
+
+/** The titles of these items in a cached playlist, for the Undo pop-up. */
+const itemTitles = (queryClient: QueryClient, id: string, itemIds: readonly string[]): (string | undefined)[] => {
+  const items = queryClient.getQueryData<ApiResult<Playlist>>(QUERY_KEYS.playlists.detail(id))?.data.items ?? [];
+
+  return itemIds.map((itemId) => items.find((item) => item.id === itemId)?.title ?? recallItems([itemId])[0]?.title);
+};
+
+type PlaylistCacheContext = {
+  detail: ApiResult<Playlist> | undefined;
+  list: ApiResult<Playlist[]> | undefined;
+};
+
+/** Changes a playlist in its own cache and in the playlists list at once, and keeps what was there before. */
+const changePlaylist = async (queryClient: QueryClient, id: string, change: (playlist: Playlist) => Playlist | null): Promise<PlaylistCacheContext> => {
+  const detailKey = QUERY_KEYS.playlists.detail(id);
+  const listKey = QUERY_KEYS.playlists.list;
+
+  await Promise.all([queryClient.cancelQueries({ queryKey: detailKey }), queryClient.cancelQueries({ queryKey: listKey })]);
+
+  const detail = queryClient.getQueryData<ApiResult<Playlist>>(detailKey);
+  const list = queryClient.getQueryData<ApiResult<Playlist[]>>(listKey);
+
+  if (detail) {
+    const next = change(detail.data);
+
+    if (next) {
+      queryClient.setQueryData<ApiResult<Playlist>>(detailKey, { ...detail, data: next });
+    }
+  }
+
+  if (list) {
+    queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, {
+      ...list,
+      data: list.data.flatMap((playlist) => {
+        if (playlist.id !== id) {
+          return [playlist];
+        }
+
+        const next = change(playlist);
+
+        return next ? [next] : [];
+      }),
+    });
+  }
+
+  return { detail, list };
+};
+
+const restorePlaylist = (queryClient: QueryClient, id: string, context: PlaylistCacheContext | undefined): void => {
+  if (context?.detail) {
+    queryClient.setQueryData(QUERY_KEYS.playlists.detail(id), context.detail);
+  }
+
+  if (context?.list) {
+    queryClient.setQueryData(QUERY_KEYS.playlists.list, context.list);
+  }
+};
 
 export const usePlaylists = (): UseQueryResult<ApiResult<Playlist[]>, ApiError> =>
   useApiRequest<Playlist[]>({ key: QUERY_KEYS.playlists.list, url: '/playlists' });
@@ -29,28 +98,82 @@ export const useCreatePlaylist = (): UseMutationResult<Playlist, ApiError, NewPl
 
 export type PlaylistUpdate = Partial<Omit<NewPlaylistInput, 'groupId'>> & { id: string };
 
-export const useUpdatePlaylist = (): UseMutationResult<Playlist, ApiError, PlaylistUpdate> =>
-  useApiMutation<PlaylistUpdate, Playlist>({
+const updateLabel = (update: PlaylistUpdate, title: string | undefined): WriteLabel => {
+  if (update.visibility && update.title === undefined && update.description === undefined) {
+    return { done: update.visibility === 'public' ? 'Playlist is public' : 'Playlist is private', failed: 'Couldn’t change that', body: title };
+  }
+
+  return { done: 'Playlist saved', failed: 'Couldn’t save the playlist', body: update.title ?? title };
+};
+
+/** Renames a playlist or changes who can see it. It shows at once, and goes back on Undo or a refusal. */
+export const useUpdatePlaylist = (): UndoableMutationResult<Playlist, PlaylistUpdate, PlaylistCacheContext> => {
+  const queryClient = useQueryClient();
+
+  return useApiMutation<PlaylistUpdate, Playlist, PlaylistCacheContext>({
     method: 'patch',
     url: ({ id }) => `/playlists/${id}`,
     body: ({ id: _id, ...rest }) => rest,
     invalidates: [QUERY_KEYS.playlists.all, QUERY_KEYS.groups.all, QUERY_KEYS.profile.all],
+    undo: (update) => updateLabel(update, playlistTitle(queryClient, update.id)),
+    onMutate: ({ id, ...changes }) => changePlaylist(queryClient, id, (playlist) => ({ ...playlist, ...changes })),
+    onRollback: ({ id }, context) => restorePlaylist(queryClient, id, context),
   });
+};
 
-export const useLeavePlaylist = (): UseMutationResult<{ id: string }, ApiError, string> =>
-  useApiMutation<string, { id: string }>({
+/** `isOwner` deletes the playlist for everyone; anyone else only leaves it. */
+export type LeavePlaylistInput = { id: string; isOwner: boolean };
+
+/** Deletes or leaves a playlist. It leaves the list at once, and comes back on Undo or a refusal. */
+export const useLeavePlaylist = (): UndoableMutationResult<{ id: string }, LeavePlaylistInput, PlaylistCacheContext> => {
+  const queryClient = useQueryClient();
+
+  return useApiMutation<LeavePlaylistInput, { id: string }, PlaylistCacheContext>({
     method: 'delete',
-    url: (id) => `/playlists/${id}`,
+    url: ({ id }) => `/playlists/${id}`,
     invalidates: [QUERY_KEYS.playlists.all, QUERY_KEYS.groups.all, QUERY_KEYS.profile.all],
-  });
+    undo: ({ id, isOwner }) => ({
+      done: isOwner ? 'Playlist deleted' : 'You left the playlist',
+      failed: isOwner ? 'Couldn’t delete the playlist' : 'Couldn’t leave the playlist',
+      body: playlistTitle(queryClient, id),
+    }),
+    // Only the list changes: the playlist's own page is closing, and keeps its copy in case of Undo.
+    onMutate: async ({ id }) => {
+      const listKey = QUERY_KEYS.playlists.list;
 
-export const useAddToPlaylist = (): UseMutationResult<Playlist, ApiError, { id: string; itemIds: string[] }> =>
-  useApiMutation<{ id: string; itemIds: string[] }, Playlist>({
+      await queryClient.cancelQueries({ queryKey: listKey });
+
+      const list = queryClient.getQueryData<ApiResult<Playlist[]>>(listKey);
+
+      if (list) {
+        queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, { ...list, data: list.data.filter((playlist) => playlist.id !== id) });
+      }
+
+      return { detail: undefined, list };
+    },
+    onRollback: ({ id }, context) => restorePlaylist(queryClient, id, context),
+  });
+};
+
+/** Puts picked titles at the end of a playlist. They show at once, and go back on Undo or a refusal. */
+export const useAddToPlaylist = (): UndoableMutationResult<Playlist, { id: string; itemIds: string[] }, PlaylistCacheContext> => {
+  const queryClient = useQueryClient();
+
+  return useApiMutation<{ id: string; itemIds: string[] }, Playlist, PlaylistCacheContext>({
     method: 'post',
     url: ({ id }) => `/playlists/${id}/items`,
     body: ({ itemIds }) => ({ itemIds }),
     invalidates: [QUERY_KEYS.playlists.all, QUERY_KEYS.profile.all],
+    undo: ({ id, itemIds }) => ({
+      done: `Added to ${quoted(playlistTitle(queryClient, id))}`,
+      failed: `Couldn’t add ${thatOrThose(itemIds.length)}`,
+      body: titlesBody(itemIds.map((itemId) => recallItems([itemId])[0]?.title)),
+    }),
+    onMutate: ({ id, itemIds }) =>
+      changePlaylist(queryClient, id, (playlist) => withItemsInPlaylists([playlist], [id], recallItems(itemIds))[0] ?? playlist),
+    onRollback: ({ id }, context) => restorePlaylist(queryClient, id, context),
   });
+};
 
 /** One title (`item`) or several (`items`, up to 100), into each picked playlist. */
 type AddToPlaylistsInput = ({ item: MediaItem; items?: never } | { items: MediaItem[]; item?: never }) & { playlistIds: string[] };
@@ -63,11 +186,22 @@ type AddToPlaylistsContext = { previous: ApiResult<Playlist[]> | undefined };
  * playlist is its own request, so one that refuses doesn't stop the rest, and only the refused
  * ones go back.
  */
-export const useAddToPlaylists = (): UseMutationResult<PlaylistsAddOutcome, ApiError, AddToPlaylistsInput, AddToPlaylistsContext> => {
+export const useAddToPlaylists = ({ undoable = true }: { undoable?: boolean } = {}): UndoableMutationResult<PlaylistsAddOutcome, AddToPlaylistsInput, AddToPlaylistsContext> => {
   const queryClient = useQueryClient();
   const listKey = QUERY_KEYS.playlists.list;
+  const addLabel = (input: AddToPlaylistsInput): WriteLabel => {
+    const items = inputItems(input);
+    const [only] = input.playlistIds;
 
-  return useMutation<PlaylistsAddOutcome, ApiError, AddToPlaylistsInput, AddToPlaylistsContext>({
+    return {
+      done: input.playlistIds.length === 1 && only ? `Added to ${quoted(playlistTitle(queryClient, only))}` : `Added to ${input.playlistIds.length} playlists`,
+      failed: `Couldn’t add ${thatOrThose(items.length)}`,
+      body: titlesBody(items.map((item) => item.title)),
+    };
+  };
+
+  return useUndoableMutation<PlaylistsAddOutcome, AddToPlaylistsInput, AddToPlaylistsContext>({
+    undo: (input) => (undoable ? addLabel(input) : null),
     mutationFn: async (input) => {
       const { playlistIds } = input;
       const itemIds = inputItems(input).map((item) => item.id);
@@ -101,11 +235,18 @@ export const useAddToPlaylists = (): UseMutationResult<PlaylistsAddOutcome, ApiE
         queryClient.setQueryData(listKey, context.previous);
       }
     },
-    onSuccess: (outcome, _input, context) => {
+    onSuccess: (outcome, input, context) => {
       const current = queryClient.getQueryData<ApiResult<Playlist[]>>(listKey);
 
       if (current && context?.previous) {
         queryClient.setQueryData<ApiResult<Playlist[]>>(listKey, { ...current, data: settledPlaylists(current.data, context.previous.data, outcome) });
+      }
+
+      // Each playlist answers for itself, so a refusal comes back in the outcome rather than as an error.
+      const failure = outcome.failed[0];
+
+      if (undoable && failure) {
+        reportWriteFailed(addLabel(input), failure.error);
       }
     },
     onSettled: async () => {
@@ -170,10 +311,15 @@ type RemoveItemContext = { previous: ApiResult<Playlist> | undefined };
  * Takes a title out of a playlist. It leaves the list at once, the titles below moving up a rank,
  * and comes back if the server refuses.
  */
-export const useRemoveFromPlaylist = (): UseMutationResult<Playlist, ApiError, RemoveItemInput, RemoveItemContext> => {
+export const useRemoveFromPlaylist = (): UndoableMutationResult<Playlist, RemoveItemInput, RemoveItemContext> => {
   const queryClient = useQueryClient();
 
-  return useMutation<Playlist, ApiError, RemoveItemInput, RemoveItemContext>({
+  return useUndoableMutation<Playlist, RemoveItemInput, RemoveItemContext>({
+    undo: ({ id, itemId }) => ({
+      done: `Removed from ${quoted(playlistTitle(queryClient, id))}`,
+      failed: 'Couldn’t remove that',
+      body: itemTitles(queryClient, id, [itemId])[0],
+    }),
     mutationFn: async ({ id, itemId }) => {
       try {
         const response = await api.delete<ApiEnvelope<Playlist>>(`/playlists/${id}/items/${itemId}`);
@@ -222,10 +368,15 @@ type RemoveItemsInput = { id: string; itemIds: string[] };
  * Takes several picked titles out of a playlist in one call. They leave the list at once, the rest
  * closing up, and come back if the server refuses.
  */
-export const useRemoveItemsFromPlaylist = (): UseMutationResult<Playlist, ApiError, RemoveItemsInput, RemoveItemContext> => {
+export const useRemoveItemsFromPlaylist = (): UndoableMutationResult<Playlist, RemoveItemsInput, RemoveItemContext> => {
   const queryClient = useQueryClient();
 
-  return useMutation<Playlist, ApiError, RemoveItemsInput, RemoveItemContext>({
+  return useUndoableMutation<Playlist, RemoveItemsInput, RemoveItemContext>({
+    undo: ({ id, itemIds }) => ({
+      done: `Removed from ${quoted(playlistTitle(queryClient, id))}`,
+      failed: `Couldn’t remove ${thatOrThose(itemIds.length)}`,
+      body: titlesBody(itemTitles(queryClient, id, itemIds)),
+    }),
     mutationFn: async ({ id, itemIds }) => {
       try {
         const response = await api.post<ApiEnvelope<Playlist>>(`/playlists/${id}/items/remove`, { itemIds });
@@ -283,10 +434,11 @@ type ReorderContext = { previous: ApiResult<Playlist> | undefined };
  * Saves a new order for a playlist's titles: the first id becomes #1. The list moves at once on screen
  * and goes back if the server refuses, for example when someone else changed the playlist meanwhile.
  */
-export const useReorderPlaylist = (): UseMutationResult<Playlist, ApiError, ReorderInput, ReorderContext> => {
+export const useReorderPlaylist = (): UndoableMutationResult<Playlist, ReorderInput, ReorderContext> => {
   const queryClient = useQueryClient();
 
-  return useMutation<Playlist, ApiError, ReorderInput, ReorderContext>({
+  return useUndoableMutation<Playlist, ReorderInput, ReorderContext>({
+    undo: ({ id }) => ({ done: 'Order changed', failed: 'Couldn’t save the new order', body: playlistTitle(queryClient, id) }),
     mutationFn: async ({ id, itemIds }) => {
       try {
         const response = await api.put<ApiEnvelope<Playlist>>(`/playlists/${id}/items/order`, { itemIds });

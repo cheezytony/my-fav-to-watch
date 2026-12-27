@@ -2,10 +2,16 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { PlaylistsAddOutcome } from '@/features/playlists/add-to-playlists';
 import { useAddToPlaylists, useTakeBackFromPlaylist } from '@/hooks/api/use-playlists';
 import { usePlaylistTaps } from '@/hooks/use-playlist-taps';
+import { isHeld, undoWriteFor } from '@/features/undo/held-writes';
 import type { MediaItem, Playlist } from '@/types';
 
 jest.mock('@/hooks/api/use-playlists', () => ({ useAddToPlaylists: jest.fn(), useTakeBackFromPlaylist: jest.fn() }));
 jest.mock('@/api/item-memory', () => ({ rememberItems: jest.fn() }));
+jest.mock('@/features/undo/held-writes', () => ({
+  isHeld: jest.fn(() => false),
+  isUndone: (error: { code?: string }) => error?.code === 'UNDONE',
+  undoWriteFor: jest.fn(() => true),
+}));
 
 const item = (id: string): MediaItem => ({
   id,
@@ -73,7 +79,8 @@ describe('usePlaylistTaps', () => {
 
     expect(addAsync).toHaveBeenCalledTimes(1);
     expect(addAsync).toHaveBeenCalledWith({ items: [items[1]], playlistIds: ['a'] });
-    expect(result.current.states.get('a')).toEqual({ kind: 'adding' });
+    // Shown as added at once, while the Undo pop-up counts down.
+    expect(result.current.states.get('a')).toEqual({ kind: 'added', itemIds: ['y'] });
 
     await act(async () => {
       pending.resolve({ added: [playlist('a', ['x', 'y'])], failed: [] });
@@ -82,6 +89,30 @@ describe('usePlaylistTaps', () => {
 
     expect(result.current.states.get('a')).toEqual({ kind: 'added', itemIds: ['y'] });
     expect(result.current.note).toEqual({ kind: 'added', playlistTitle: 'List a', count: 1 });
+  });
+
+  it('a second tap while the add still waits is the same as Undo: nothing is sent', async () => {
+    const pending = deferred<PlaylistsAddOutcome>();
+
+    addAsync.mockReturnValue(pending.promise);
+    jest.mocked(isHeld).mockReturnValue(true);
+
+    const { result } = await renderHook(() => usePlaylistTaps([item('x')]));
+
+    await act(() => result.current.tap(playlist('a')));
+    await act(() => result.current.tap(playlist('a')));
+
+    expect(undoWriteFor).toHaveBeenCalledWith({ items: [item('x')], playlistIds: ['a'] });
+    expect(takeBackAsync).not.toHaveBeenCalled();
+
+    await act(async () => {
+      pending.reject({ code: 'UNDONE', message: 'Undone.' });
+      await pending.promise.catch(() => undefined);
+    });
+
+    expect(result.current.states.has('a')).toBe(false);
+    expect(result.current.note).toEqual({ kind: 'removed', playlistTitle: 'List a', count: 1 });
+    jest.mocked(isHeld).mockReturnValue(false);
   });
 
   it('takes back out only what it added on a second tap', async () => {

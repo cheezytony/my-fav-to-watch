@@ -22,7 +22,8 @@ const CreatePlaylistSheet = (): ReactElement => {
   const { groupId, itemId } = useLocalSearchParams<{ groupId?: string; itemId?: string }>();
   const { notify } = useSheets();
   const create = useCreatePlaylist();
-  const addTitle = useAddToPlaylists();
+  // Part of making the playlist, so it goes at once: Undo would leave an empty new playlist behind.
+  const addTitle = useAddToPlaylists({ undoable: false });
   // One title, or several picked on a page, to put in the new playlist.
   const items = useKnownItems(useMemo(() => splitItemIds(itemId), [itemId]));
   const subject = titlesLabel(items);

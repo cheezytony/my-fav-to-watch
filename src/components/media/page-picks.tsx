@@ -130,6 +130,7 @@ const PickBarBody = ({ picks }: { picks: PagePicks }): ReactElement => {
                 tone="positive"
                 size="md"
                 loading={library.state.kind === 'adding'}
+                disabled={library.state.kind === 'held'}
                 icon={<Plus size={18} color={COLORS.text.inverse} />}
                 accessibilityLabel={count > 1 ? `Add ${count} picked titles to your library` : 'Add the picked title to your library'}
                 onPress={library.add}
