@@ -4,8 +4,10 @@ import { Platform } from 'react-native';
 import { useSheets } from '@/context/sheet-context';
 
 export type PullToRefresh = {
-  /** False on the web, where browsers have no pull gesture inside a page, and when there is nothing to refresh. */
+  /** False when there is nothing to refresh. */
   enabled: boolean;
+  /** True on phones, where ScrollView's RefreshControl draws the pull; the web uses useWebPullGesture instead. */
+  native: boolean;
   /** True only while a pull the person made is loading, never for a refetch the app started by itself. */
   refreshing: boolean;
   onRefresh: () => void;
@@ -13,8 +15,8 @@ export type PullToRefresh = {
 
 const FALLBACK_MESSAGE = 'Check your connection and try again.';
 
-/** Pull to refresh needs a touch scroll view, which the web build doesn't have. */
-export const supportsPullToRefresh = (os: typeof Platform.OS = Platform.OS): boolean => os !== 'web';
+/** RefreshControl only does anything on phones; on the web, ScrollView ignores it. */
+export const usesNativeRefreshControl = (os: typeof Platform.OS = Platform.OS): boolean => os !== 'web';
 
 /**
  * Refetches every query on screen under each key, stale or not, and fails if any of them does.
@@ -79,5 +81,5 @@ export const usePullToRefresh = (keys: readonly QueryKey[]): PullToRefresh => {
       });
   }, [notify, queryClient]);
 
-  return { enabled: keys.length > 0 && supportsPullToRefresh(), refreshing, onRefresh };
+  return { enabled: keys.length > 0, native: usesNativeRefreshControl(), refreshing, onRefresh };
 };

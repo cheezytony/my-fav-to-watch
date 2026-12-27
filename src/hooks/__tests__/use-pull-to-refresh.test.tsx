@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { useSheets } from '@/context/sheet-context';
-import { refreshQueries, supportsPullToRefresh, usePullToRefresh } from '@/hooks/use-pull-to-refresh';
+import { refreshQueries, usePullToRefresh, usesNativeRefreshControl } from '@/hooks/use-pull-to-refresh';
 
 jest.mock('@/context/sheet-context', () => ({ useSheets: jest.fn() }));
 
@@ -118,18 +118,20 @@ describe('usePullToRefresh', () => {
     await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: 'Check your connection and try again.' })));
   });
 
-  it('is off for a screen with nothing to refresh', async () => {
-    const { result } = await renderScreen([]);
+  it('is off for a screen with nothing to refresh, and on for one with keys', async () => {
+    const empty = await renderScreen([]);
+    const keyed = await renderScreen();
 
-    expect(result.current.pull.enabled).toBe(false);
+    expect(empty.result.current.pull.enabled).toBe(false);
+    expect(keyed.result.current.pull.enabled).toBe(true);
   });
 });
 
-describe('supportsPullToRefresh', () => {
-  it('is on for phones and off for the web, which has no pull gesture inside a page', () => {
-    expect(supportsPullToRefresh('ios')).toBe(true);
-    expect(supportsPullToRefresh('android')).toBe(true);
-    expect(supportsPullToRefresh('web')).toBe(false);
+describe('usesNativeRefreshControl', () => {
+  it('uses RefreshControl on phones and the web gesture on the web, where ScrollView ignores RefreshControl', () => {
+    expect(usesNativeRefreshControl('ios')).toBe(true);
+    expect(usesNativeRefreshControl('android')).toBe(true);
+    expect(usesNativeRefreshControl('web')).toBe(false);
   });
 });
 
