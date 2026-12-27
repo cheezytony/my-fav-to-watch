@@ -3,7 +3,8 @@ import { type ReactElement, useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { Flower } from '@/components/illustrations/flower';
-import { GRADIENTS, type GradientName, MESH, type MeshName } from '@/theme';
+import { useTone } from '@/context/tone-context';
+import { GRADIENTS, type GradientName, MESH, type MeshName, NIGHT_MESH, NIGHT_STOPS } from '@/theme';
 
 type MeshBackgroundProps = {
   mesh?: MeshName;
@@ -19,28 +20,50 @@ const BLOBS = [
   { cx: 88, cy: 88, r: 64 },
 ];
 
+/** In the dark app the shapes are smaller and scattered, and kept faint so text on the glass stays readable. */
+const NIGHT_BLOBS = [
+  { cx: 8, cy: 6, r: 44 },
+  { cx: 94, cy: 30, r: 38 },
+  { cx: 22, cy: 64, r: 30 },
+  { cx: 80, cy: 92, r: 46 },
+];
+
+const STOPS = {
+  light: [0.85, 0.35],
+  dark: [0.42, 0.14],
+} as const;
+
 /**
- * A soft mesh: a linear gradient under four large radial blooms of floral colour.
+ * A soft mesh: a linear gradient under four large radial blooms of colour. Onboarding uses the light
+ * floral meshes; the dark app swaps in the plum night gradient with warm ember, wine and rose shapes.
  * Drawn with SVG so it looks the same on iOS, Android and the web.
  */
 export const MeshBackground = ({ mesh = 'garden', base = 'petal', flowers = false }: MeshBackgroundProps): ReactElement => {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const colors = MESH[mesh];
+  const tone = useTone();
+  const isDark = tone === 'dark';
+  const colors = isDark ? NIGHT_MESH[mesh] : MESH[mesh];
+  const blobs = isDark ? NIGHT_BLOBS : BLOBS;
+  const [inner, middle] = STOPS[tone];
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <LinearGradient colors={GRADIENTS[base]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      {isDark ? (
+        <LinearGradient colors={GRADIENTS.night} locations={NIGHT_STOPS} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+      ) : (
+        <LinearGradient colors={GRADIENTS[base]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      )}
       <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
         <Defs>
           {colors.map((color, index) => (
             <RadialGradient key={color + index} id={`${id}b${index}`} cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={color} stopOpacity={0.85} />
-              <Stop offset="0.55" stopColor={color} stopOpacity={0.35} />
+              <Stop offset="0" stopColor={color} stopOpacity={inner} />
+              <Stop offset="0.55" stopColor={color} stopOpacity={middle} />
               <Stop offset="1" stopColor={color} stopOpacity={0} />
             </RadialGradient>
           ))}
         </Defs>
-        {BLOBS.map((blob, index) => (
+        {blobs.map((blob, index) => (
           <Circle key={index} cx={blob.cx} cy={blob.cy} r={blob.r} fill={`url(#${id}b${index})`} />
         ))}
       </Svg>
