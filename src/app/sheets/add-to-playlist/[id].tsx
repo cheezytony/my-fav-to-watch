@@ -3,20 +3,18 @@ import { type ReactElement, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import Transition from 'react-native-screen-transitions';
 import * as Yup from 'yup';
-import { applyApiError, Form, FormStatus } from '@/components/form';
+import { Form, FormStatus } from '@/components/form';
 import { PickCountButton } from '@/components/form';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { SHEET_SNAPS } from '@/navigation/sheet-snaps';
 import { CatalogPickerField } from '@/components/media/catalog-picker-field';
 import { CatalogSearch } from '@/components/media/catalog-search';
-import { useSheets } from '@/context/sheet-context';
 import { useAddToPlaylist, usePlaylist } from '@/hooks/api/use-playlists';
 import { useCatalogSearch } from '@/hooks/use-catalog-search';
 import { useSheetWidth } from '@/hooks/use-sheet-width';
 import { SPACING } from '@/theme';
-import type { ApiError } from '@/types';
 import { MAX_PICKS } from '@/features/catalog/picks';
-import { addToPlaylistLabel, addedToPlaylistCount } from '@/features/playlists/add-items';
+import { addToPlaylistLabel } from '@/features/playlists/add-items';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
 type PickValues = { itemIds: string[] };
@@ -29,7 +27,6 @@ const SCHEMA = Yup.object({
 
 const AddToPlaylistSheet = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
-  const { notify } = useSheets();
   const width = useSheetWidth();
   const { catalog, isIdle, ...search } = useCatalogSearch();
   const playlist = usePlaylist(id);
@@ -41,16 +38,10 @@ const AddToPlaylistSheet = (): ReactElement => {
     <Form<PickValues>
       initialValues={{ itemIds: [] }}
       validationSchema={SCHEMA}
-      onSubmit={async (values, helpers) => {
-        try {
-          const updated = await add.mutateAsync({ id, itemIds: values.itemIds });
-          const count = addedToPlaylistCount(existing, updated);
-
-          router.back();
-          notify({ title: `Added ${count} ${count === 1 ? 'title' : 'titles'}`, tone: 'success' });
-        } catch (error) {
-          applyApiError(helpers, error as ApiError);
-        }
+      onSubmit={(values) => {
+        // The playlist shows them at once; the Undo pop-up confirms it, or says if the server refused.
+        add.mutate({ id, itemIds: values.itemIds });
+        router.back();
       }}
     >
       <SheetContainer snapPoints={SHEET_SNAPS.addToPlaylist} title={playlist.data ? `Add to “${playlist.data.data.title}”` : 'Add titles'} subtitle={`Pick up to ${MAX_PICKS} titles.`}>

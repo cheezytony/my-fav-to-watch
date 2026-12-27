@@ -1,15 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactElement } from 'react';
-import { applyApiError, Form, FormField, FormStatus, SegmentedInput, SubmitButton, TextInputField } from '@/components/form';
+import { Form, FormField, FormStatus, SegmentedInput, SubmitButton, TextInputField } from '@/components/form';
 import { ShareIllustration } from '@/components/illustrations/illustrations';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { FormSkeleton } from '@/components/skeletons';
 import { SkeletonGroup } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
-import { useSheets } from '@/context/sheet-context';
 import { useGroup, useUpdateGroup } from '@/hooks/api/use-groups';
-import type { ApiError, Visibility } from '@/types';
+import type { Visibility } from '@/types';
 import { GROUP_SCHEMA } from '@/features/groups/schemas';
 import { withSignedInUser } from '@/navigation/with-signed-in-user';
 
@@ -24,7 +23,6 @@ const VISIBILITY_OPTIONS: { value: Visibility; label: string }[] = [
 const EditGroupSheet = (): ReactElement => {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const user = useCurrentUser();
-  const { notify } = useSheets();
   const group = useGroup(id);
   const update = useUpdateGroup();
   const data = group.data?.data;
@@ -43,19 +41,15 @@ const EditGroupSheet = (): ReactElement => {
     <Form<GroupValues>
       initialValues={{ name: data.name, description: data.description, visibility: data.visibility }}
       validationSchema={GROUP_SCHEMA}
-      onSubmit={async (values, helpers) => {
-        try {
-          await update.mutateAsync({
-            id: data.id,
-            name: values.name.trim(),
-            description: values.description.trim(),
-            ...(isOwner ? { visibility: values.visibility } : {}),
-          });
-          router.back();
-          notify({ title: 'Group saved', tone: 'success' });
-        } catch (error) {
-          applyApiError(helpers, error as ApiError);
-        }
+      onSubmit={(values) => {
+        // The group shows the change at once; the Undo pop-up confirms it, or says if the server refused.
+        update.mutate({
+          id: data.id,
+          name: values.name.trim(),
+          description: values.description.trim(),
+          ...(isOwner ? { visibility: values.visibility } : {}),
+        });
+        router.back();
       }}
     >
       <SheetContainer illustration={<ShareIllustration size={110} />} title="Edit group" subtitle="Everyone in the group sees the new name.">

@@ -37,6 +37,14 @@ export const AddToLibraryButton = ({ item, entry, onOpenEntry }: AddToLibraryBut
     );
   }
 
+  if (state.kind === 'held') {
+    return (
+      <View style={styles.stack}>
+        <Button label="Added" tone="light" size="md" disabled icon={<Check size={18} color={COLORS.text.primary} />} accessibilityLabel={`${item.title} added to your library`} />
+      </View>
+    );
+  }
+
   if (state.kind === 'already') {
     return (
       <View style={styles.stack}>

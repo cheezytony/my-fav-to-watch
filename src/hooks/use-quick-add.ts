@@ -25,17 +25,19 @@ export const useQuickAdd = (item: MediaItem | undefined): QuickAdd => {
   }, [itemId]);
 
   const add = useCallback((): void => {
-    if (!item || state.kind === 'adding') {
+    if (!item || state.kind === 'adding' || state.kind === 'held') {
       return;
     }
 
     rememberItems([item]);
-    setState({ kind: 'adding' });
+    // It shows as added straight away; the Undo pop-up counts down before anything is sent.
+    setState({ kind: 'held' });
     mutation.mutate(
       { itemIds: [item.id], rating: 0, note: '', isPublic: true },
       {
         onSuccess: (outcome) => setState(quickAddResult(outcome, item.id)),
         onError: (error: ApiError) => setState({ kind: 'failed', message: error.message }),
+        onUndone: () => setState(QUICK_ADD_IDLE),
       },
     );
   }, [item, mutation, state.kind]);

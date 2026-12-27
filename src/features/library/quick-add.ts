@@ -4,6 +4,8 @@ import type { AddOutcome } from './add-entries';
 /** Where a one-tap add of a single title stands. */
 export type QuickAddState =
   | { kind: 'idle' }
+  /** Shown as added while its Undo pop-up counts down; nothing has been sent yet. */
+  | { kind: 'held' }
   | { kind: 'adding' }
   | { kind: 'added'; entry: LibraryEntry }
   | { kind: 'already' }

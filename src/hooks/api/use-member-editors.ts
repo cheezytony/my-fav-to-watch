@@ -1,9 +1,10 @@
-import { type QueryKey, type UseMutationResult, useMutation, useQueryClient } from '@tanstack/react-query';
+import { type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { api, toApiError } from '@/api/client';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { type Editable, withEditor } from '@/features/members/editors';
 import type { ApiEnvelope, ApiError, Group, Playlist } from '@/types';
 import type { ApiResult } from '../use-api-request';
+import { type UndoableMutationResult, useUndoableMutation } from '../use-undoable-mutation';
 
 export type SetEditorInput = { id: string; memberId: string; canEdit: boolean };
 
@@ -20,10 +21,16 @@ type Options = {
  * The owner lets a member edit, or takes it away. The switch moves at once and goes back if the
  * server refuses.
  */
-const useSetEditor = <T extends Editable>({ path, detailKey, alsoRefresh }: Options): UseMutationResult<T, ApiError, SetEditorInput, SetEditorContext<T>> => {
+const useSetEditor = <T extends Editable>({ path, detailKey, alsoRefresh }: Options): UndoableMutationResult<T, SetEditorInput, SetEditorContext<T>> => {
   const queryClient = useQueryClient();
 
-  return useMutation<T, ApiError, SetEditorInput, SetEditorContext<T>>({
+  return useUndoableMutation<T, SetEditorInput, SetEditorContext<T>>({
+    undo: ({ id, memberId, canEdit }) => {
+      const member = queryClient.getQueryData<ApiResult<T>>(detailKey(id))?.data.members.find((candidate) => candidate.id === memberId) as { name?: string } | undefined;
+      const name = member?.name ?? 'They';
+
+      return { done: canEdit ? `${name} can edit` : `${name} can only view`, failed: 'Couldn’t change that' };
+    },
     mutationFn: async ({ id, memberId, canEdit }) => {
       try {
         const response = await api.patch<ApiEnvelope<T>>(`/${path}/${id}/members/${memberId}`, { canEdit });
@@ -63,8 +70,8 @@ const useSetEditor = <T extends Editable>({ path, detailKey, alsoRefresh }: Opti
   });
 };
 
-export const useSetPlaylistEditor = (): UseMutationResult<Playlist, ApiError, SetEditorInput, SetEditorContext<Playlist>> =>
+export const useSetPlaylistEditor = (): UndoableMutationResult<Playlist, SetEditorInput, SetEditorContext<Playlist>> =>
   useSetEditor<Playlist>({ path: 'playlists', detailKey: QUERY_KEYS.playlists.detail, alsoRefresh: [QUERY_KEYS.playlists.list] });
 
-export const useSetGroupEditor = (): UseMutationResult<Group, ApiError, SetEditorInput, SetEditorContext<Group>> =>
+export const useSetGroupEditor = (): UndoableMutationResult<Group, SetEditorInput, SetEditorContext<Group>> =>
   useSetEditor<Group>({ path: 'groups', detailKey: QUERY_KEYS.groups.detail, alsoRefresh: [QUERY_KEYS.groups.list] });

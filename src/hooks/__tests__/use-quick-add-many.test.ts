@@ -7,7 +7,7 @@ import type { LibraryEntry, MediaItem } from '@/types';
 jest.mock('@/hooks/api/use-library', () => ({ useAddEntries: jest.fn() }));
 jest.mock('@/api/item-memory', () => ({ rememberItems: jest.fn() }));
 
-type Callbacks = { onSuccess: (outcome: AddOutcome) => void; onError: (error: { code: string; message: string }) => void };
+type Callbacks = { onSuccess: (outcome: AddOutcome) => void; onError: (error: { code: string; message: string }) => void; onUndone: () => void };
 
 const item = (id: string): MediaItem => ({
   id,
@@ -43,7 +43,8 @@ describe('useQuickAddMany', () => {
     await act(() => result.current.add());
 
     expect(mutate).toHaveBeenCalledWith({ itemIds: ['a', 'b'], rating: 0, note: '', isPublic: true }, expect.any(Object));
-    expect(result.current.state).toEqual({ kind: 'adding', progress: null });
+    // Shown as added while the Undo pop-up counts down; progress starts once they are on their way.
+    expect(result.current.state).toEqual({ kind: 'held' });
 
     await act(() => onProgress?.({ done: 25, total: 60 }));
     expect(result.current.state).toEqual({ kind: 'adding', progress: { done: 25, total: 60 } });
@@ -67,6 +68,17 @@ describe('useQuickAddMany', () => {
 
     await act(() => callbacks.onError(error));
     expect(result.current.state).toEqual({ kind: 'done', outcome: { added: [], alreadyIds: [], failed: [{ itemId: 'a', error }, { itemId: 'b', error }] } });
+  });
+
+  it('goes back to idle on Undo, so Add works again', async () => {
+    const { result } = await renderHook(() => useQuickAddMany(picks));
+
+    await act(() => result.current.add());
+    await act(() => (mutate.mock.calls[0]?.[1] as Callbacks).onUndone());
+    expect(result.current.state).toEqual({ kind: 'idle' });
+
+    await act(() => result.current.add());
+    expect(mutate).toHaveBeenCalledTimes(2);
   });
 
   it('forgets the outcome once the picks change', async () => {

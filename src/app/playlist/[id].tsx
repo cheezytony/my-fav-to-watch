@@ -33,7 +33,7 @@ import { useLeavePlaylist, usePlaylist, useRemoveFromPlaylist, useRemoveItemsFro
 import { useSelection } from '@/hooks/use-selection';
 import { rememberItems } from '@/api/item-memory';
 import { openPlaylistPicker } from '@/features/catalog/open-picks';
-import { countTitles, itemMatches, libraryAddNotice, removeItemsConfirm } from '@/features/lists/selection';
+import { countTitles, itemMatches, removeItemsConfirm } from '@/features/lists/selection';
 import { moveItem, rankLabel } from '@/features/playlists/move-item';
 import { removePlaylistItemConfirm } from '@/features/playlists/remove-item';
 import { applyListQuery, defaultQuery, facetsOf, hasListFilters, isRankedView, type ListQuery, type ListRow, PLAYLIST_SORTS } from '@/features/lists/list-query';
@@ -100,7 +100,7 @@ const PlaylistScreen = (): ReactElement => {
     const yes = await confirm({
       title: isOwner ? `Delete “${data.title}”?` : `Leave “${data.title}”?`,
       message: isOwner
-        ? 'Everyone in it loses the playlist too. This can’t be undone.'
+        ? 'Everyone in it loses the playlist too. You’ll have 5 seconds to undo.'
         : 'You can join again later with the invite code.',
       confirmLabel: isOwner ? 'Delete playlist' : 'Leave playlist',
       cancelLabel: 'Keep it',
@@ -111,20 +111,13 @@ const PlaylistScreen = (): ReactElement => {
       return;
     }
 
-    try {
-      await leave.mutateAsync(data.id);
+    // The playlist leaves the list at once and the Undo pop-up says so; Undo brings it back there.
+    leave.mutate({ id: data.id, isOwner });
 
-      const notice = { title: isOwner ? 'Playlist deleted' : 'You left the playlist', tone: 'info' } as const;
-
-      // With somewhere to go back to, the notice takes this screen's place; opened from a link, go to the list first.
-      if (router.canGoBack()) {
-        notify(notice, { closeCurrent: true });
-      } else {
-        router.replace('/playlists');
-        notify(notice);
-      }
-    } catch (error) {
-      notify({ title: 'That didn’t work', body: (error as Error).message, tone: 'error' });
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/playlists');
     }
   };
 
@@ -145,23 +138,14 @@ const PlaylistScreen = (): ReactElement => {
       return;
     }
 
-    removeItem.mutate(
-      { id: data.id, itemId: item.id },
-      { onError: (error) => notify({ title: 'Couldn’t remove that', body: error.message, tone: 'error' }) },
-    );
+    removeItem.mutate({ id: data.id, itemId: item.id });
   };
 
   const onAddPickedToLibrary = (): void => {
     const chosen = [...picked];
 
     rememberItems(chosen);
-    addToLibrary.mutate(
-      { itemIds: chosen.map((item) => item.id), rating: 0, note: '', isPublic: true },
-      {
-        onSuccess: (outcome) => notify(libraryAddNotice(outcome)),
-        onError: (error) => notify({ title: 'Couldn’t add those', body: error.message, tone: 'error' }),
-      },
-    );
+    addToLibrary.mutate({ itemIds: chosen.map((item) => item.id), rating: 0, note: '', isPublic: true });
   };
 
   const onRemovePicked = async (): Promise<void> => {
@@ -172,13 +156,8 @@ const PlaylistScreen = (): ReactElement => {
       return;
     }
 
-    try {
-      await removeItems.mutateAsync({ id: data.id, itemIds: chosen.map((item) => item.id) });
-      selection.drop(chosen.map((item) => item.id));
-      notify({ title: `Removed from “${data.title}”`, body: countTitles(chosen.length, chosen[0]?.title), tone: 'info' });
-    } catch (error) {
-      notify({ title: 'Couldn’t remove those', body: (error as Error).message, tone: 'error' });
-    }
+    removeItems.mutate({ id: data.id, itemIds: chosen.map((item) => item.id) });
+    selection.drop(chosen.map((item) => item.id));
   };
 
   const onMove = (from: number, to: number): void => {
@@ -188,29 +167,15 @@ const PlaylistScreen = (): ReactElement => {
       to,
     );
 
-    reorder.mutate(
-      { id: data.id, itemIds },
-      { onError: (error) => notify({ title: 'Couldn’t save the new order', body: error.message, tone: 'error' }) },
-    );
+    reorder.mutate({ id: data.id, itemIds });
   };
 
   const onEditorChange = (member: PublicUser, next: boolean): void => {
-    setEditor.mutate(
-      { id: data.id, memberId: member.id, canEdit: next },
-      {
-        onSuccess: () => notify({ title: next ? `${member.name} can edit` : `${member.name} can only view`, tone: 'success' }),
-        onError: (error) => notify({ title: 'Couldn’t change that', body: error.message, tone: 'error' }),
-      },
-    );
+    setEditor.mutate({ id: data.id, memberId: member.id, canEdit: next });
   };
 
-  const onVisibility = async (visibility: Visibility): Promise<void> => {
-    try {
-      await update.mutateAsync({ id: data.id, visibility });
-      notify({ title: visibility === 'public' ? 'Playlist is public' : 'Playlist is private', body: visibility === 'public' ? 'It shows on your profile.' : 'Only members can see it.', tone: 'success' });
-    } catch (error) {
-      notify({ title: 'Couldn’t change that', body: (error as Error).message, tone: 'error' });
-    }
+  const onVisibility = (visibility: Visibility): void => {
+    update.mutate({ id: data.id, visibility });
   };
 
   return (

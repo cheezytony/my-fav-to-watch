@@ -1,10 +1,9 @@
 import {
   type InfiniteData,
+  type QueryClient,
   type QueryKey,
-  type UseMutationResult,
   type UseQueryResult,
   useInfiniteQuery,
-  useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -12,7 +11,7 @@ import { useMemo } from 'react';
 import { type CatalogSearchPage, fetchSuggestions, searchCatalogApi } from '@/api/catalog-api';
 import type { CatalogFilters } from '@/api/catalog-filters';
 import { api, toApiError } from '@/api/client';
-import { rememberItems } from '@/api/item-memory';
+import { recallItems, rememberItems } from '@/api/item-memory';
 import { QUERY_KEYS } from '@/api/query-keys';
 import {
   ADD_CHUNK_SIZE,
@@ -24,15 +23,32 @@ import {
   fromBatchResult,
   mergeOutcomes,
 } from '@/features/library/add-entries';
+import { type EntryChanges, withEntryChanges, withListEntryChanges } from '@/features/library/entry-changes';
 import { withoutListEntries } from '@/features/library/remove-entry';
+import { reportWriteFailed } from '@/features/undo/held-writes';
+import { thatOrThose, titlesBody } from '@/features/undo/labels';
 import { withEntryStatus, withListEntriesStatus, withListEntryStatus } from '@/features/library/watched';
 import { type CatalogResults, joinSearchPages } from '@/features/catalog/search-pages';
 import { defaultQuery, libraryParams, type ListQuery } from '@/features/lists/list-query';
 import type { ApiEnvelope, ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
+import { type UndoableMutationResult, useUndoableMutation } from '../use-undoable-mutation';
 
 type KindFilter = MediaKind | 'all';
+
+const LISTS_KEY = [...QUERY_KEYS.library.all, 'list'];
+
+/** Entry titles by id, from whatever library lists or entries are cached, for the Undo pop-up. */
+const entryTitles = (queryClient: QueryClient, ids: readonly string[]): (string | undefined)[] => {
+  const titles = new Map<string, string>();
+
+  queryClient.getQueriesData<ApiResult<LibraryEntry[]>>({ queryKey: LISTS_KEY }).forEach(([, list]) => {
+    list?.data.forEach((entry) => titles.set(entry.id, entry.item.title));
+  });
+
+  return ids.map((id) => titles.get(id) ?? queryClient.getQueryData<ApiResult<LibraryEntry>>(QUERY_KEYS.library.entry(id))?.data.item.title);
+};
 
 /** Newest first with no filters, as the library has always opened. */
 export const DEFAULT_LIBRARY_QUERY: ListQuery = defaultQuery('added');
@@ -145,10 +161,16 @@ type AddEntriesOptions = {
  * library, or a chunk that fails, doesn't stop the rest, and the outcome says which went where.
  * Lists refresh once, after the last chunk.
  */
-export const useAddEntries = ({ onProgress }: AddEntriesOptions = {}): UseMutationResult<AddOutcome, ApiError, NewEntriesInput> => {
+export const useAddEntries = ({ onProgress }: AddEntriesOptions = {}): UndoableMutationResult<AddOutcome, NewEntriesInput> => {
   const queryClient = useQueryClient();
+  const addLabel = ({ itemIds }: NewEntriesInput) => ({
+    done: 'Added to your library',
+    failed: `Couldn’t add ${thatOrThose(itemIds.length)}`,
+    body: titlesBody(itemIds.map((id) => recallItems([id])[0]?.title)),
+  });
 
-  return useMutation<AddOutcome, ApiError, NewEntriesInput>({
+  return useUndoableMutation<AddOutcome, NewEntriesInput>({
+    undo: addLabel,
     mutationFn: async ({ itemIds, ...fields }) => {
       const outcomes: AddOutcome[] = [];
       let done = 0;
@@ -170,6 +192,14 @@ export const useAddEntries = ({ onProgress }: AddEntriesOptions = {}): UseMutati
 
       return mergeOutcomes(outcomes);
     },
+    onSuccess: (outcome, input) => {
+      // Each chunk answers for itself, so a refusal comes back in the outcome rather than as an error.
+      const failure = outcome.failed[0];
+
+      if (failure) {
+        reportWriteFailed({ ...addLabel(input), failed: `Couldn’t add ${outcome.failed.length === 1 ? 'one title' : `${outcome.failed.length} titles`}` }, failure.error);
+      }
+    },
     onSettled: async () => {
       onProgress?.(null);
       await Promise.all([
@@ -182,13 +212,54 @@ export const useAddEntries = ({ onProgress }: AddEntriesOptions = {}): UseMutati
 
 export type EntryUpdate = Partial<Omit<NewEntryInput, 'itemId'>> & { id: string };
 
-export const useUpdateEntry = (): UseMutationResult<LibraryEntry, ApiError, EntryUpdate> =>
-  useApiMutation<EntryUpdate, LibraryEntry>({
+type LibraryContext = {
+  entry: ApiResult<LibraryEntry> | undefined;
+  lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][];
+};
+
+/**
+ * Saves the edit sheet. The entry and every library list show the edit at once, and go back on
+ * Undo or if the server refuses.
+ */
+export const useUpdateEntry = (): UndoableMutationResult<LibraryEntry, EntryUpdate, LibraryContext> => {
+  const queryClient = useQueryClient();
+
+  return useApiMutation<EntryUpdate, LibraryEntry, LibraryContext>({
     method: 'patch',
     url: ({ id }) => `/library/${id}`,
     body: ({ id: _id, ...rest }) => rest,
     invalidates: [QUERY_KEYS.library.all, QUERY_KEYS.profile.all],
+    undo: ({ id }) => ({ done: 'Saved', failed: 'Couldn’t save that', body: entryTitles(queryClient, [id])[0] }),
+    onMutate: async ({ id, ...changes }) => {
+      const entryKey = QUERY_KEYS.library.entry(id);
+      const edit: EntryChanges = changes;
+
+      await Promise.all([queryClient.cancelQueries({ queryKey: entryKey }), queryClient.cancelQueries({ queryKey: LISTS_KEY })]);
+
+      const entry = queryClient.getQueryData<ApiResult<LibraryEntry>>(entryKey);
+      const lists = queryClient.getQueriesData<ApiResult<LibraryEntry[]>>({ queryKey: LISTS_KEY });
+
+      if (entry) {
+        queryClient.setQueryData(entryKey, withEntryChanges(entry, edit));
+      }
+
+      lists.forEach(([key, list]) => {
+        if (list) {
+          queryClient.setQueryData(key, withListEntryChanges(list, id, edit));
+        }
+      });
+
+      return { entry, lists };
+    },
+    onRollback: ({ id }, context) => {
+      if (context?.entry) {
+        queryClient.setQueryData(QUERY_KEYS.library.entry(id), context.entry);
+      }
+
+      context?.lists.forEach(([key, list]) => queryClient.setQueryData(key, list));
+    },
   });
+};
 
 type RemoveEntryContext = { lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][] };
 
@@ -196,11 +267,12 @@ type RemoveEntryContext = { lists: [QueryKey, ApiResult<LibraryEntry[]> | undefi
  * Removes a title from the library. It leaves every library list at once and comes back if the
  * server refuses.
  */
-export const useRemoveEntry = (): UseMutationResult<{ id: string }, ApiError, string, RemoveEntryContext> => {
+export const useRemoveEntry = (): UndoableMutationResult<{ id: string }, string, RemoveEntryContext> => {
   const queryClient = useQueryClient();
-  const listsKey = [...QUERY_KEYS.library.all, 'list'];
+  const listsKey = LISTS_KEY;
 
-  return useMutation<{ id: string }, ApiError, string, RemoveEntryContext>({
+  return useUndoableMutation<{ id: string }, string, RemoveEntryContext>({
+    undo: (id) => ({ done: 'Removed from your library', failed: 'Couldn’t remove that', body: entryTitles(queryClient, [id])[0] }),
     mutationFn: async (id) => {
       try {
         const response = await api.delete<ApiEnvelope<{ id: string }>>(`/library/${id}`);
@@ -246,11 +318,16 @@ type WatchStatusContext = {
  * Marks an entry unwatched or watched again. The entry and every library list change at once on screen
  * and go back if the server refuses.
  */
-export const useSetWatchStatus = (): UseMutationResult<LibraryEntry, ApiError, WatchStatusInput, WatchStatusContext> => {
+export const useSetWatchStatus = (): UndoableMutationResult<LibraryEntry, WatchStatusInput, WatchStatusContext> => {
   const queryClient = useQueryClient();
-  const listsKey = [...QUERY_KEYS.library.all, 'list'];
+  const listsKey = LISTS_KEY;
 
-  return useMutation<LibraryEntry, ApiError, WatchStatusInput, WatchStatusContext>({
+  return useUndoableMutation<LibraryEntry, WatchStatusInput, WatchStatusContext>({
+    undo: ({ id, status }) => ({
+      done: status === 'unwatched' ? 'Marked not watched yet' : 'Marked watched',
+      failed: 'Couldn’t change that',
+      body: entryTitles(queryClient, [id])[0],
+    }),
     mutationFn: async ({ id, status }) => {
       try {
         const response = await api.patch<ApiEnvelope<LibraryEntry>>(`/library/${id}`, { status });
@@ -305,11 +382,12 @@ type ListsContext = { lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][]
  * Removes up to 100 entries in one call. They leave every library list at once and come back if the
  * server refuses.
  */
-export const useRemoveEntries = (): UseMutationResult<ChangeEntriesResult, ApiError, string[], ListsContext> => {
+export const useRemoveEntries = (): UndoableMutationResult<ChangeEntriesResult, string[], ListsContext> => {
   const queryClient = useQueryClient();
-  const listsKey = [...QUERY_KEYS.library.all, 'list'];
+  const listsKey = LISTS_KEY;
 
-  return useMutation<ChangeEntriesResult, ApiError, string[], ListsContext>({
+  return useUndoableMutation<ChangeEntriesResult, string[], ListsContext>({
+    undo: (ids) => ({ done: 'Removed from your library', failed: `Couldn’t remove ${thatOrThose(ids.length)}`, body: titlesBody(entryTitles(queryClient, ids)) }),
     mutationFn: async (ids) => {
       try {
         const response = await api.post<ApiEnvelope<ChangeEntriesResult>>('/library/batch/remove', { ids });
@@ -350,11 +428,16 @@ export type EntriesStatusInput = { ids: string[]; status: EntryStatus };
  * Gives up to 100 entries the same status in one call, such as marking them all watched. Every
  * library list changes at once and goes back if the server refuses.
  */
-export const useSetEntriesStatus = (): UseMutationResult<ChangeEntriesResult, ApiError, EntriesStatusInput, ListsContext> => {
+export const useSetEntriesStatus = (): UndoableMutationResult<ChangeEntriesResult, EntriesStatusInput, ListsContext> => {
   const queryClient = useQueryClient();
-  const listsKey = [...QUERY_KEYS.library.all, 'list'];
+  const listsKey = LISTS_KEY;
 
-  return useMutation<ChangeEntriesResult, ApiError, EntriesStatusInput, ListsContext>({
+  return useUndoableMutation<ChangeEntriesResult, EntriesStatusInput, ListsContext>({
+    undo: ({ ids, status }) => ({
+      done: status === 'unwatched' ? 'Marked not watched yet' : 'Marked watched',
+      failed: `Couldn’t change ${thatOrThose(ids.length)}`,
+      body: titlesBody(entryTitles(queryClient, ids)),
+    }),
     mutationFn: async (input) => {
       try {
         const response = await api.patch<ApiEnvelope<ChangeEntriesResult>>('/library/batch', input);
