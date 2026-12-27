@@ -9,6 +9,7 @@ import {
   AddEntryDto,
   LibraryQueryDto,
   RemoveEntriesDto,
+  RestoreEntriesDto,
   UpdateEntriesDto,
   UpdateEntryDto,
 } from './dto/library.dto.js';
@@ -54,6 +55,13 @@ export class LibraryController {
   @HttpCode(200)
   async removeMany(@UserId() userId: string, @Body() body: RemoveEntriesDto): Promise<Envelope<ChangeEntriesView, null>> {
     return ok(await this.library.removeMany(userId, body.ids), null);
+  }
+
+  /** Puts back up to 100 removed entries as they were: the undo of a remove. */
+  @Post('batch/restore')
+  @HttpCode(200)
+  async restoreMany(@UserId() userId: string, @Body() body: RestoreEntriesDto): Promise<Envelope<ChangeEntriesView, null>> {
+    return ok(await this.library.restoreMany(userId, body.ids), null);
   }
 
   /** Gives up to 100 entries the same status at once. */

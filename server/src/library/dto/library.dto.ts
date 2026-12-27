@@ -164,6 +164,8 @@ class PickedEntries {
 
 export class RemoveEntriesDto extends PickedEntries {}
 
+export class RestoreEntriesDto extends PickedEntries {}
+
 /** Gives every picked entry the same status, such as marking them all watched. */
 export class UpdateEntriesDto extends PickedEntries {
   @IsIn(ENTRY_STATUSES, { message: 'Choose finished, in progress, on repeat or unwatched.' })

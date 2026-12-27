@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, type Repository, type SelectQueryBuilder } from 'typeorm';
+import { Brackets, In, IsNull, Not, type Repository, type SelectQueryBuilder } from 'typeorm';
 import { ConflictException, NotFoundException } from '../common/errors/app-exceptions.js';
 import { containsPattern, FOLD_FROM, FOLD_TO, searchWords } from '../common/search/fold-text.js';
 import { type Page, type PageMeta, pageMeta } from '../common/pagination/pagination.js';
@@ -291,6 +291,33 @@ export class LibraryService {
     }
 
     return splitPicked(ids, found);
+  }
+
+  /**
+   * Puts removed entries back as they were, with their status, rating, note and date added: the
+   * undo of a remove. An entry whose title was added to the library again since stays removed,
+   * and comes back in missingIds with ids that were never removed from this library.
+   */
+  async restoreMany(userId: string, ids: string[]): Promise<ChangeEntriesView> {
+    const removed = await this.entries.find({
+      select: { id: true, itemId: true },
+      where: { userId, id: In([...new Set(ids)]), deletedAt: Not(IsNull()) },
+      withDeleted: true,
+    });
+    const active = removed.length
+      ? await this.entries.find({
+          select: { itemId: true },
+          where: { userId, itemId: In(removed.map((row) => row.itemId)) },
+        })
+      : [];
+    const taken = new Set(active.map((row) => row.itemId));
+    const restorable = removed.filter((row) => !taken.has(row.itemId)).map((row) => row.id);
+
+    if (restorable.length > 0) {
+      await this.entries.restore({ userId, id: In(restorable) });
+    }
+
+    return splitPicked(ids, new Set(restorable));
   }
 
   /** Gives several entries the same status, such as marking them all watched. */

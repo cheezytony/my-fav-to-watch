@@ -135,6 +135,28 @@ export class PlaylistsService {
     return { id };
   }
 
+  /**
+   * Brings back a playlist its owner deleted, with its titles and members: the undo of a delete.
+   * Only the owner can, and a playlist that wasn't deleted comes back as it is.
+   */
+  async restore(userId: string, id: string): Promise<PlaylistView> {
+    const playlist = await this.playlists.findOne({ where: { id }, withDeleted: true });
+
+    if (!playlist) {
+      throw new NotFoundException('That playlist');
+    }
+
+    if (playlist.ownerId !== userId) {
+      throw new ForbiddenException('Only the person who made this playlist can bring it back.');
+    }
+
+    if (playlist.deletedAt) {
+      await this.playlists.restore({ id });
+    }
+
+    return this.get(id, userId);
+  }
+
   /** Adds known titles that aren't there yet, ranked after the ones already in it. */
   async addItems(userId: string, id: string, itemIds: string[]): Promise<PlaylistView> {
     await this.requireEditor(await this.findBare(id), userId);
