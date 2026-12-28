@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dismissNote, pressUndo, type UndoNote } from '@/features/undo/undo-notes';
+import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { useUndoNotes } from '@/hooks/use-undo-notes';
 import { COLORS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
@@ -159,13 +160,15 @@ const FailedToast = ({ note }: { note: FailedNote }): ReactElement => (
 export const UndoToasts = (): ReactElement | null => {
   const notes = useUndoNotes();
   const insets = useSafeAreaInsets();
+  const { wide } = useScreenLayout();
 
   if (notes.length === 0) {
     return null;
   }
 
   return (
-    <View style={[styles.layer, { bottom: insets.bottom + SIZES.tabBarHeight + SPACING.lg }]}>
+    // Above the tab bar on a phone; in the bottom right corner on bigger screens, where there is no tab bar.
+    <View style={[styles.layer, wide ? styles.layerWide : null, { bottom: insets.bottom + (wide ? SPACING.xxl : SIZES.tabBarHeight + SPACING.lg) }]}>
       {notes.slice(-MAX_SHOWN_NOTES).map((note) =>
         note.kind === 'done' ? <DoneToast key={note.id} note={note} /> : <FailedToast key={note.id} note={note} />,
       )}
@@ -188,6 +191,7 @@ const styles = StyleSheet.create({
     zIndex: 1000,
     pointerEvents: 'box-none',
   },
+  layerWide: { left: undefined, right: SPACING.xxl, width: 420, alignItems: 'flex-end' },
   card: {
     width: '100%',
     maxWidth: 480,
