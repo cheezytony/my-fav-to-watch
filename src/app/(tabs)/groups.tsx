@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { GroupCard } from '@/components/groups/group-card';
 import { ShareIllustration } from '@/components/illustrations/illustrations';
+import { CardGrid } from '@/components/layout/card-grid';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { Stagger } from '@/components/motion/stagger';
@@ -12,13 +13,19 @@ import { TabListSkeleton } from '@/components/skeletons';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useGroups } from '@/hooks/api/use-groups';
+import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { COLORS, SPACING } from '@/theme';
 
 const REFRESH_KEYS = [QUERY_KEYS.groups.all];
 
 const GroupsTab = (): ReactElement => {
   const groups = useGroups();
+  const { wide } = useScreenLayout();
   const rows = groups.data?.data ?? [];
+
+  const cards = rows.map((group) => (
+    <GroupCard key={group.id} group={group} onPress={() => router.push({ pathname: '/group/[id]', params: { id: group.id } })} />
+  ));
 
   return (
     <Screen
@@ -51,9 +58,7 @@ const GroupsTab = (): ReactElement => {
             action={<Button label="Start a group" tone="positive" fullWidth={false} onPress={() => router.push('/sheets/create-group')} />}
           />
         ) : null}
-        {rows.map((group) => (
-          <GroupCard key={group.id} group={group} onPress={() => router.push({ pathname: '/group/[id]', params: { id: group.id } })} />
-        ))}
+        {wide ? <CardGrid>{cards}</CardGrid> : cards}
       </Stagger>
     </Screen>
   );
