@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { PressableScale } from '@/components/ui/pressable-scale';
-import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
+import { COLORS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
 import type { Playlist } from '@/types';
 import { AvatarStack } from './avatar';
 import { Poster } from './poster';
@@ -34,8 +34,8 @@ export const PlaylistCard = ({ playlist, onPress }: PlaylistCardProps): ReactEle
           ))}
         </View>
         <View style={styles.badge}>
-          <VisibilityIcon size={12} color={COLORS.text.primary} />
-          <AppText variant="overline">{playlist.visibility === 'public' ? 'Public' : 'Private'}</AppText>
+          <VisibilityIcon size={12} color={PALETTE.ink} />
+          <AppText variant="overline" color={PALETTE.ink}>{playlist.visibility === 'public' ? 'Public' : 'Private'}</AppText>
         </View>
       </LinearGradient>
       <View style={styles.body}>

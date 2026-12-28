@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     minHeight: SIZES.control.sm,
     paddingHorizontal: SPACING.md,
     borderRadius: SIZES.radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.75)',
+    backgroundColor: COLORS.bg.control,
     borderWidth: 1,
     borderColor: COLORS.border.subtle,
   },

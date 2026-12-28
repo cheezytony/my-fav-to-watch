@@ -18,15 +18,15 @@ describe('MemberList', () => {
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
-  it('gives the owner a switch for each other member', async () => {
+  it('gives the owner a small Can edit switch for each other member', async () => {
     const onEditorChange = jest.fn();
 
     await render(<MemberList members={MEMBERS} ownerId="owner" editorIds={['owner', 'ada']} onEditorChange={onEditorChange} />);
 
     expect(screen.queryByLabelText('Let Ola edit')).toBeNull();
-    expect(screen.getByLabelText('Let Ada edit').props.value).toBe(true);
+    expect(screen.getByRole('switch', { name: 'Let Ada edit' }).props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
 
-    await fireEvent(screen.getByLabelText('Let Ben edit'), 'valueChange', true);
+    await fireEvent.press(screen.getByRole('switch', { name: 'Let Ben edit' }));
 
     expect(onEditorChange).toHaveBeenCalledWith(MEMBERS[2], true);
   });

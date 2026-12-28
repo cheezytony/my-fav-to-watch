@@ -19,9 +19,9 @@ export const AddToPlaylistButton = ({ item }: { item: MediaItem }): ReactElement
     <View style={styles.stack}>
       <Button
         label="Add to playlist"
-        tone="light"
+        tone="positive"
         size="md"
-        icon={<ListPlus size={18} color={COLORS.text.primary} />}
+        icon={<ListPlus size={18} color={COLORS.text.onColor} />}
         onPress={() => {
           rememberItems([item]);
           router.push({ pathname: '/sheets/pick-playlists/[itemId]', params: { itemId: item.id } });

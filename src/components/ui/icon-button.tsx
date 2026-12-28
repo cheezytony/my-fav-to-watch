@@ -47,15 +47,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   glass: {
-    backgroundColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: COLORS.bg.control,
     borderWidth: 1,
-    borderColor: COLORS.border.glass,
+    borderColor: COLORS.border.subtle,
   },
   solid: {
     backgroundColor: COLORS.bg.surface,
   },
+  /** The bright round call to action: ember with plum icons. */
   dark: {
-    backgroundColor: COLORS.action.negative,
+    backgroundColor: COLORS.action.active,
   },
   pressed: {
     opacity: 0.75,
@@ -68,7 +69,9 @@ const styles = StyleSheet.create({
     height: 20,
     paddingHorizontal: 5,
     borderRadius: 10,
-    backgroundColor: COLORS.action.activeAlt,
+    borderWidth: 2,
+    borderColor: COLORS.bg.base,
+    backgroundColor: COLORS.action.active,
     alignItems: 'center',
     justifyContent: 'center',
   },

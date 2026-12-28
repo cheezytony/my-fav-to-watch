@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/media/avatar';
 import { Stagger } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
+import { MiniSwitch } from '@/components/ui/mini-switch';
 import { PressableScale } from '@/components/ui/pressable-scale';
-import { COLORS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
+import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { PublicUser } from '@/types';
 
 type MemberListProps = {
@@ -61,19 +62,12 @@ export const MemberList = ({ members, ownerId, editorIds, onEditorChange }: Memb
                 {canSwitch ? null : <ChevronRight size={18} color={COLORS.text.muted} />}
               </PressableScale>
               {canSwitch ? (
-                <View style={styles.switch}>
-                  <AppText variant="caption" color={COLORS.text.secondary}>
-                    Can edit
-                  </AppText>
-                  <Switch
-                    accessibilityLabel={`Let ${member.name} edit`}
-                    value={editors?.has(member.id) ?? false}
-                    onValueChange={(next) => onEditorChange(member, next)}
-                    trackColor={{ true: COLORS.action.positive, false: 'rgba(29,20,36,0.2)' }}
-                    thumbColor={PALETTE.white}
-                    {...({ activeThumbColor: PALETTE.white } as object)}
-                  />
-                </View>
+                <MiniSwitch
+                  label="Can edit"
+                  accessibilityLabel={`Let ${member.name} edit`}
+                  value={editors?.has(member.id) ?? false}
+                  onChange={(next) => onEditorChange(member, next)}
+                />
               ) : null}
             </View>
           );
@@ -89,6 +83,5 @@ const styles = StyleSheet.create({
   person: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border.subtle },
   body: { flex: 1 },
-  switch: { alignItems: 'center', gap: 2 },
   pressed: { opacity: 0.7 },
 });

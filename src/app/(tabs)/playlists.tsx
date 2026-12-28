@@ -11,7 +11,6 @@ import { Stagger } from '@/components/motion/stagger';
 import { TabListSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
 import { SearchField } from '@/components/ui/search-field';
 import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { playlistMatches } from '@/features/lists/selection';
@@ -40,8 +39,8 @@ const PlaylistsTab = (): ReactElement => {
           subtitle="Shared lists you make with friends."
           right={
             <>
-              <IconButton label="Join with a code" icon={<Ticket size={20} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/join')} />
-              <IconButton label="New playlist" tone="dark" icon={<Plus size={22} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/create-playlist')} />
+              <Button label="Join with a code" tone="light" size="md" fullWidth={false} icon={<Ticket size={16} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/join')} />
+              <Button label="New playlist" tone="active" size="md" fullWidth={false} icon={<Plus size={16} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/create-playlist')} />
             </>
           }
         />

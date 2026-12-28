@@ -22,15 +22,15 @@ export const DetailHero = ({ eyebrow, title, description, visibility, palette, f
   return (
     <LinearGradient colors={[palette[0], palette[1], PALETTE.yellow]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
       <View style={styles.top}>
-        <AppText variant="overline" color={COLORS.text.inverse}>
+        <AppText variant="overline" color={COLORS.text.onColor}>
           {eyebrow.toUpperCase()}
         </AppText>
         <View style={styles.badge}>
-          <VisibilityIcon size={13} color={COLORS.text.primary} />
-          <AppText variant="caption">{visibility === 'public' ? 'Public' : 'Private'}</AppText>
+          <VisibilityIcon size={13} color={PALETTE.ink} />
+          <AppText variant="caption" color={PALETTE.ink}>{visibility === 'public' ? 'Public' : 'Private'}</AppText>
         </View>
       </View>
-      <AppText variant="title" color={COLORS.text.inverse} accessibilityRole="header">
+      <AppText variant="title" color={COLORS.text.onColor} accessibilityRole="header">
         {title}
       </AppText>
       {description ? (

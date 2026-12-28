@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radius.pill,
     borderWidth: 1,
     borderColor: COLORS.border.subtle,
-    backgroundColor: 'rgba(255,255,255,0.75)',
+    backgroundColor: COLORS.bg.control,
   },
   toggleActive: { borderColor: COLORS.action.active, borderWidth: 2 },
   panel: {

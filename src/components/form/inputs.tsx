@@ -4,7 +4,8 @@ import { RatingStars } from '@/components/media/rating-stars';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { Segmented } from '@/components/ui/segmented';
-import { COLORS, PALETTE, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
+import { useColors } from '@/context/tone-context';
+import { PALETTE, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
 import type { FieldInputProps } from './form-field';
 
 type TextInputFieldProps = FieldInputProps<string> &
@@ -28,11 +29,20 @@ export const TextInputField = ({
   ...rest
 }: TextInputFieldProps): ReactElement => {
   const [focused, setFocused] = useState(false);
+  const colors = useColors();
 
   return (
-    <View style={[styles.box, multiline && styles.multiline, focused && styles.focused, invalid && styles.invalid]}>
+    <View
+      style={[
+        styles.box,
+        { backgroundColor: colors.bg.control, borderColor: colors.border.subtle },
+        multiline && styles.multiline,
+        focused && { borderColor: colors.border.focus },
+        invalid && { borderColor: colors.border.error },
+      ]}
+    >
       {prefix ? (
-        <AppText variant="bodyStrong" color={COLORS.text.muted}>
+        <AppText variant="bodyStrong" color={colors.text.muted}>
           {prefix}
         </AppText>
       ) : null}
@@ -53,8 +63,8 @@ export const TextInputField = ({
         submitBehavior={multiline ? 'newline' : 'submit'}
         onSubmitEditing={multiline ? undefined : onSubmitEditing}
         multiline={multiline}
-        placeholderTextColor={COLORS.text.muted}
-        style={[styles.input, multiline && styles.inputMultiline]}
+        placeholderTextColor={colors.text.muted}
+        style={[styles.input, { color: colors.text.primary }, multiline && styles.inputMultiline]}
         {...rest}
       />
     </View>
@@ -109,22 +119,26 @@ export const RatingInput = ({ value = 0, onChange }: FieldInputProps<number>): R
 
 type SwitchInputProps = FieldInputProps<boolean> & { description: string };
 
-export const SwitchInput = ({ value = false, onChange, description, accessibilityLabel, disabled }: SwitchInputProps): ReactElement => (
-  <View style={styles.switchRow}>
-    <AppText variant="body" color={COLORS.text.secondary} style={styles.switchText}>
-      {description}
-    </AppText>
-    <Switch
-      accessibilityLabel={accessibilityLabel}
-      value={value}
-      disabled={disabled}
-      onValueChange={(next) => onChange?.(next)}
-      trackColor={{ true: COLORS.action.positive, false: 'rgba(29,20,36,0.2)' }}
-      thumbColor={PALETTE.white}
-      {...({ activeThumbColor: PALETTE.white } as object)}
-    />
-  </View>
-);
+export const SwitchInput = ({ value = false, onChange, description, accessibilityLabel, disabled }: SwitchInputProps): ReactElement => {
+  const colors = useColors();
+
+  return (
+    <View style={styles.switchRow}>
+      <AppText variant="body" color={colors.text.secondary} style={styles.switchText}>
+        {description}
+      </AppText>
+      <Switch
+        accessibilityLabel={accessibilityLabel}
+        value={value}
+        disabled={disabled}
+        onValueChange={(next) => onChange?.(next)}
+        trackColor={{ true: colors.action.positive, false: colors.bg.skeleton }}
+        thumbColor={PALETTE.white}
+        {...({ activeThumbColor: PALETTE.white } as object)}
+      />
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   box: {
@@ -133,18 +147,13 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
     minHeight: SIZES.control.lg,
     paddingHorizontal: SPACING.lg,
-    borderRadius: SIZES.radius.md,
-    backgroundColor: COLORS.bg.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.border.subtle,
+    borderRadius: SIZES.radius.pill,
+    borderWidth: 1,
   },
-  multiline: { alignItems: 'flex-start', paddingVertical: SPACING.md },
-  focused: { borderColor: COLORS.border.focus },
-  invalid: { borderColor: COLORS.border.error },
+  multiline: { alignItems: 'flex-start', paddingVertical: SPACING.md, borderRadius: SIZES.radius.lg },
   input: {
     flex: 1,
     ...TYPOGRAPHY.body,
-    color: COLORS.text.primary,
     paddingVertical: SPACING.md,
     outlineStyle: 'none',
   } as object,

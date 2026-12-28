@@ -11,7 +11,6 @@ import { ProfileSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
-import { IconButton } from '@/components/ui/icon-button';
 import { ErrorState } from '@/components/ui/state-views';
 import { useAuth, useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
@@ -81,12 +80,19 @@ const ProfileTab = (): ReactElement => {
           title={user.isProfilePublic ? 'Your public profile' : 'Your profile (private)'}
           subtitle={user.isProfilePublic ? 'This is what friends see.' : 'Only you can see this until you make it public.'}
           right={
-            <View style={styles.headerActions}>
+            <>
               {passkeyCount > 0 || canUsePasskeys() ? (
-                <IconButton label="Passkeys" icon={<KeyRound size={20} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/passkeys')} />
+                <Button
+                  label="Passkeys"
+                  tone="light"
+                  size="md"
+                  fullWidth={false}
+                  icon={<KeyRound size={16} color={COLORS.text.primary} />}
+                  onPress={() => router.push('/sheets/passkeys')}
+                />
               ) : null}
-              <IconButton label="Sign out" icon={<LogOut size={20} color={COLORS.text.primary} />} onPress={() => void onSignOut()} />
-            </View>
+              <Button label="Sign out" tone="danger" size="md" fullWidth={false} icon={<LogOut size={16} color={COLORS.action.danger} />} onPress={() => void onSignOut()} />
+            </>
           }
         />
       }
@@ -101,7 +107,7 @@ const ProfileTab = (): ReactElement => {
                 : 'Right now your library lives on this device only. Add an email and password to sign in on your other devices.'}
             </AppText>
             {canUsePasskeys() ? (
-              <Button label="Add a passkey" tone="positive" size="md" icon={<KeyRound size={18} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/passkeys')} />
+              <Button label="Add a passkey" tone="positive" size="md" icon={<KeyRound size={18} color={COLORS.text.onColor} />} onPress={() => router.push('/sheets/passkeys')} />
             ) : null}
             <Button label={canUsePasskeys() ? 'Use email and password' : 'Create an account'} tone={canUsePasskeys() ? 'light' : 'positive'} size="md" onPress={() => router.push('/sheets/create-account')} />
           </GlassSurface>
@@ -131,7 +137,6 @@ const ProfileTab = (): ReactElement => {
 const styles = StyleSheet.create({
   account: { borderRadius: SIZES.radius.lg, padding: SPACING.lg, gap: SPACING.sm, marginBottom: SPACING.lg },
   actions: { flex: 1, flexDirection: 'row', gap: 8 },
-  headerActions: { flexDirection: 'row', gap: SPACING.sm },
   flex: { flex: 1 },
 });
 

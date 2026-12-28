@@ -35,8 +35,8 @@ const ConfirmSheet = (): ReactElement => {
   }
 
   const danger = pendingConfirm.tone === 'danger';
-  const confirmButton = <Button label={pendingConfirm.confirmLabel} tone={danger ? 'negative' : 'positive'} onPress={() => answer(true)} />;
-  const cancelButton = <Button label={pendingConfirm.cancelLabel ?? 'Cancel'} tone={danger ? 'positive' : 'negative'} onPress={() => answer(false)} />;
+  const confirmButton = <Button label={pendingConfirm.confirmLabel} tone={danger ? 'danger' : 'positive'} onPress={() => answer(true)} />;
+  const cancelButton = <Button label={pendingConfirm.cancelLabel ?? 'Cancel'} tone="negative" onPress={() => answer(false)} />;
 
   return (
     <SheetContainer title={pendingConfirm.title} subtitle={pendingConfirm.message} dismissible={false}>

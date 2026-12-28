@@ -24,6 +24,12 @@ describe('EntryRow', () => {
     expect(screen.getByLabelText('Remove Dune from your library')).toBeTruthy();
   });
 
+  it('floats a type badge off the bottom of the poster', async () => {
+    await render(<EntryRow entry={entry} onPress={jest.fn()} />);
+
+    expect(screen.getByText('Movie')).toBeTruthy();
+  });
+
   it('picks instead of opening while the list is picking, with no remove button', async () => {
     const onPress = jest.fn();
     const onToggle = jest.fn();

@@ -10,7 +10,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { pageForOffset } from '@/features/onboarding/carousel';
-import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
+import { CONTAINERS, LIGHT_COLORS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
 
 type Slide = {
   key: string;
@@ -109,13 +109,13 @@ const WelcomeScreen = (): ReactElement => {
       </ScrollView>
       <FadeIn delay={120} style={[CONTAINERS.content, { paddingBottom: insets.bottom + SPACING.lg }]}>
         <GlassSurface strong style={styles.card}>
-          <AppText variant="overline" color={COLORS.text.accent}>
+          <AppText variant="overline" color={LIGHT_COLORS.text.accent}>
             {SLIDES[index].eyebrow.toUpperCase()}
           </AppText>
           <AppText variant="title" accessibilityRole="header">
             {SLIDES[index].title}
           </AppText>
-          <AppText variant="body" color={COLORS.text.secondary}>
+          <AppText variant="body" color={LIGHT_COLORS.text.secondary}>
             {SLIDES[index].body}
           </AppText>
           <View style={styles.dots} accessibilityLabel={`Page ${index + 1} of ${SLIDES.length}`}>
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: SIZES.radius.xl, padding: SPACING.xl, gap: SPACING.md },
   dots: { flexDirection: 'row', gap: SPACING.xs, marginVertical: SPACING.xs },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(29,20,36,0.18)' },
-  dotActive: { width: 24, backgroundColor: COLORS.action.active },
+  dotActive: { width: 24, backgroundColor: LIGHT_COLORS.action.active },
 });
 
 export default WelcomeScreen;

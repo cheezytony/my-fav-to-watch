@@ -96,7 +96,7 @@ const RootLayout = (): ReactElement | null => {
         >
           <AuthProvider>
             <SheetProvider>
-              <StatusBar style="dark" />
+              <StatusBar style="light" />
               <RootStack />
               <UndoToasts />
             </SheetProvider>

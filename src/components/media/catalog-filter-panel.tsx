@@ -21,7 +21,8 @@ import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { ChipRow } from '@/components/ui/chip-row';
 import { PressableScale } from '@/components/ui/pressable-scale';
-import { COLORS, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
+import { useColors } from '@/context/tone-context';
+import { SIZES, SPACING, TYPOGRAPHY } from '@/theme';
 import type { MediaKind } from '@/types';
 
 type CatalogFilterPanelProps = {
@@ -69,8 +70,10 @@ export const CatalogFilterPanel = ({ kind, filters, onFilters }: CatalogFilterPa
     onFilters({});
   };
 
+  const colors = useColors();
+
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, { backgroundColor: colors.bg.surface, borderColor: colors.border.subtle }]}>
       <ChipRow label={rowLabel('Year', filters.years?.length ?? 0)}>
         {[
           ...DECADES.map((range) => {
@@ -86,12 +89,16 @@ export const CatalogFilterPanel = ({ kind, filters, onFilters }: CatalogFilterPa
             value={yearText}
             onChangeText={onYearText}
             placeholder="Year"
-            placeholderTextColor={COLORS.text.muted}
+            placeholderTextColor={colors.text.muted}
             keyboardType="number-pad"
             inputMode="numeric"
             maxLength={4}
             returnKeyType="done"
-            style={[styles.yearInput, typedActive ? styles.yearInputActive : null]}
+            style={[
+              styles.yearInput,
+              { color: colors.text.primary, borderColor: colors.border.subtle, backgroundColor: colors.bg.control },
+              typedActive ? [styles.yearInputActive, { borderColor: colors.action.active }] : null,
+            ]}
           />,
         ]}
       </ChipRow>
@@ -117,7 +124,7 @@ export const CatalogFilterPanel = ({ kind, filters, onFilters }: CatalogFilterPa
       </ChipRow>
       {activeFilterCount(filters) > 0 ? (
         <PressableScale accessibilityRole="button" onPress={clear} style={styles.clear}>
-          <AppText variant="label" color={COLORS.action.active}>
+          <AppText variant="label" color={colors.action.active}>
             Clear filters
           </AppText>
         </PressableScale>
@@ -152,20 +159,17 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     padding: SPACING.md,
     borderRadius: SIZES.radius.lg,
-    backgroundColor: COLORS.bg.surface,
+    borderWidth: 1,
   },
   yearInput: {
     ...TYPOGRAPHY.label,
-    color: COLORS.text.primary,
     width: 76,
     minHeight: SIZES.control.sm,
     paddingHorizontal: SPACING.md,
     borderRadius: SIZES.radius.pill,
     borderWidth: 1,
-    borderColor: COLORS.border.subtle,
-    backgroundColor: 'rgba(255,255,255,0.75)',
     textAlign: 'center',
   },
-  yearInputActive: { borderColor: COLORS.action.active, borderWidth: 2 },
+  yearInputActive: { borderWidth: 2 },
   clear: { alignSelf: 'flex-start', paddingVertical: SPACING.xs },
 });

@@ -24,30 +24,49 @@ export const goBackOr = (fallback: string): void => {
   router.replace(fallback);
 };
 
-export const ScreenHeader = ({ title, subtitle, back = false, right, large = false }: ScreenHeaderProps): ReactElement => (
-  <View style={[CONTAINERS.content, styles.wrap]}>
-    <View style={styles.bar}>
-      {back ? <IconButton label="Go back" icon={<ChevronLeft size={22} color={COLORS.text.primary} />} onPress={() => goBackOr('/library')} /> : <View />}
-      <View style={styles.right}>{right}</View>
-    </View>
-    {title ? (
-      <View style={styles.titles}>
-        <AppText variant={large ? 'title' : 'heading'} accessibilityRole="header">
-          {title}
-        </AppText>
-        {subtitle ? (
-          <AppText variant="body" color={COLORS.text.secondary}>
-            {subtitle}
-          </AppText>
-        ) : null}
+/**
+ * With a title, the title (and the back button, if any) come first and the actions sit on their own row
+ * underneath, spread to both ends. Without one, the back button and actions share a single row.
+ */
+export const ScreenHeader = ({ title, subtitle, back = false, right, large = false }: ScreenHeaderProps): ReactElement => {
+  const backButton = back ? <IconButton label="Go back" icon={<ChevronLeft size={22} color={COLORS.text.primary} />} onPress={() => goBackOr('/library')} /> : null;
+
+  if (!title) {
+    return (
+      <View style={[CONTAINERS.content, styles.wrap]}>
+        <View style={styles.bar}>
+          {backButton ?? <View />}
+          <View style={styles.right}>{right}</View>
+        </View>
       </View>
-    ) : null}
-  </View>
-);
+    );
+  }
+
+  return (
+    <View style={[CONTAINERS.content, styles.wrap]}>
+      <View style={styles.titleRow}>
+        {backButton}
+        <View style={styles.titles}>
+          <AppText variant={large ? 'title' : 'heading'} accessibilityRole="header">
+            {title}
+          </AppText>
+          {subtitle ? (
+            <AppText variant="body" color={COLORS.text.secondary}>
+              {subtitle}
+            </AppText>
+          ) : null}
+        </View>
+      </View>
+      {right ? <View style={styles.actions}>{right}</View> : null}
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   wrap: { gap: SPACING.md, paddingBottom: SPACING.md },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   right: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  titles: { gap: SPACING.xs },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  titles: { flex: 1, gap: SPACING.xxs },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: SPACING.sm },
 });

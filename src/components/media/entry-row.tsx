@@ -1,9 +1,9 @@
-import { X } from 'lucide-react-native';
 import type { ReactElement } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { PickMark } from '@/components/ui/pick-mark';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { RemoveButton } from '@/components/ui/remove-button';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { LibraryEntry } from '@/types';
 import { itemByline, KIND_META, statusLabel } from './kind-meta';
@@ -25,7 +25,6 @@ type EntryRowProps = {
 
 export const EntryRow = ({ entry, onPress, onRemove, removing = false, pick }: EntryRowProps): ReactElement => {
   const meta = KIND_META[entry.item.kind];
-  const Icon = meta.icon;
   const isUnwatched = entry.status === 'unwatched';
   const blocked = Boolean(pick?.blocked) && !pick?.picked;
 
@@ -41,7 +40,7 @@ export const EntryRow = ({ entry, onPress, onRemove, removing = false, pick }: E
         onPress={pick ? pick.onToggle : onPress}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
       >
-        <Poster item={entry.item} width={56} showTitle={false} />
+        <Poster item={entry.item} width={52} showTitle={false} badge />
         <View style={styles.body}>
           <AppText variant="bodyStrong" numberOfLines={1}>
             {entry.item.title}
@@ -50,9 +49,8 @@ export const EntryRow = ({ entry, onPress, onRemove, removing = false, pick }: E
             {`${itemByline(entry.item)} · ${entry.item.year}`}
           </AppText>
           <View style={styles.meta}>
-            <View style={[styles.kind, isUnwatched ? styles.unwatched : { backgroundColor: meta.color }]}>
-              <Icon size={12} color={isUnwatched ? COLORS.text.secondary : COLORS.text.inverse} />
-              <AppText variant="overline" color={isUnwatched ? COLORS.text.secondary : COLORS.text.inverse}>
+            <View style={[styles.kind, isUnwatched ? styles.unwatched : styles.status]}>
+              <AppText variant="overline" color={isUnwatched ? COLORS.text.secondary : COLORS.text.primary}>
                 {statusLabel(entry.status, entry.item.kind)}
               </AppText>
             </View>
@@ -62,18 +60,7 @@ export const EntryRow = ({ entry, onPress, onRemove, removing = false, pick }: E
       </PressableScale>
       {pick ? <PickMark picked={pick.picked} blocked={Boolean(pick.blocked)} /> : null}
       {onRemove && !pick ? (
-        <PressableScale
-          pressScale={MOTION.press.scale.card}
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${entry.item.title} from your library`}
-          accessibilityState={{ busy: removing, disabled: removing }}
-          disabled={removing}
-          hitSlop={10}
-          onPress={onRemove}
-          style={styles.remove}
-        >
-          {removing ? <ActivityIndicator size="small" color={COLORS.text.muted} /> : <X size={16} color={COLORS.text.muted} />}
-        </PressableScale>
+        <RemoveButton accessibilityLabel={`Remove ${entry.item.title} from your library`} busy={removing} onPress={onRemove} />
       ) : null}
     </View>
   );
@@ -92,7 +79,6 @@ const styles = StyleSheet.create({
   picked: { borderColor: COLORS.action.positive },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.md },
   pressed: { opacity: 0.85 },
-  remove: { width: 32, height: 32, borderRadius: SIZES.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
   body: { flex: 1, gap: 2 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.xs },
   kind: {
@@ -103,5 +89,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: SIZES.radius.pill,
   },
-  unwatched: { backgroundColor: COLORS.bg.chip, borderWidth: 1, borderColor: COLORS.border.subtle },
+  status: { backgroundColor: COLORS.bg.chip },
+  unwatched: { borderWidth: 1, borderColor: COLORS.border.subtle },
 });

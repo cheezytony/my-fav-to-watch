@@ -4,7 +4,8 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { activeFilterCount, type CatalogFilters } from '@/api/catalog-filters';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
-import { COLORS, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
+import { useColors } from '@/context/tone-context';
+import { SIZES, SPACING, TYPOGRAPHY } from '@/theme';
 import type { CatalogSource, MediaKind } from '@/types';
 import { CatalogFilterPanel, describeFilters } from './catalog-filter-panel';
 import { KIND_META } from './kind-meta';
@@ -35,20 +36,21 @@ export const CatalogSearch = ({ query, onQuery, kind, onKind, filters, onFilters
   const [showFilters, setShowFilters] = useState(false);
   const count = activeFilterCount(filters);
   const sourceLabel = source === 'api' && attribution ? attribution : source ? SOURCE_LABEL[source] : undefined;
+  const colors = useColors();
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.box}>
-        <Search size={18} color={COLORS.text.muted} />
+      <View style={[styles.box, { backgroundColor: colors.bg.control, borderColor: colors.border.subtle }]}>
+        <Search size={18} color={colors.text.muted} />
         <TextInput
           accessibilityLabel="Search titles, artists, actors or directors"
           value={query}
           onChangeText={onQuery}
           placeholder="Search titles, artists, actors"
-          placeholderTextColor={COLORS.text.muted}
+          placeholderTextColor={colors.text.muted}
           autoCorrect={false}
           returnKeyType="search"
-          style={styles.input}
+          style={[styles.input, { color: colors.text.primary }]}
         />
       </View>
       <View style={styles.chips}>
@@ -57,22 +59,21 @@ export const CatalogSearch = ({ query, onQuery, kind, onKind, filters, onFilters
         ))}
         <Chip
           label={count ? `Filters · ${count}` : 'Filters'}
-          icon={<SlidersHorizontal size={16} color={showFilters ? COLORS.text.inverse : COLORS.text.primary} />}
+          icon={<SlidersHorizontal size={16} color={showFilters ? colors.action.onNegative : colors.text.primary} />}
           selected={showFilters}
-          color={COLORS.text.primary}
           onPress={() => setShowFilters((open) => !open)}
         />
       </View>
       {showFilters ? <CatalogFilterPanel kind={kind} filters={filters} onFilters={onFilters} /> : null}
       {!showFilters && count ? (
-        <AppText variant="caption" color={COLORS.text.secondary}>
+        <AppText variant="caption" color={colors.text.secondary}>
           {`Filtered to ${describeFilters(filters)}`}
         </AppText>
       ) : null}
       {sourceLabel && (query.trim() || count) ? (
         <View style={styles.live} accessibilityLiveRegion="polite">
-          <View style={styles.dot} />
-          <AppText variant="caption" color={COLORS.text.secondary} style={styles.liveText}>
+          <View style={[styles.dot, { backgroundColor: colors.action.positive }]} />
+          <AppText variant="caption" color={colors.text.secondary} style={styles.liveText}>
             {sourceLabel}
           </AppText>
         </View>
@@ -90,11 +91,11 @@ const styles = StyleSheet.create({
     height: SIZES.control.md,
     paddingHorizontal: SPACING.md,
     borderRadius: SIZES.radius.pill,
-    backgroundColor: COLORS.bg.surface,
+    borderWidth: 1,
   },
-  input: { flex: 1, ...TYPOGRAPHY.body, color: COLORS.text.primary, height: '100%' },
+  input: { flex: 1, ...TYPOGRAPHY.body, height: '100%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
   live: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.action.positive },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   liveText: { flexShrink: 1 },
 });

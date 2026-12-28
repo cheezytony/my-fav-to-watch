@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
-import { Cloud, KeyRound, Smartphone, X } from 'lucide-react-native';
+import { Cloud, KeyRound, Smartphone } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Transition from 'react-native-screen-transitions';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { Stagger } from '@/components/motion/stagger';
 import { ListCardSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { RemoveButton } from '@/components/ui/remove-button';
 import { SkeletonGroup } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/state-views';
 import { useAuth, useCurrentUser } from '@/context/auth-context';
@@ -95,16 +96,12 @@ const PasskeysSheet = (): ReactElement => {
                       {`${row.synced ? 'Synced' : 'This device only'} · ${passkeyUsage(row.lastUsedAt)}`}
                     </AppText>
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
+                  <RemoveButton
                     accessibilityLabel={`Remove ${row.name}`}
-                    hitSlop={10}
+                    busy={removingId === row.id}
                     disabled={removingId !== null}
                     onPress={() => void onRemove(row)}
-                    style={styles.remove}
-                  >
-                    {removingId === row.id ? <ActivityIndicator size="small" color={COLORS.text.muted} /> : <X size={16} color={COLORS.text.muted} />}
-                  </Pressable>
+                  />
                 </View>
               );
             })}
@@ -120,7 +117,7 @@ const PasskeysSheet = (): ReactElement => {
         <Button
           label="Add a passkey"
           tone="positive"
-          icon={<KeyRound size={18} color={COLORS.text.inverse} />}
+          icon={<KeyRound size={18} color={COLORS.text.onColor} />}
           loading={add.isPending}
           onPress={() => void onAdd()}
         />
@@ -142,7 +139,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.md, borderRadius: SIZES.radius.md, backgroundColor: COLORS.bg.surfaceSoft },
   icon: { width: 36, height: 36, borderRadius: SIZES.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
   body: { flex: 1, gap: 2 },
-  remove: { width: 32, height: 32, borderRadius: SIZES.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.bg.chip },
   feedback: { padding: SPACING.md, borderRadius: SIZES.radius.md },
   error: { backgroundColor: 'rgba(229, 55, 43, 0.1)' },
   success: { backgroundColor: 'rgba(24, 169, 87, 0.12)' },

@@ -22,7 +22,7 @@ export const GroupCard = ({ group, onPress }: { group: Group; onPress: () => voi
     >
       <GlassSurface style={styles.card}>
         <LinearGradient colors={group.palette} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.badge}>
-          <AppText variant="heading" color={COLORS.text.inverse}>
+          <AppText variant="heading" color={COLORS.text.onColor}>
             {group.name.slice(0, 1).toUpperCase()}
           </AppText>
         </LinearGradient>

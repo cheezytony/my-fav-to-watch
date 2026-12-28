@@ -1,4 +1,16 @@
-export { COLORS, GRADIENTS, MESH, PALETTE, type GradientName, type MeshName } from './colors';
+export {
+  COLORS,
+  type ColorScheme,
+  DARK_COLORS,
+  GRADIENTS,
+  type GradientName,
+  LIGHT_COLORS,
+  MESH,
+  type MeshName,
+  NIGHT_MESH,
+  NIGHT_STOPS,
+  PALETTE,
+} from './colors';
 export { CONTAINERS } from './containers';
 export { LAYOUT, gap } from './layout';
 export { MOTION } from './motion';

@@ -2,12 +2,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { type ComponentRef, forwardRef, type ReactElement, type ReactNode, useState } from 'react';
 import { ActivityIndicator, type LayoutChangeEvent, Pressable, type PressableProps, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { useColors, useTone } from '@/context/tone-context';
 import { usePendingMorph } from '@/hooks/use-pending-morph';
-import { COLORS, GRADIENTS, SIZES, SPACING } from '@/theme';
+import { type ColorScheme, GRADIENTS, SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
 import { PressableScale } from './pressable-scale';
 
-export type ButtonTone = 'positive' | 'negative' | 'active' | 'ghost' | 'light';
+export type ButtonTone = 'positive' | 'negative' | 'active' | 'ghost' | 'light' | 'danger';
 
 type ButtonProps = Omit<PressableProps, 'children'> & {
   label: string;
@@ -19,17 +20,21 @@ type ButtonProps = Omit<PressableProps, 'children'> & {
   fullWidth?: boolean;
 };
 
-const TEXT_COLOR: Record<ButtonTone, string> = {
-  positive: COLORS.text.inverse,
-  negative: COLORS.text.inverse,
-  active: COLORS.text.inverse,
-  ghost: COLORS.text.primary,
-  light: COLORS.text.primary,
-};
+const textColor = (tone: ButtonTone, colors: ColorScheme): string =>
+  ({
+    positive: colors.text.onColor,
+    negative: colors.action.onNegative,
+    active: colors.text.inverse,
+    ghost: colors.text.primary,
+    light: colors.text.primary,
+    danger: colors.action.danger,
+  })[tone];
 
 /**
- * Green is for the step forward, black is for backing out or saying no,
- * orange is the bright call to action used in onboarding.
+ * Green (with white text) is for the step forward. Negative is for backing out or saying no:
+ * a cream pill in the dark app, black in onboarding. Active is the bright call to action: solid ember
+ * in the dark app, the sunrise gradient in onboarding,
+ * and danger is the outlined red for signing out, deleting and removing.
  * While `loading`, a full-width button shrinks into a circle holding a spinner, and grows back when it's done;
  * a button sized to its label swaps the label for the spinner in place.
  */
@@ -41,6 +46,9 @@ export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(fu
   const height = size === 'lg' ? SIZES.control.lg : SIZES.control.md;
   const [restWidth, setRestWidth] = useState<number | null>(null);
   const progress = usePendingMorph(loading);
+  const colors = useColors();
+  const isLight = useTone() === 'light';
+  const labelColor = textColor(tone, colors);
 
   const onSlotLayout = (event: LayoutChangeEvent): void => {
     setRestWidth(event.nativeEvent.layout.width);
@@ -69,27 +77,29 @@ export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(fu
             styles.base,
             { height },
             loading && fullWidth && styles.basePending,
-            tone === 'positive' && { backgroundColor: state.pressed ? COLORS.action.positivePressed : COLORS.action.positive },
-            tone === 'negative' && { backgroundColor: COLORS.action.negative },
-            tone === 'ghost' && styles.ghost,
-            tone === 'light' && styles.light,
+            tone === 'positive' && { backgroundColor: state.pressed ? colors.action.positivePressed : colors.action.positive },
+            tone === 'negative' && { backgroundColor: colors.action.negative },
+            tone === 'active' && { backgroundColor: colors.action.active },
+            tone === 'ghost' && [styles.outlined, { borderColor: colors.border.glass }],
+            tone === 'light' && [styles.outlined, { backgroundColor: colors.bg.control, borderColor: colors.border.subtle }],
+            tone === 'danger' && [styles.outlined, { borderColor: colors.action.danger }],
             Boolean(disabled) && styles.disabled,
             typeof style === 'function' ? style(state) : style,
           ]}
           {...rest}
         >
-          {tone === 'active' ? (
+          {tone === 'active' && isLight ? (
             <LinearGradient colors={GRADIENTS.sunrise} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           ) : null}
           <Animated.View style={[styles.inner, labelStyle]}>
             {icon}
-            <AppText variant="button" color={TEXT_COLOR[tone]} numberOfLines={1}>
+            <AppText variant={size === 'lg' ? 'button' : 'buttonSmall'} color={labelColor} numberOfLines={1}>
               {label}
             </AppText>
           </Animated.View>
           {loading ? (
             <Animated.View style={[styles.spinner, spinnerStyle]} pointerEvents="none">
-              <ActivityIndicator color={TEXT_COLOR[tone]} />
+              <ActivityIndicator color={labelColor} />
             </Animated.View>
           ) : null}
         </PressableScale>
@@ -133,13 +143,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ghost: {
+  outlined: {
     backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: 'rgba(29, 20, 36, 0.16)',
-  },
-  light: {
-    backgroundColor: COLORS.bg.surface,
+    borderWidth: 1,
   },
   disabled: {
     opacity: 0.5,

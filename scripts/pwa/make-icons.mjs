@@ -15,7 +15,7 @@ const { generateImageAsync } = createRequire(cliPath)('@expo/image-utils');
 const appJson = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8'));
 const src = join(root, appJson.expo.icon);
 const outDir = join(root, 'public', 'icons');
-const BACKGROUND = '#FFF7F1';
+const BACKGROUND = '#1A1220';
 
 const ICONS = [
   { name: 'icon-192.png', size: 192 },

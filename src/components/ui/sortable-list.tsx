@@ -150,16 +150,16 @@ const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyl
     const active = state.active.get();
 
     if (active < 0) {
-      return { transform: [{ translateY: 0 }, { scale: 1 }], zIndex: 0, shadowOpacity: 0, elevation: 0, backgroundColor: 'transparent' };
+      return { transform: [{ translateY: 0 }, { scale: 1 }], zIndex: 0, borderColor: 'transparent', backgroundColor: 'transparent' };
     }
 
     if (active === index) {
       return {
         transform: [{ translateY: boundedTravel(state, index) }, { scale: 1.02 }],
         zIndex: 10,
-        shadowOpacity: 0.18,
-        elevation: 6,
-        backgroundColor: COLORS.bg.surface,
+        // A lifted row gets an outline rather than a shadow: the app has no shadows.
+        borderColor: COLORS.border.glass,
+        backgroundColor: COLORS.bg.glassStrong,
       };
     }
 
@@ -170,8 +170,7 @@ const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyl
     return {
       transform: [{ translateY: withTiming(shift, { duration: SETTLE_MS }) }, { scale: 1 }],
       zIndex: 0,
-      shadowOpacity: 0,
-      elevation: 0,
+      borderColor: 'transparent',
       backgroundColor: 'transparent',
     };
   });
@@ -371,9 +370,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: SIZES.radius.md,
-    shadowColor: COLORS.text.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 14,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   content: { flex: 1 },
   handle: {

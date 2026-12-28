@@ -12,7 +12,7 @@ import { useAuth } from '@/context/auth-context';
 import { canUsePasskeys, describePasskeyFailure } from '@/features/auth/passkeys';
 import { openLibrary } from '@/features/invites/open-library';
 import { useAddPasskey } from '@/hooks/api/use-passkeys';
-import { COLORS, CONTAINERS, SIZES, SPACING } from '@/theme';
+import { CONTAINERS, LIGHT_COLORS, SIZES, SPACING } from '@/theme';
 
 const DoneStep = (): ReactElement => {
   const insets = useSafeAreaInsets();
@@ -44,7 +44,7 @@ const DoneStep = (): ReactElement => {
           <AppText variant="title" align="center" accessibilityRole="header">
             {`You’re all set, ${firstName}`}
           </AppText>
-          <AppText variant="body" align="center" color={COLORS.text.secondary}>
+          <AppText variant="body" align="center" color={LIGHT_COLORS.text.secondary}>
             Your library is ready. There’s an invite code waiting in your notifications if you want to join a friend’s playlist.
           </AppText>
           <Button label="Open my library" tone="positive" onPress={() => void openLibrary()} />
@@ -52,13 +52,13 @@ const DoneStep = (): ReactElement => {
             <Button
               label="Add a passkey to sign in anywhere"
               tone="light"
-              icon={<KeyRound size={18} color={COLORS.text.primary} />}
+              icon={<KeyRound size={18} color={LIGHT_COLORS.text.primary} />}
               loading={addPasskey.isPending}
               onPress={() => void onAddPasskey()}
             />
           ) : null}
           {passkeyNote ? (
-            <AppText variant="caption" align="center" color={COLORS.text.secondary} accessibilityRole="alert">
+            <AppText variant="caption" align="center" color={LIGHT_COLORS.text.secondary} accessibilityRole="alert">
               {passkeyNote}
             </AppText>
           ) : null}

@@ -1,7 +1,8 @@
 import { type ReactElement, type ReactNode, useEffect } from 'react';
 import { type DimensionValue, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
+import { useColors } from '@/context/tone-context';
+import { MOTION, SIZES, SPACING } from '@/theme';
 
 type SkeletonProps = {
   width?: DimensionValue;
@@ -29,9 +30,10 @@ export const Skeleton = ({ width = '100%', height = 14, radius = SIZES.radius.sm
   }, [opacity, reduceMotion]);
 
   const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  const colors = useColors();
   const shape: ViewStyle = circle ? { width: size, height: size, borderRadius: size / 2 } : { width, height, borderRadius: radius };
 
-  return <Animated.View style={[styles.block, shape, style, animatedStyle]} testID="skeleton-block" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
+  return <Animated.View style={[{ backgroundColor: colors.bg.skeleton }, shape, style, animatedStyle]} testID="skeleton-block" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
 };
 
 type SkeletonTextProps = {
@@ -67,6 +69,5 @@ export const SkeletonGroup = ({ label, children, style }: SkeletonGroupProps): R
 );
 
 const styles = StyleSheet.create({
-  block: { backgroundColor: COLORS.bg.skeleton },
   text: { gap: SPACING.sm },
 });

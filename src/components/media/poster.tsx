@@ -5,12 +5,18 @@ import { Flower } from '@/components/illustrations/flower';
 import { AppText } from '@/components/ui/app-text';
 import { COLORS, SIZES, SPACING } from '@/theme';
 import type { MediaItem } from '@/types';
+import { KIND_META } from './kind-meta';
 
 type PosterProps = {
   item: Pick<MediaItem, 'id' | 'kind' | 'title' | 'palette' | 'motif' | 'imageUrl'>;
   width: number;
   showTitle?: boolean;
+  /** Floats a small type badge (Movie, Show, Album, Track) off the bottom edge of the art. */
+  badge?: boolean;
 };
+
+/** How far the badge hangs below the art; the poster keeps that much room under it. */
+const BADGE_OVERHANG = 9;
 
 const Motif = ({ motif, a, b }: { motif: number; a: string; b: string }): ReactElement => {
   switch (motif) {
@@ -59,7 +65,7 @@ const Motif = ({ motif, a, b }: { motif: number; a: string; b: string }): ReactE
 };
 
 /** Real poster or cover art when the catalog has one, over generated art that shows while it loads or if it fails. */
-export const Poster = ({ item, width, showTitle = true }: PosterProps): ReactElement => {
+const PosterArt = ({ item, width, showTitle = true }: PosterProps): ReactElement => {
   const isSquare = item.kind === 'album' || item.kind === 'track';
   const height = isSquare ? width : width * SIZES.poster.ratio;
   const [a, b] = item.palette;
@@ -91,7 +97,7 @@ export const Poster = ({ item, width, showTitle = true }: PosterProps): ReactEle
       ) : null}
       {showTitle && width >= 80 && imageState !== 'shown' ? (
         <View style={styles.caption}>
-          <AppText variant="overline" color={COLORS.text.inverse} numberOfLines={2} style={styles.captionText}>
+          <AppText variant="overline" color={COLORS.text.onColor} numberOfLines={2} style={styles.captionText}>
             {item.title}
           </AppText>
         </View>
@@ -100,7 +106,38 @@ export const Poster = ({ item, width, showTitle = true }: PosterProps): ReactEle
   );
 };
 
+export const Poster = ({ badge = false, ...props }: PosterProps): ReactElement => {
+  if (!badge) {
+    return <PosterArt {...props} />;
+  }
+
+  const meta = KIND_META[props.item.kind];
+
+  return (
+    <View style={styles.badged}>
+      <PosterArt {...props} />
+      <View style={[styles.badge, { backgroundColor: meta.color }]} accessibilityLabel={meta.label}>
+        <AppText variant="overline" color={COLORS.kind.onKind} style={styles.badgeText} numberOfLines={1}>
+          {meta.label}
+        </AppText>
+      </View>
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
+  badged: { paddingBottom: BADGE_OVERHANG, alignItems: 'center' },
+  badge: {
+    position: 'absolute',
+    bottom: 0,
+    height: 18,
+    paddingHorizontal: 7,
+    borderRadius: SIZES.radius.pill,
+    borderWidth: 1.5,
+    borderColor: COLORS.bg.base,
+    justifyContent: 'center',
+  },
+  badgeText: { fontSize: 10, lineHeight: 13 },
   frame: {
     overflow: 'hidden',
     backgroundColor: COLORS.bg.chip,

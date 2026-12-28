@@ -6,6 +6,7 @@ import { Poster } from '@/components/media/poster';
 import { Stagger } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { useColors } from '@/context/tone-context';
 import { COLORS, MOTION, PALETTE, SIZES, SPACING } from '@/theme';
 import type { MediaItem } from '@/types';
 import type { FieldInputProps } from './form-field';
@@ -37,6 +38,7 @@ export const PosterPickerInput = ({
   lockedLabel = 'Added',
   max,
 }: PosterPickerInputProps): ReactElement => {
+  const colors = useColors();
   const posterWidth = Math.floor((width - SPACING.md * (columns - 1)) / columns);
   const full = !single && max !== undefined && value.length >= max;
 
@@ -90,7 +92,7 @@ export const PosterPickerInput = ({
             <AppText variant="caption" numberOfLines={2} style={styles.caption}>
               {item.title}
             </AppText>
-            <AppText variant="caption" color={COLORS.text.muted} numberOfLines={1}>
+            <AppText variant="caption" color={colors.text.muted} numberOfLines={1}>
               {item.year}
             </AppText>
           </PressableScale>

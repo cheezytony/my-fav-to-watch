@@ -18,7 +18,7 @@ export const CreditAvatar = ({ id, name, size, imageUrl }: CreditAvatarProps): R
     <Image source={{ uri: imageUrl }} style={[round, styles.photo]} accessibilityIgnoresInvertColors onError={() => setFailed(true)} />
   ) : (
     <View style={[round, styles.initials, { backgroundColor: palette[0] }]}>
-      <AppText variant={size >= 72 ? 'heading' : 'label'} color={COLORS.text.inverse}>
+      <AppText variant={size >= 72 ? 'heading' : 'label'} color={COLORS.text.onColor}>
         {initials(name)}
       </AppText>
     </View>

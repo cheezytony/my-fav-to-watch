@@ -1,8 +1,9 @@
 import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { useColors } from '@/context/tone-context';
 import { usePendingMorph } from '@/hooks/use-pending-morph';
-import { COLORS, SIZES, SPACING } from '@/theme';
+import { SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
 import { PressableScale } from './pressable-scale';
 
@@ -31,6 +32,7 @@ const TAB_HEIGHT = SIZES.control.sm;
 const SegmentTab = ({ label, selected, pending, locked, onPress }: SegmentTabProps): ReactElement => {
   const [width, setWidth] = useState<number | null>(null);
   const progress = usePendingMorph(pending);
+  const colors = useColors();
 
   const onLayout = (event: LayoutChangeEvent): void => {
     setWidth(event.nativeEvent.layout.width);
@@ -58,15 +60,17 @@ const SegmentTab = ({ label, selected, pending, locked, onPress }: SegmentTabPro
       onLayout={onLayout}
       style={styles.segment}
     >
-      {selected ? <Animated.View style={[styles.pill, width === null && styles.pillStretch, pillStyle]} pointerEvents="none" /> : null}
+      {selected ? (
+        <Animated.View style={[styles.pill, { backgroundColor: colors.action.negative }, width === null && styles.pillStretch, pillStyle]} pointerEvents="none" />
+      ) : null}
       <Animated.View style={labelStyle}>
-        <AppText variant="label" numberOfLines={1} color={selected ? COLORS.text.inverse : COLORS.text.secondary}>
+        <AppText variant="buttonSmall" numberOfLines={1} color={selected ? colors.action.onNegative : colors.text.secondary}>
           {label}
         </AppText>
       </Animated.View>
       {pending ? (
         <Animated.View style={[styles.spinner, spinnerStyle]} pointerEvents="none">
-          <ActivityIndicator size="small" color={COLORS.text.inverse} />
+          <ActivityIndicator size="small" color={colors.action.onNegative} />
         </Animated.View>
       ) : null}
     </PressableScale>
@@ -76,9 +80,10 @@ const SegmentTab = ({ label, selected, pending, locked, onPress }: SegmentTabPro
 export const Segmented = <T extends string>({ options, value, onChange, accessibilityLabel, pendingValue = null }: SegmentedProps<T>): ReactElement => {
   const isPending = pendingValue !== null;
   const shown = pendingValue ?? value;
+  const colors = useColors();
 
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={styles.track}>
+    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={[styles.track, { backgroundColor: colors.bg.control, borderColor: colors.border.subtle }]}>
       {options.map((option) => (
         <SegmentTab
           key={option.value}
@@ -102,9 +107,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: SPACING.xs,
     borderRadius: SIZES.radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.7)',
     borderWidth: 1,
-    borderColor: COLORS.border.glass,
   },
   segment: {
     flex: 1,
@@ -118,7 +121,6 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     borderRadius: SIZES.radius.pill,
-    backgroundColor: COLORS.action.negative,
   },
   pillStretch: {
     left: 0,
