@@ -24,13 +24,14 @@ import {
   mergeOutcomes,
 } from '@/features/library/add-entries';
 import { type EntryChanges, withEntryChanges, withListEntryChanges } from '@/features/library/entry-changes';
+import { kindsOfEntries, withoutKinds } from '@/features/library/kind-counts';
 import { withoutListEntries } from '@/features/library/remove-entry';
 import { reportFailed } from '@/features/undo/undo-notes';
 import { thatOrThose, titlesBody } from '@/features/undo/labels';
 import { withEntryStatus, withListEntriesStatus, withListEntryStatus } from '@/features/library/watched';
 import { type CatalogResults, joinSearchPages } from '@/features/catalog/search-pages';
 import { defaultQuery, libraryParams, type ListQuery } from '@/features/lists/list-query';
-import type { ApiEnvelope, ApiError, EntryStatus, LibraryEntry, MediaItem, MediaKind } from '@/types';
+import type { ApiEnvelope, ApiError, EntryStatus, KindCounts, LibraryEntry, MediaItem, MediaKind } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
 import { type UndoableMutationResult, useUndoableMutation } from '../use-undoable-mutation';
@@ -106,6 +107,37 @@ export const useLibrary = (query: ListQuery = DEFAULT_LIBRARY_QUERY, search = ''
     params: { ...params, pageSize: 100 },
     keepPrevious: true,
   });
+};
+
+/** How many movies, shows, albums and tracks are in the whole library, counted by the server. */
+export const useLibraryStats = (): UseQueryResult<ApiResult<KindCounts>, ApiError> =>
+  useApiRequest<KindCounts>({ key: QUERY_KEYS.library.stats, url: '/library/stats' });
+
+/**
+ * Takes the removed entries off the cached counts at once, so the tiles drop with the list. Gives back
+ * the counts as they were, for a rollback.
+ */
+const dropFromStats = async (
+  queryClient: QueryClient,
+  lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][],
+  ids: readonly string[],
+): Promise<ApiResult<KindCounts> | undefined> => {
+  await queryClient.cancelQueries({ queryKey: QUERY_KEYS.library.stats });
+
+  const stats = queryClient.getQueryData<ApiResult<KindCounts>>(QUERY_KEYS.library.stats);
+
+  if (stats) {
+    queryClient.setQueryData(QUERY_KEYS.library.stats, withoutKinds(stats, kindsOfEntries(lists.map(([, list]) => list), ids)));
+  }
+
+  return stats;
+};
+
+/** Puts the counts back as they were before a refused removal. */
+const restoreStats = (queryClient: QueryClient, stats: ApiResult<KindCounts> | undefined): void => {
+  if (stats) {
+    queryClient.setQueryData(QUERY_KEYS.library.stats, stats);
+  }
 };
 
 /** The catalog ids of titles already in the library, from its first page of 100. */
@@ -322,7 +354,7 @@ export const useUpdateEntry = (): UndoableMutationResult<LibraryEntry, EntryUpda
   });
 };
 
-type RemoveEntryContext = { lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][] };
+type RemoveEntryContext = { lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][]; stats: ApiResult<KindCounts> | undefined };
 
 /**
  * Removes a title from the library. It leaves every library list at once and comes back if the
@@ -348,6 +380,7 @@ export const useRemoveEntry = (): UndoableMutationResult<{ id: string }, string,
       await queryClient.cancelQueries({ queryKey: listsKey });
 
       const lists = queryClient.getQueriesData<ApiResult<LibraryEntry[]>>({ queryKey: listsKey });
+      const stats = await dropFromStats(queryClient, lists, [id]);
 
       lists.forEach(([key, list]) => {
         if (list) {
@@ -355,14 +388,16 @@ export const useRemoveEntry = (): UndoableMutationResult<{ id: string }, string,
         }
       });
 
-      return { lists };
+      return { lists, stats };
     },
     onError: (_error, _id, context) => {
       context?.lists.forEach(([key, list]) => queryClient.setQueryData(key, list));
+      restoreStats(queryClient, context?.stats);
     },
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: listsKey }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.library.stats }),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile.all }),
       ]);
     },
@@ -441,15 +476,17 @@ export type ChangeEntriesResult = { ids: string[]; missingIds: string[] };
 
 type ListsContext = { lists: [QueryKey, ApiResult<LibraryEntry[]> | undefined][] };
 
+type RemoveEntriesContext = ListsContext & { stats: ApiResult<KindCounts> | undefined };
+
 /**
  * Removes up to 100 entries in one call. They leave every library list at once and come back if the
  * server refuses.
  */
-export const useRemoveEntries = (): UndoableMutationResult<ChangeEntriesResult, string[], ListsContext> => {
+export const useRemoveEntries = (): UndoableMutationResult<ChangeEntriesResult, string[], RemoveEntriesContext> => {
   const queryClient = useQueryClient();
   const listsKey = LISTS_KEY;
 
-  return useUndoableMutation<ChangeEntriesResult, string[], ListsContext>({
+  return useUndoableMutation<ChangeEntriesResult, string[], RemoveEntriesContext>({
     undo: (ids) => ({ done: 'Removed from your library', failed: `Couldn’t remove ${thatOrThose(ids.length)}`, body: titlesBody(entryTitles(queryClient, ids)) }),
     revert: async (_ids, result) => {
       if (result.ids.length > 0) {
@@ -469,6 +506,7 @@ export const useRemoveEntries = (): UndoableMutationResult<ChangeEntriesResult, 
       await queryClient.cancelQueries({ queryKey: listsKey });
 
       const lists = queryClient.getQueriesData<ApiResult<LibraryEntry[]>>({ queryKey: listsKey });
+      const stats = await dropFromStats(queryClient, lists, ids);
 
       lists.forEach(([key, list]) => {
         if (list) {
@@ -476,10 +514,11 @@ export const useRemoveEntries = (): UndoableMutationResult<ChangeEntriesResult, 
         }
       });
 
-      return { lists };
+      return { lists, stats };
     },
     onError: (_error, _ids, context) => {
       context?.lists.forEach(([key, list]) => queryClient.setQueryData(key, list));
+      restoreStats(queryClient, context?.stats);
     },
     onSettled: async () => {
       await Promise.all([

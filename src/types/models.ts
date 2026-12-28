@@ -131,9 +131,12 @@ export type AppNotification = {
   link: string | null;
 };
 
+/** How many titles of each kind a library holds. */
+export type KindCounts = Record<MediaKind, number>;
+
 export type PublicProfile = {
   user: PublicUser;
-  stats: Record<MediaKind, number>;
+  stats: KindCounts;
   library: LibraryEntry[];
   playlists: Playlist[];
   isPrivate: boolean;

@@ -26,6 +26,7 @@ export const QUERY_KEYS = {
     all: ['library'] as const,
     list: (params: Record<string, string>) => ['library', 'list', params] as const,
     entry: (id: string) => ['library', 'entry', id] as const,
+    stats: ['library', 'stats'] as const,
   },
   playlists: {
     all: ['playlists'] as const,
