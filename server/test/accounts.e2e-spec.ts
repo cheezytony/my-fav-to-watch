@@ -433,6 +433,45 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       await api().post('/api/v1/library/batch').set(auth(vic)).send({ itemIds: [] }).expect(400);
     });
 
+    it('counts every title in the library by kind, past the first page and without removed ones', async () => {
+      const tally = await register('tally', { starterItemIds: [] });
+      const films = await seedTitles('9700', 100);
+
+      await api().post('/api/v1/library/batch').set(auth(tally)).send({ itemIds: films }).expect(201);
+      await api()
+        .post('/api/v1/library/batch')
+        .set(auth(tally))
+        .send({ itemIds: ['tmm_954', 'mbr_made-in-lagos'] })
+        .expect(201);
+
+      const stats = async (): Promise<Record<string, number>> =>
+        (await api().get('/api/v1/library/stats').set(auth(tally)).expect(200)).body.data;
+
+      expect(await stats()).toEqual({ movie: 101, show: 0, album: 1, track: 0 });
+
+      const page = await api().get('/api/v1/library?pageSize=100').set(auth(tally)).expect(200);
+      const gone = page.body.data
+        .filter((entry: { item: { kind: string } }) => entry.item.kind === 'movie')
+        .slice(0, 2)
+        .map((entry: { id: string }) => entry.id);
+
+      await api().post('/api/v1/library/batch/remove').set(auth(tally)).send({ ids: gone }).expect(200);
+      expect(await stats()).toEqual({ movie: 99, show: 0, album: 1, track: 0 });
+
+      await api().post('/api/v1/library/batch/restore').set(auth(tally)).send({ ids: gone }).expect(200);
+      expect(await stats()).toEqual({ movie: 101, show: 0, album: 1, track: 0 });
+
+      // The profile counts the whole library too: everything for its owner, public titles for others.
+      await api().patch(`/api/v1/library/${gone[0]}`).set(auth(tally)).send({ isPublic: false }).expect(200);
+
+      const own = await api().get('/api/v1/users/tally').set(auth(tally)).expect(200);
+      const visitor = await api().get('/api/v1/users/tally').expect(200);
+
+      expect(own.body.data.stats).toEqual({ movie: 101, show: 0, album: 1, track: 0 });
+      expect(visitor.body.data.stats).toEqual({ movie: 100, show: 0, album: 1, track: 0 });
+      await api().get('/api/v1/library/stats').expect(401);
+    });
+
     it('sorts and filters the library by several things at once', async () => {
       const sorter = await register('sorter', { starterItemIds: [] });
 

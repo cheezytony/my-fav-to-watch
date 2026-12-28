@@ -14,7 +14,7 @@ import {
   UpdateEntryDto,
 } from './dto/library.dto.js';
 import type { AddEntriesView, ChangeEntriesView, LibraryEntryView } from './library-entry.view.js';
-import { type LibraryPageMeta, LibraryService } from './library.service.js';
+import { type KindCountsView, type LibraryPageMeta, LibraryService } from './library.service.js';
 
 @Controller('library')
 @UseGuards(AuthGuard)
@@ -29,6 +29,12 @@ export class LibraryController {
     const { items, meta } = await this.library.list(userId, libraryListQuery(query), toPage(query, 50));
 
     return ok(items, meta);
+  }
+
+  /** How many movies, shows, albums and tracks are in the whole library. Declared before :id so it isn't read as one. */
+  @Get('stats')
+  async stats(@UserId() userId: string): Promise<Envelope<KindCountsView, null>> {
+    return ok(await this.library.kindCounts(userId), null);
   }
 
   @Get(':id')
