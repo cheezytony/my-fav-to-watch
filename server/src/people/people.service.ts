@@ -20,6 +20,9 @@ export type PublicProfileView = {
 
 const PEOPLE_LIMIT = 50;
 
+/** What a private profile shows in place of its counts. */
+const EMPTY_STATS: Record<CatalogKind, number> = { movie: 0, show: 0, album: 0, track: 0 };
+
 @Injectable()
 export class PeopleService {
   constructor(
@@ -37,12 +40,9 @@ export class PeopleService {
 
     const isSelf = viewerId === user.id;
     const isPrivate = !user.isProfilePublic && !isSelf;
-    const library = isPrivate ? [] : await this.library.listForProfile(user.id, isSelf);
-    const stats: Record<CatalogKind, number> = { movie: 0, show: 0, album: 0, track: 0 };
-
-    library.forEach((entry) => {
-      stats[entry.item.kind] += 1;
-    });
+    const [library, stats]: [LibraryEntryView[], Record<CatalogKind, number>] = isPrivate
+      ? [[], { ...EMPTY_STATS }]
+      : await Promise.all([this.library.listForProfile(user.id, isSelf), this.library.kindCounts(user.id, isSelf)]);
 
     return {
       user: toPublicUserView(user),

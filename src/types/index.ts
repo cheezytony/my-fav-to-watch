@@ -4,6 +4,7 @@ export type {
   EntryStatus,
   Group,
   JoinTarget,
+  KindCounts,
   LibraryEntry,
   MediaItem,
   MediaKind,

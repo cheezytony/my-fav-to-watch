@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Bell, ListPlus, Plus, Trash2 } from 'lucide-react-native';
-import { type ReactElement, useMemo, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
@@ -22,7 +22,7 @@ import { SearchField } from '@/components/ui/search-field';
 import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { useCurrentUser } from '@/context/auth-context';
 import { useSheets } from '@/context/sheet-context';
-import { DEFAULT_LIBRARY_QUERY, useLibrary, useRemoveEntries, useSetEntriesStatus } from '@/hooks/api/use-library';
+import { DEFAULT_LIBRARY_QUERY, useLibrary, useLibraryStats, useRemoveEntries, useSetEntriesStatus } from '@/hooks/api/use-library';
 import { openPlaylistPicker } from '@/features/catalog/open-picks';
 import { EMPTY_FACETS, hasListFilters, LIBRARY_SORTS, type ListQuery, MAX_LIBRARY_SEARCH, toggleFilter } from '@/features/lists/list-query';
 import { countTitles, MARK_STATUS, markLabels, removeEntriesConfirm } from '@/features/lists/selection';
@@ -67,15 +67,8 @@ const LibraryTab = (): ReactElement => {
   const marks = markLabels(picked.map((entry) => entry.item.kind));
   const unread = notifications.data?.data.filter((item) => !item.read).length ?? 0;
 
-  const stats = useMemo(() => {
-    const counts: Record<MediaKind, number> = { movie: 0, show: 0, album: 0, track: 0 };
-
-    everything.data?.data.forEach((entry) => {
-      counts[entry.item.kind] += 1;
-    });
-
-    return counts;
-  }, [everything.data]);
+  // Counted by the server across the whole library, not from the first page of it.
+  const stats = useLibraryStats();
 
   const entries = library.data?.data ?? [];
   const total = library.data?.meta?.total ?? entries.length;
@@ -184,7 +177,7 @@ const LibraryTab = (): ReactElement => {
       }
     >
       <Stagger style={styles.stack}>
-        <KindStats stats={stats} />
+        <KindStats stats={stats.data?.data} />
         <View style={styles.searchRow}>
           <View style={styles.flex}>
             <SearchField

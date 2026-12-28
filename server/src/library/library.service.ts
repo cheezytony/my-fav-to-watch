@@ -13,10 +13,14 @@ import {
   type LibraryEntryView,
   toLibraryEntryView,
 } from './library-entry.view.js';
+import { CATALOG_KINDS, type CatalogKind } from '../catalog/catalog-item.js';
 import type { LibraryFacets, LibraryFilters, LibraryListQuery, LibrarySort } from './library-query.js';
 
 export type LibraryPageMeta = PageMeta &
   Pick<LibraryListQuery, 'sort' | 'order' | 'filters' | 'q'> & { facets: LibraryFacets };
+
+/** How many titles of each kind a library holds. */
+export type KindCountsView = Record<CatalogKind, number>;
 
 /** How many genres or countries the facets offer at most. */
 const MAX_FACETS = 60;
@@ -156,6 +160,33 @@ export class LibraryService {
     ]);
 
     return { genres: genres.map((row) => row.value), countries: countries.map((row) => row.value) };
+  }
+
+  /**
+   * How many titles of each kind are in someone's whole library, counted by the database rather than
+   * from a page of it. Removed entries don't count. Others see only the public ones.
+   */
+  async kindCounts(userId: string, includePrivate = true): Promise<KindCountsView> {
+    const query = this.entries
+      .createQueryBuilder('entry')
+      .innerJoin('entry.item', 'item')
+      .select('item.kind', 'kind')
+      .addSelect('COUNT(*)::int', 'count')
+      .where('entry.userId = :userId', { userId })
+      .groupBy('item.kind');
+
+    if (!includePrivate) {
+      query.andWhere('entry.isPublic = true');
+    }
+
+    const rows = await query.getRawMany<{ kind: CatalogKind; count: number }>();
+    const counts = Object.fromEntries(CATALOG_KINDS.map((kind) => [kind, 0])) as KindCountsView;
+
+    rows.forEach(({ kind, count }) => {
+      counts[kind] = Number(count);
+    });
+
+    return counts;
   }
 
   /** What anyone may see of someone's library: their public entries, or everything for themselves. */
