@@ -4,6 +4,7 @@ import { type ReactElement, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
+import { CardGrid } from '@/components/layout/card-grid';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { EntryRow } from '@/components/media/entry-row';
@@ -28,6 +29,7 @@ import { countTitles, MARK_STATUS, markLabels, removeEntriesConfirm } from '@/fe
 import { useNotifications } from '@/hooks/api/use-people';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useRemoveFromLibrary } from '@/hooks/use-remove-from-library';
+import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { useSelection } from '@/hooks/use-selection';
 import { COLORS, SPACING } from '@/theme';
 import type { LibraryEntry, MediaKind } from '@/types';
@@ -46,6 +48,7 @@ const emptyTitle = (kinds: MediaKind[] | undefined): string =>
 
 const LibraryTab = (): ReactElement => {
   const user = useCurrentUser();
+  const { wide } = useScreenLayout();
   const { confirm } = useSheets();
   const [query, setQuery] = useState<ListQuery>(DEFAULT_LIBRARY_QUERY);
   const [search, setSearch] = useState('');
@@ -97,6 +100,21 @@ const LibraryTab = (): ReactElement => {
     removeMany.mutate(chosen.map((entry) => entry.id));
     selection.drop(chosen.map(entryKey));
   };
+
+  const cards = entries.map((entry) => (
+    <EntryRow
+      key={entry.id}
+      entry={entry}
+      onPress={() => router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } })}
+      onRemove={() => void removeEntry(entry)}
+      removing={removingId === entry.id}
+      pick={
+        selection.selecting
+          ? { picked: selection.isPicked(entryKey(entry)), onToggle: () => selection.toggle(entry), blocked: selection.full }
+          : undefined
+      }
+    />
+  ));
 
   return (
     <Screen
@@ -233,20 +251,7 @@ const LibraryTab = (): ReactElement => {
             action={<Button label="Add a title" tone="positive" fullWidth={false} onPress={() => router.push('/sheets/add-entry')} />}
           />
         ) : null}
-        {entries.map((entry) => (
-          <EntryRow
-            key={entry.id}
-            entry={entry}
-            onPress={() => router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } })}
-            onRemove={() => void removeEntry(entry)}
-            removing={removingId === entry.id}
-            pick={
-              selection.selecting
-                ? { picked: selection.isPicked(entryKey(entry)), onToggle: () => selection.toggle(entry), blocked: selection.full }
-                : undefined
-            }
-          />
-        ))}
+        {wide ? <CardGrid>{cards}</CardGrid> : cards}
       </Stagger>
     </Screen>
   );

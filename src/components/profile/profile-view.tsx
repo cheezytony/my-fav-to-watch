@@ -3,6 +3,7 @@ import { Lock } from 'lucide-react-native';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
+import { useContentFrame } from '@/components/layout/content-frame';
 import { Avatar } from '@/components/media/avatar';
 import { KindStats } from '@/components/media/kind-stats';
 import { PlaylistCard } from '@/components/media/playlist-card';
@@ -28,11 +29,13 @@ type Shelf = 'library' | 'playlists';
 /** What anyone sees at /u/handle. The person's own profile tab uses it too, so they see what others see. */
 export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElement => {
   const { width } = useWindowDimensions();
+  const frame = useContentFrame();
   const [shelf, setShelf] = useState<Shelf>('library');
   const openTitle = useOpenTitle();
   const { user, stats, library, playlists, isPrivate } = profile;
-  const contentWidth = Math.min(width, SIZES.maxContentWidth) - SPACING.lg * 2;
-  const columns = contentWidth > 520 ? 4 : 3;
+  // The profile card's own padding comes off the screen's content width; big screens fit more covers to a row.
+  const contentWidth = frame.layout.wide ? frame.width - SPACING.lg * 2 : Math.min(width, SIZES.maxContentWidth) - SPACING.lg * 2;
+  const columns = frame.layout.wide ? Math.max(4, Math.floor(contentWidth / 150)) : contentWidth > 520 ? 4 : 3;
   const posterWidth = Math.floor((contentWidth - SPACING.md * (columns - 1)) / columns);
 
   return (

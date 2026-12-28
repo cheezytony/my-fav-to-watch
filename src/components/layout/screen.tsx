@@ -8,7 +8,9 @@ import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useWebPullGesture } from '@/hooks/use-web-pull-gesture';
+import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { COLORS, CONTAINERS, type GradientName, type MeshName, SIZES, SPACING } from '@/theme';
+import { ContentFrameContext, contentFrameFor } from './content-frame';
 import { MeshBackground } from './mesh-background';
 import { type ScreenScroll, ScreenScrollContext } from './screen-scroll';
 import { WebPullIndicator } from './web-pull-indicator';
@@ -21,7 +23,7 @@ type ScreenProps = {
   scroll?: boolean;
   header?: ReactNode;
   footer?: ReactNode;
-  /** Leaves room for the floating tab bar. */
+  /** A tab screen: leaves room for the floating tab bar on a phone, and fills the area beside the side nav on bigger screens. */
   withTabBar?: boolean;
   /** Query keys to reload when the person pulls the screen down. Leave out for a screen with nothing fetched. */
   refresh?: readonly QueryKey[];
@@ -31,10 +33,12 @@ const NOTHING_TO_REFRESH: readonly QueryKey[] = [];
 
 export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true, header, footer, withTabBar = false, refresh = NOTHING_TO_REFRESH }: ScreenProps): ReactElement => {
   const insets = useSafeAreaInsets();
+  const layout = useScreenLayout();
+  const frame = useMemo(() => contentFrameFor(layout, withTabBar), [layout, withTabBar]);
   const pull = usePullToRefresh(refresh);
   // The floating tab bar covers the bottom of the screen: a footer sits above it, and the scroll
   // content only needs room for it when there is no footer in between.
-  const tabBarRoom = withTabBar ? SIZES.tabBarHeight : 0;
+  const tabBarRoom = withTabBar && !layout.wide ? SIZES.tabBarHeight : 0;
   const bottomPad = insets.bottom + (footer ? 0 : tabBarRoom) + SPACING.xxl;
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const webPull = useWebPullGesture({ scrollRef, enabled: scroll && pull.enabled && !pull.native, refreshing: pull.refreshing, onRefresh: pull.onRefresh });
@@ -61,38 +65,40 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
   };
 
   return (
-    <View style={CONTAINERS.screen}>
-      <MeshBackground mesh={mesh} base={base} />
-      <FadeIn style={{ paddingTop: insets.top + SPACING.sm }}>{header}</FadeIn>
-      {scroll && pull.enabled && !pull.native ? <WebPullIndicator distance={webPull} refreshing={pull.refreshing} /> : null}
-      {scroll ? (
-        <ScrollView
-          ref={scrollRef}
-          style={styles.fill}
-          contentContainerStyle={[CONTAINERS.content, { paddingBottom: bottomPad }]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            pull.enabled && pull.native ? (
-              <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={COLORS.action.active} colors={[COLORS.action.active]} />
-            ) : undefined
-          }
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          onContentSizeChange={(_width, height) => {
-            metrics.current.content = height;
-          }}
-          onLayout={(event: LayoutChangeEvent) => {
-            metrics.current.viewport = event.nativeEvent.layout.height;
-          }}
-        >
-          <ScreenScrollContext.Provider value={screenScroll}>{children}</ScreenScrollContext.Provider>
-        </ScrollView>
-      ) : (
-        <View style={[styles.fill, CONTAINERS.content, { paddingBottom: bottomPad }]}>{children}</View>
-      )}
-      {footer ? <FadeIn style={[CONTAINERS.content, { paddingBottom: insets.bottom + tabBarRoom + SPACING.lg }]}>{footer}</FadeIn> : null}
-    </View>
+    <ContentFrameContext.Provider value={frame}>
+      <View style={CONTAINERS.screen}>
+        <MeshBackground mesh={mesh} base={base} />
+        <FadeIn style={{ paddingTop: insets.top + SPACING.sm }}>{header}</FadeIn>
+        {scroll && pull.enabled && !pull.native ? <WebPullIndicator distance={webPull} refreshing={pull.refreshing} /> : null}
+        {scroll ? (
+          <ScrollView
+            ref={scrollRef}
+            style={styles.fill}
+            contentContainerStyle={[frame.style, { paddingBottom: bottomPad }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              pull.enabled && pull.native ? (
+                <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={COLORS.action.active} colors={[COLORS.action.active]} />
+              ) : undefined
+            }
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            onContentSizeChange={(_width, height) => {
+              metrics.current.content = height;
+            }}
+            onLayout={(event: LayoutChangeEvent) => {
+              metrics.current.viewport = event.nativeEvent.layout.height;
+            }}
+          >
+            <ScreenScrollContext.Provider value={screenScroll}>{children}</ScreenScrollContext.Provider>
+          </ScrollView>
+        ) : (
+          <View style={[styles.fill, frame.style, { paddingBottom: bottomPad }]}>{children}</View>
+        )}
+        {footer ? <FadeIn style={[frame.style, { paddingBottom: insets.bottom + tabBarRoom + SPACING.lg }]}>{footer}</FadeIn> : null}
+      </View>
+    </ContentFrameContext.Provider>
   );
 };
 

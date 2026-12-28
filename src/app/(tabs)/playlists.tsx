@@ -6,6 +6,7 @@ import { QUERY_KEYS } from '@/api/query-keys';
 import { CassetteIllustration } from '@/components/illustrations/illustrations';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
+import { CardGrid } from '@/components/layout/card-grid';
 import { PlaylistCard } from '@/components/media/playlist-card';
 import { Stagger } from '@/components/motion/stagger';
 import { TabListSkeleton } from '@/components/skeletons';
@@ -15,16 +16,22 @@ import { SearchField } from '@/components/ui/search-field';
 import { EmptyState, ErrorState } from '@/components/ui/state-views';
 import { playlistMatches } from '@/features/lists/selection';
 import { usePlaylists } from '@/hooks/api/use-playlists';
+import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { COLORS, SPACING } from '@/theme';
 
 const REFRESH_KEYS = [QUERY_KEYS.playlists.all];
 
 const PlaylistsTab = (): ReactElement => {
   const playlists = usePlaylists();
+  const { wide } = useScreenLayout();
   const [search, setSearch] = useState('');
   const rows = useMemo(() => playlists.data?.data ?? [], [playlists.data]);
   const shown = useMemo(() => rows.filter((playlist) => playlistMatches(playlist, search)), [rows, search]);
   const searching = search.trim().length > 0;
+
+  const cards = shown.map((playlist) => (
+    <PlaylistCard key={playlist.id} playlist={playlist} onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: playlist.id } })} />
+  ));
 
   return (
     <Screen
@@ -70,9 +77,7 @@ const PlaylistsTab = (): ReactElement => {
             {shown.length === 0 ? `No playlist matches “${search.trim()}”.` : `${shown.length} of ${rows.length} ${rows.length === 1 ? 'playlist' : 'playlists'} match`}
           </AppText>
         ) : null}
-        {shown.map((playlist) => (
-          <PlaylistCard key={playlist.id} playlist={playlist} onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: playlist.id } })} />
-        ))}
+        {wide ? <CardGrid>{cards}</CardGrid> : cards}
       </Stagger>
     </Screen>
   );

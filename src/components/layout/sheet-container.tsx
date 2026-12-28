@@ -7,6 +7,7 @@ import { useStaggered } from '@/components/motion/stagger';
 import { AppText } from '@/components/ui/app-text';
 import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { sheetHeightLimit } from '@/navigation/sheet-snaps';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 
@@ -34,6 +35,7 @@ const SHEET_BLEED = 480;
 export const SheetContainer = ({ title, subtitle, children, dismissible = true, onClose, illustration, snapPoints }: SheetContainerProps): ReactElement => {
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
+  const { wide } = useScreenLayout();
   const limit = sheetHeightLimit(screenHeight, insets.top, snapPoints);
   const isFixed = snapPoints !== undefined && snapPoints.length > 0;
   const close = onClose ?? ((): void => router.back());
@@ -67,9 +69,15 @@ export const SheetContainer = ({ title, subtitle, children, dismissible = true, 
   ]);
 
   return (
-    <View style={[styles.outer, isFixed ? { height: limit } : { maxHeight: limit }]}>
-      <View style={styles.bleed} accessibilityElementsHidden importantForAccessibility="no" />
-      <GlassSurface strong wash={COLORS.bg.sheet} intensity={60} style={[styles.sheet, isFixed && styles.sheetFixed, { paddingBottom: insets.bottom + SPACING.xl }]}>
+    <View style={[styles.outer, wide && styles.outerWide, isFixed ? { height: limit } : { maxHeight: limit }]}>
+      {/* On bigger screens the sheet floats as a dialog with all four corners rounded, so nothing bleeds below it. */}
+      {wide ? null : <View style={styles.bleed} accessibilityElementsHidden importantForAccessibility="no" />}
+      <GlassSurface
+        strong
+        wash={COLORS.bg.sheet}
+        intensity={60}
+        style={[styles.sheet, wide && styles.sheetWide, isFixed && styles.sheetFixed, { paddingBottom: (wide ? 0 : insets.bottom) + SPACING.xl }]}
+      >
         <View style={styles.handle} accessibilityElementsHidden importantForAccessibility="no" />
         {parts}
       </GlassSurface>
@@ -94,6 +102,8 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   sheetFixed: { flexGrow: 1 },
+  outerWide: { maxWidth: SIZES.dialogWidth, paddingBottom: SPACING.xxl },
+  sheetWide: { borderRadius: SIZES.radius.xl, borderBottomWidth: 1 },
   bleed: {
     position: 'absolute',
     left: 0,
