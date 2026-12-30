@@ -6,8 +6,10 @@ import { containsPattern, FOLD_FROM, FOLD_TO, searchWords } from '../common/sear
 import { type Page, type PageMeta, pageMeta } from '../common/pagination/pagination.js';
 import { MediaItemsService } from '../media/media-items.service.js';
 import { IS_REVIEW_SQL, ReviewsService } from '../reviews/reviews.service.js';
+import type { NewUpdate } from '../subscriptions/updates.service.js';
+import { UpdatesService } from '../subscriptions/updates.service.js';
 import type { AddEntriesDto, AddEntryDto, UpdateEntriesDto, UpdateEntryDto } from './dto/library.dto.js';
-import { DEFAULT_ENTRY_STATUS, LibraryEntryEntity } from './library-entry.entity.js';
+import { DEFAULT_ENTRY_STATUS, type EntryStatus, LibraryEntryEntity } from './library-entry.entity.js';
 import {
   type AddEntriesView,
   type ChangeEntriesView,
@@ -97,12 +99,31 @@ const splitPicked = (picked: string[], found: ReadonlySet<string>): ChangeEntrie
   return { ids: ids.filter((id) => found.has(id)), missingIds: ids.filter((id) => !found.has(id)) };
 };
 
+/** A change to someone's library, for whoever follows it. Only public entries are reported. */
+const libraryUpdate = (userId: string, kind: NewUpdate['kind'], itemId: string): NewUpdate => ({
+  targetType: 'library',
+  targetId: userId,
+  actorId: userId,
+  kind,
+  itemId,
+});
+
+/** Starting, finishing or putting a title on repeat is news; marking it unwatched again is not. */
+const statusUpdate = (userId: string, status: EntryStatus, itemId: string): NewUpdate | null => {
+  const kind = ({ 'in-progress': 'started', finished: 'finished', 'on-repeat': 'on-repeat' } as const)[
+    status as Exclude<EntryStatus, 'unwatched'>
+  ];
+
+  return kind ? libraryUpdate(userId, kind, itemId) : null;
+};
+
 @Injectable()
 export class LibraryService {
   constructor(
     @InjectRepository(LibraryEntryEntity) private readonly entries: Repository<LibraryEntryEntity>,
     private readonly media: MediaItemsService,
     private readonly reviews: ReviewsService,
+    private readonly updates: UpdatesService,
   ) {}
 
   /**
@@ -252,6 +273,10 @@ export class LibraryService {
 
     await this.reviews.markAnswered(userId, [input.itemId]);
 
+    if (saved.isPublic) {
+      await this.updates.record([libraryUpdate(userId, 'added', saved.itemId)]);
+    }
+
     return this.get(userId, saved.id);
   }
 
@@ -288,6 +313,9 @@ export class LibraryService {
     const alreadyIds = candidates.filter((itemId) => !byItem.has(itemId));
 
     await this.reviews.markAnswered(userId, [...byItem.keys()]);
+    await this.updates.record(
+      added.filter((entry) => entry.isPublic).map((entry) => libraryUpdate(userId, 'added', entry.item.id)),
+    );
 
     return { added, alreadyIds, failed };
   }
@@ -325,10 +353,22 @@ export class LibraryService {
 
   async update(userId: string, id: string, changes: UpdateEntryDto): Promise<LibraryEntryView> {
     const entry = await this.find(userId, id);
+    const before = { status: entry.status, rating: entry.rating };
 
     Object.assign(entry, Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)));
     await this.entries.save(entry);
     await this.reviews.markAnswered(userId, [entry.itemId]);
+
+    if (entry.isPublic) {
+      await this.updates.record(
+        [
+          entry.status !== before.status ? statusUpdate(userId, entry.status, entry.itemId) : null,
+          entry.rating > 0 && entry.rating !== before.rating
+            ? { ...libraryUpdate(userId, 'rated', entry.itemId), value: entry.rating }
+            : null,
+        ].filter((update): update is NewUpdate => update !== null),
+      );
+    }
 
     return this.get(userId, id);
   }
@@ -384,7 +424,19 @@ export class LibraryService {
     const found = await this.ownedIds(userId, ids);
 
     if (found.size > 0) {
+      const changing = await this.entries.find({
+        select: { itemId: true },
+        where: { userId, id: In([...found]), status: Not(status), isPublic: true },
+      });
+
       await this.entries.update({ userId, id: In([...found]) }, { status });
+      await this.updates.record(
+        changing.flatMap((entry) => {
+          const update = statusUpdate(userId, status, entry.itemId);
+
+          return update ? [update] : [];
+        }),
+      );
     }
 
     return splitPicked(ids, found);

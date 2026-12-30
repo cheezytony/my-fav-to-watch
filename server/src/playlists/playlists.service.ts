@@ -10,6 +10,7 @@ import { pickPalette } from '../media/cover-style.js';
 import { LibraryEntryEntity } from '../library/library-entry.entity.js';
 import { MediaItemsService } from '../media/media-items.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { UpdatesService } from '../subscriptions/updates.service.js';
 import type { CreatePlaylistDto, UpdatePlaylistDto } from './dto/playlist.dto.js';
 import { PlaylistItemEntity } from './playlist-item.entity.js';
 import { PlaylistMemberEntity } from './playlist-member.entity.js';
@@ -29,6 +30,7 @@ export class PlaylistsService {
     private readonly media: MediaItemsService,
     private readonly codes: InviteCodesService,
     private readonly notifications: NotificationsService,
+    private readonly updates: UpdatesService,
   ) {}
 
   /** Playlists the person belongs to, most recently changed first. */
@@ -101,6 +103,12 @@ export class PlaylistsService {
       return playlist.id;
     });
 
+    if (groupId) {
+      await this.updates.record([
+        { targetType: 'group', targetId: groupId, actorId: userId, kind: 'playlist-added', subjectId: id },
+      ]);
+    }
+
     return this.get(id, userId);
   }
 
@@ -159,7 +167,9 @@ export class PlaylistsService {
 
   /** Adds known titles that aren't there yet, ranked after the ones already in it. */
   async addItems(userId: string, id: string, itemIds: string[]): Promise<PlaylistView> {
-    await this.requireEditor(await this.findBare(id), userId);
+    const playlist = await this.findBare(id);
+
+    await this.requireEditor(playlist, userId);
 
     const known = await this.media.knownIds([...new Set(itemIds)]);
 
@@ -167,7 +177,7 @@ export class PlaylistsService {
       throw new NotFoundException('Those titles', 'UNKNOWN_TITLE');
     }
 
-    await this.dataSource.transaction(async (manager) => {
+    const added = await this.dataSource.transaction(async (manager) => {
       await this.lock(manager, id);
 
       const repository = manager.getRepository(PlaylistItemEntity);
@@ -182,7 +192,11 @@ export class PlaylistsService {
         );
         await this.touch(manager, id);
       }
+
+      return fresh;
     });
+
+    await this.recordItems(playlist, userId, 'titles-added', added);
 
     return this.get(id, userId);
   }
@@ -194,22 +208,50 @@ export class PlaylistsService {
 
   /** Removes several titles at once and closes the gaps. Titles not in the playlist are skipped. */
   async removeItems(userId: string, id: string, itemIds: string[]): Promise<PlaylistView> {
-    await this.requireEditor(await this.findBare(id), userId);
+    const playlist = await this.findBare(id);
 
-    await this.dataSource.transaction(async (manager) => {
+    await this.requireEditor(playlist, userId);
+
+    const removed = await this.dataSource.transaction(async (manager) => {
       await this.lock(manager, id);
 
-      const { affected } = await manager
-        .getRepository(PlaylistItemEntity)
-        .delete({ playlistId: id, itemId: In([...new Set(itemIds)]) });
+      const repository = manager.getRepository(PlaylistItemEntity);
+      const present = await repository.find({
+        select: { itemId: true },
+        where: { playlistId: id, itemId: In([...new Set(itemIds)]) },
+      });
 
-      if (affected) {
+      if (present.length > 0) {
+        await repository.delete({ playlistId: id, itemId: In(present.map((row) => row.itemId)) });
         await this.rank(manager, id);
         await this.touch(manager, id);
       }
+
+      return present.map((row) => row.itemId);
     });
 
+    await this.recordItems(playlist, userId, 'titles-removed', removed);
+
     return this.get(id, userId);
+  }
+
+  /** Tells the playlist's subscribers, and its group's, about titles going in or out. */
+  private async recordItems(
+    playlist: PlaylistEntity,
+    userId: string,
+    kind: 'titles-added' | 'titles-removed',
+    itemIds: string[],
+  ): Promise<void> {
+    await this.updates.record(
+      itemIds.map((itemId) => ({
+        targetType: 'playlist' as const,
+        targetId: playlist.id,
+        groupId: playlist.groupId,
+        actorId: userId,
+        kind,
+        itemId,
+      })),
+    );
   }
 
   /** Ranks every title in the order given. The list has to hold each title in the playlist once. */

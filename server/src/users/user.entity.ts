@@ -45,4 +45,8 @@ export class UserEntity extends SoftDeletableEntity {
   /** Their personal invite code (ABCD-2345). Made the first time they open their invite; never shown to others. */
   @Column({ type: 'varchar', length: 9, nullable: true })
   inviteCode!: string | null;
+
+  /** When they last opened their updates feed; newer updates count as unread. */
+  @Column({ type: 'timestamptz', nullable: true })
+  updatesSeenAt!: Date | null;
 }
