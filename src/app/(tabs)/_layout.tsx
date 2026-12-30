@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { MeshBackground } from '@/components/layout/mesh-background';
 import { SideNav } from '@/components/navigation/side-nav';
 import { TABS, TabBar } from '@/components/navigation/tab-bar';
+import { ScheduleAsks } from '@/components/schedule/schedule-asks';
 import { LoadingState } from '@/components/ui/state-views';
 import { useAuth } from '@/context/auth-context';
 import { useScreenLayout } from '@/hooks/use-screen-layout';
@@ -34,6 +35,7 @@ const TabsLayout = (): ReactElement => {
     return (
       <Tabs style={styles.fill}>
         <MeshBackground />
+        <ScheduleAsks />
         <View style={styles.row}>
           <SideNav layout={layout} />
           <TabSlot style={styles.fill} />
@@ -45,6 +47,7 @@ const TabsLayout = (): ReactElement => {
 
   return (
     <Tabs style={styles.fill}>
+      <ScheduleAsks />
       <TabSlot style={styles.fill} />
       {routes}
       <TabBar />

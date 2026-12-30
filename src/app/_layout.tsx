@@ -46,6 +46,7 @@ const RootStack = (): ReactElement => (
     <BlankStack.Screen name="person/[id]" />
     <BlankStack.Screen name="artist/[id]" />
     <BlankStack.Screen name="join/[code]" />
+    <BlankStack.Screen name="schedule/event/[id]" />
     <BlankStack.Screen name="sheets/add-entry" options={sheetTransition({ snapPoints: SHEET_SNAPS.addEntry })} />
     <BlankStack.Screen name="sheets/entry/[id]" options={sheetTransition({ snapPoints: SHEET_SNAPS.entry })} />
     <BlankStack.Screen name="sheets/create-playlist" options={sheetTransition()} />
@@ -56,6 +57,8 @@ const RootStack = (): ReactElement => (
     <BlankStack.Screen name="sheets/pick-playlists/[itemId]" options={sheetTransition({ snapPoints: SHEET_SNAPS.pickPlaylists })} />
     <BlankStack.Screen name="sheets/title/[id]" options={sheetTransition({ snapPoints: SHEET_SNAPS.title })} />
     <BlankStack.Screen name="sheets/ask-reviews/[itemId]" options={sheetTransition({ snapPoints: SHEET_SNAPS.askReviews })} />
+    <BlankStack.Screen name="sheets/schedule-watch" options={sheetTransition({ snapPoints: SHEET_SNAPS.scheduleWatch })} />
+    <BlankStack.Screen name="sheets/watch-times" options={sheetTransition({ snapPoints: SHEET_SNAPS.watchTimes })} />
     <BlankStack.Screen name="sheets/join" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/scan" options={sheetTransition({ snapPoints: SHEET_SNAPS.scan })} />
     <BlankStack.Screen name="sheets/invite" options={sheetTransition()} />

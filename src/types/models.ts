@@ -191,3 +191,52 @@ export type Session = {
   token: string;
   user: User;
 };
+
+/** A weekly watch time: weekday 0 (Sunday) to 6, start and end in minutes after midnight. */
+export type WeeklySlot = { day: number; start: number; end: number };
+
+export type ScheduleSettings = {
+  timeZone: string;
+  slots: WeeklySlot[];
+  /** How many episodes of one series a new series fills in a day. */
+  episodesPerDay: number;
+  /** False while the starting watch times are shown and nothing is saved yet. */
+  saved: boolean;
+};
+
+export type WatchEventStatus = 'planned' | 'watched' | 'missed';
+
+/** A film or one episode on the watch calendar. */
+export type WatchEvent = {
+  id: string;
+  item: MediaItem;
+  season: number | null;
+  episode: number | null;
+  episodeTitle: string | null;
+  startsAt: string;
+  endsAt: string;
+  status: WatchEventStatus;
+  /** Placed by hand, so it stays put. Episodes a series filled in move when times change. */
+  pinned: boolean;
+  planId: string | null;
+  /** It has ended and nobody has said yet whether it was watched. */
+  needsAnswer: boolean;
+};
+
+export type SeriesPlanStatus = 'active' | 'paused' | 'done';
+
+/** A show filling someone's watch times, episode by episode. */
+export type SeriesPlan = {
+  id: string;
+  item: MediaItem;
+  startSeason: number;
+  startEpisode: number;
+  episodesPerDay: number;
+  status: SeriesPlanStatus;
+  next: { eventId: string; season: number; episode: number; title: string | null; startsAt: string } | null;
+  upcomingCount: number;
+};
+
+export type ShowSeason = { season: number; name: string; episodeCount: number };
+
+export type ShowEpisode = { season: number; episode: number; title: string; minutes: number; airDate: string | null };

@@ -56,4 +56,16 @@ export const QUERY_KEYS = {
   /** People the viewer shares a playlist or group with, or who joined by a friend invite either way. */
   friends: ['people', 'friends'] as const,
   notifications: ['notifications'] as const,
+  /** The watch calendar. Every schedule write refreshes all of it: a change in one place moves series episodes. */
+  schedule: {
+    all: ['schedule'] as const,
+    settings: ['schedule', 'settings'] as const,
+    events: (from: string, to: string) => ['schedule', 'events', { from, to }] as const,
+    event: (id: string) => ['schedule', 'event', id] as const,
+    prompts: ['schedule', 'prompts'] as const,
+    series: ['schedule', 'series'] as const,
+    seasons: (itemId: string) => ['schedule', 'seasons', itemId] as const,
+    episodes: (itemId: string, season: number) => ['schedule', 'seasons', itemId, season] as const,
+  },
+  pushKey: ['push', 'key'] as const,
 } as const;

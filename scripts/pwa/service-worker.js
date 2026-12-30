@@ -174,3 +174,57 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fontFile(request));
   }
 });
+
+// Web push: "did you watch it?" asks from the API when a scheduled watch ends. The message carries a title, a
+// body, an app route to open, and a tag, so a second ask about the same watch replaces the first.
+const APP_NAME = 'My Fav to Watch';
+
+/** Only routes inside the app open from a notification. */
+const safeRoute = (route) => (typeof route === 'string' && route.startsWith('/') && !route.startsWith('//') ? route : '/');
+
+self.addEventListener('push', (event) => {
+  let message = {};
+
+  try {
+    message = event.data ? event.data.json() : {};
+  } catch {
+    message = { body: event.data ? event.data.text() : '' };
+  }
+
+  const title = typeof message.title === 'string' && message.title ? message.title : APP_NAME;
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof message.body === 'string' ? message.body : '',
+      tag: typeof message.tag === 'string' ? message.tag : undefined,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url: safeRoute(message.url) },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+
+  const target = new URL(safeRoute(event.notification.data && event.notification.data.url), self.location.origin).href;
+
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+
+      if (open) {
+        await open.focus();
+
+        if ('navigate' in open) {
+          await open.navigate(target);
+        }
+
+        return;
+      }
+
+      await self.clients.openWindow(target);
+    })(),
+  );
+});
