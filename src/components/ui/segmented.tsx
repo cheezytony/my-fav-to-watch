@@ -105,13 +105,17 @@ export const Segmented = <T extends string>({ options, value, onChange, accessib
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
     padding: SPACING.xs,
     borderRadius: SIZES.radius.pill,
     borderWidth: 1,
   },
   segment: {
-    flex: 1,
+    flexShrink: 1,
+    minWidth: TAB_HEIGHT,
     height: TAB_HEIGHT,
+    paddingHorizontal: SPACING.lg,
     borderRadius: SIZES.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
