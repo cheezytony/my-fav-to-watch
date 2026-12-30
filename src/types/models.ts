@@ -153,12 +153,17 @@ export type Group = {
   createdAt: string;
 };
 
+/** What an invite code opens. A friend invite carries the inviter's handle; alreadyMember means you're friends already. */
 export type JoinTarget = {
-  type: 'playlist' | 'group';
+  type: 'playlist' | 'group' | 'friend';
   id: string;
   name: string;
   alreadyMember: boolean;
+  handle?: string;
 };
+
+/** Your own friend invite: one code, not tied to a playlist or group. */
+export type FriendInvite = { code: string };
 
 export type AppNotification = {
   id: string;

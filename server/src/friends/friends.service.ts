@@ -5,9 +5,9 @@ import { UserEntity } from '../users/user.entity.js';
 import { type PublicUserView, toPublicUserView } from '../users/user.view.js';
 
 /**
- * Friends are the people someone shares a playlist or a group with. The app has no follow or
- * friend request, so sharing a list is what makes two people friends. Leaving or deleting the
- * playlist or group ends it.
+ * Friends are the people someone shares a playlist or a group with, and the people who accepted
+ * their friend invite (or whose friend invite they accepted). Leaving or deleting the playlist or
+ * group ends a friendship made that way; one made by a friend invite stays.
  */
 export const FRIEND_IDS_SQL = `
   SELECT theirs.user_id AS id
@@ -21,6 +21,10 @@ export const FRIEND_IDS_SQL = `
   JOIN group_members theirs ON theirs.group_id = mine.group_id
   JOIN groups g ON g.id = mine.group_id AND g.deleted_at IS NULL
   WHERE mine.user_id = $1 AND theirs.user_id <> $1
+  UNION
+  SELECT f.friend_id AS id
+  FROM friendships f
+  WHERE f.user_id = $1 AND f.deleted_at IS NULL
 `;
 
 @Injectable()

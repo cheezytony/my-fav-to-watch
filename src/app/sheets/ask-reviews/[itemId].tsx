@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Users } from 'lucide-react-native';
+import { UserPlus, Users } from 'lucide-react-native';
 import { type ReactElement, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Transition from 'react-native-screen-transitions';
@@ -53,6 +53,8 @@ const AskReviewsSheet = (): ReactElement => {
     });
   };
 
+  const invite = (): void => router.push({ pathname: '/sheets/invite', params: { type: 'friend' } });
+
   const send = (): void => {
     ask.mutate({ itemId, userIds: [...picked] }, { onSuccess: () => router.back() });
   };
@@ -70,13 +72,14 @@ const AskReviewsSheet = (): ReactElement => {
           <EmptyState
             illustration={<Users size={56} color={COLORS.text.muted} />}
             title="No friends to ask yet"
-            body="Friends are the people you share a playlist or group with. Invite someone to one, then ask them here."
+            body="Invite a friend, even one who isn’t on My Fav to Watch yet. Once they join, you can ask them here."
+            action={<Button label="Invite a friend" tone="positive" size="md" icon={<UserPlus size={18} color={COLORS.text.onColor} />} onPress={invite} />}
           />
         ) : null}
         {rows.length > 0 ? (
           <>
             <AppText variant="caption" color={COLORS.text.secondary}>
-              Friends are the people you share a playlist or group with. Each one you ask gets a notification.
+              Friends are people you invited or who invited you, and people you share a playlist or group with. Each one you ask gets a notification.
             </AppText>
             <GlassSurface style={styles.list}>
               {rows.map(({ friend, state }, index) => {
@@ -115,6 +118,7 @@ const AskReviewsSheet = (): ReactElement => {
               </AppText>
             ) : null}
             <Button label={askButtonLabel(picked.size)} tone="positive" size="md" disabled={picked.size === 0} loading={ask.isPending} onPress={send} />
+            <Button label="Invite a friend" tone="light" size="md" icon={<UserPlus size={18} color={COLORS.text.primary} />} onPress={invite} />
             <Button label="Cancel" tone="negative" size="md" onPress={() => router.back()} />
           </>
         ) : null}

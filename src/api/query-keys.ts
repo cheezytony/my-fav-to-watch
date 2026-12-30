@@ -6,6 +6,8 @@ type KindFilter = MediaKind | 'all';
 /** Every query key in the app lives here, so invalidation always targets the same shapes. */
 export const QUERY_KEYS = {
   me: ['me'] as const,
+  /** The signed-in person's own friend invite code. */
+  friendInvite: ['me', 'friend-invite'] as const,
   passkeys: ['me', 'passkeys'] as const,
   suggestions: (genres: string[]) => ['catalog', 'suggestions', [...genres].sort()] as const,
   handleAvailable: (handle: string) => ['handle-available', handle] as const,
@@ -51,7 +53,7 @@ export const QUERY_KEYS = {
     detail: (handle: string) => ['profile', handle] as const,
   },
   people: ['people'] as const,
-  /** People the viewer shares a playlist or group with. */
+  /** People the viewer shares a playlist or group with, or who joined by a friend invite either way. */
   friends: ['people', 'friends'] as const,
   notifications: ['notifications'] as const,
 } as const;

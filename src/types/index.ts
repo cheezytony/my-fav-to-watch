@@ -4,6 +4,7 @@ export type {
   EntryStatus,
   Group,
   ItemReviews,
+  FriendInvite,
   JoinTarget,
   KindCounts,
   LibraryEntry,
