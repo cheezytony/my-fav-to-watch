@@ -3,9 +3,10 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import { GroupEntity } from '../groups/group.entity.js';
 import { PlaylistEntity } from '../playlists/playlist.entity.js';
+import { UserEntity } from '../users/user.entity.js';
 import { makeInviteCode } from './invite-code.js';
 
-/** Codes are unique across playlists and groups, so one code always names one thing. */
+/** Codes are unique across playlists, groups and friend invites, so one code always names one thing. */
 @Injectable()
 export class InviteCodesService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
@@ -15,7 +16,8 @@ export class InviteCodesService {
       const code = makeInviteCode();
       const taken =
         (await manager.getRepository(PlaylistEntity).exists({ where: { inviteCode: code } })) ||
-        (await manager.getRepository(GroupEntity).exists({ where: { inviteCode: code } }));
+        (await manager.getRepository(GroupEntity).exists({ where: { inviteCode: code } })) ||
+        (await manager.getRepository(UserEntity).exists({ where: { inviteCode: code }, withDeleted: true }));
 
       if (!taken) {
         return code;

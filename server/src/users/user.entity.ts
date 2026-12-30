@@ -7,6 +7,7 @@ import { SoftDeletableEntity } from '../database/base.entity.js';
  */
 @Entity('users')
 @Index('users_handle_key', ['handle'], { unique: true, where: '"deleted_at" IS NULL' })
+@Index('users_invite_code_key', ['inviteCode'], { unique: true, where: '"invite_code" IS NOT NULL' })
 @Index('users_email_key', ['email'], { unique: true, where: '"deleted_at" IS NULL AND "email" IS NOT NULL' })
 @Check('users_handle_check', `"handle" ~ '^[a-z0-9_.]{3,24}$'`)
 @Check('users_email_check', `"email" IS NULL OR "email" = lower("email")`)
@@ -40,4 +41,8 @@ export class UserEntity extends SoftDeletableEntity {
 
   @Column({ type: 'boolean', default: true })
   isProfilePublic!: boolean;
+
+  /** Their personal invite code (ABCD-2345). Made the first time they open their invite; never shown to others. */
+  @Column({ type: 'varchar', length: 9, nullable: true })
+  inviteCode!: string | null;
 }

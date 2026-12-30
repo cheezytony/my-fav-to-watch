@@ -1559,6 +1559,127 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
     });
   });
 
+  describe('friend invites', () => {
+    const friendsOf = async (session: Session): Promise<string[]> =>
+      (
+        (await api().get('/api/v1/people/friends').set(auth(session)).expect(200)).body.data as { handle: string }[]
+      ).map((user) => user.handle);
+
+    let host: Session;
+    let guest: Session;
+
+    beforeAll(async () => {
+      host = await register('fi_host');
+      guest = await register('fi_guest');
+    });
+
+    it('gives everyone one invite code, made on first ask', async () => {
+      const first = await api().get('/api/v1/invites/mine').set(auth(host)).expect(200);
+      const again = await api().get('/api/v1/invites/mine').set(auth(host)).expect(200);
+
+      expect(first.body.data.code).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+      expect(again.body.data.code).toBe(first.body.data.code);
+      // The code is never part of what others see of the person.
+      const profile = await api().get('/api/v1/users/fi_host').set(auth(guest)).expect(200);
+
+      expect(JSON.stringify(profile.body.data)).not.toContain(first.body.data.code);
+    });
+
+    it('shows who the invite is from, and refuses one’s own', async () => {
+      const { code } = (await api().get('/api/v1/invites/mine').set(auth(host)).expect(200)).body.data as {
+        code: string;
+      };
+      const seen = await api()
+        .post('/api/v1/invites/resolve')
+        .set(auth(guest))
+        .send({ code: code.toLowerCase().replace('-', ' ') })
+        .expect(200);
+
+      expect(seen.body.data).toEqual({
+        type: 'friend',
+        id: host.user.id,
+        name: 'fi_host Test',
+        handle: 'fi_host',
+        alreadyMember: false,
+      });
+
+      const own = await api().post('/api/v1/invites/accept').set(auth(host)).send({ code }).expect(400);
+
+      expect(own.body.error.details).toEqual({ code: expect.stringContaining('your own invite') });
+      await api().post('/api/v1/invites/resolve').set(auth(host)).send({ code }).expect(400);
+    });
+
+    it('makes the two friends both ways, once, and tells them both', async () => {
+      const { code } = (await api().get('/api/v1/invites/mine').set(auth(host)).expect(200)).body.data as {
+        code: string;
+      };
+      const joined = await api().post('/api/v1/invites/accept').set(auth(guest)).send({ code }).expect(200);
+
+      expect(joined.body.data).toEqual(
+        expect.objectContaining({ type: 'friend', id: host.user.id, handle: 'fi_host' }),
+      );
+      expect(await friendsOf(guest)).toEqual(['fi_host']);
+      expect(await friendsOf(host)).toEqual(['fi_guest']);
+
+      // Accepting again changes nothing and tells nobody twice.
+      await api().post('/api/v1/invites/accept').set(auth(guest)).send({ code }).expect(200);
+
+      const again = await api().post('/api/v1/invites/resolve').set(auth(guest)).send({ code }).expect(200);
+
+      expect(again.body.data.alreadyMember).toBe(true);
+      expect(
+        await sql<{ count: string }>(
+          'SELECT count(*) FROM friendships WHERE deleted_at IS NULL AND $1 IN (user_id, friend_id)',
+          [host.user.id],
+        ),
+      ).toEqual([{ count: '2' }]);
+
+      const hostNotes = (await api().get('/api/v1/notifications').set(auth(host)).expect(200)).body.data as {
+        title: string;
+        link: string;
+      }[];
+      const guestNotes = (await api().get('/api/v1/notifications').set(auth(guest)).expect(200)).body.data as {
+        title: string;
+        link: string;
+      }[];
+
+      expect(hostNotes.filter((note) => note.title === 'fi_guest accepted your invite')).toEqual([
+        expect.objectContaining({ link: '/u/fi_guest' }),
+      ]);
+      expect(guestNotes.filter((note) => note.title === 'You and fi_host are friends')).toEqual([
+        expect.objectContaining({ link: '/u/fi_host' }),
+      ]);
+    });
+
+    it('lets friends made by invite ask each other for reviews and see them first in people', async () => {
+      await api()
+        .post('/api/v1/reviews/requests')
+        .set(auth(host))
+        .send({ itemId: 'tmm_56292', userIds: [guest.user.id] })
+        .expect(201);
+
+      const people = await api().get('/api/v1/people').set(auth(host)).expect(200);
+
+      expect((people.body.data as { handle: string }[])[0].handle).toBe('fi_guest');
+    });
+
+    it('makes a new code on reset; the old one stops working and friends stay friends', async () => {
+      const before = (await api().get('/api/v1/invites/mine').set(auth(host)).expect(200)).body.data.code as string;
+      const reset = await api().post('/api/v1/invites/mine/reset').set(auth(host)).expect(200);
+
+      expect(reset.body.data.code).not.toBe(before);
+      expect((await api().get('/api/v1/invites/mine').set(auth(host)).expect(200)).body.data.code).toBe(
+        reset.body.data.code,
+      );
+      await api().post('/api/v1/invites/resolve').set(auth(guest)).send({ code: before }).expect(404);
+      expect(await friendsOf(host)).toEqual(['fi_guest']);
+    });
+
+    it('needs a sign-in', async () => {
+      await api().get('/api/v1/invites/mine').expect(401);
+    });
+  });
+
   describe('passkeys', () => {
     const ORIGIN = 'http://localhost:8081';
     const SECOND = 'https://second.example.test';

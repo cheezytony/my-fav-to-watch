@@ -60,7 +60,7 @@ export class PeopleService {
     };
   }
 
-  /** People with public profiles, those who share a playlist or group with the viewer first. */
+  /** People with public profiles, the viewer's friends first. */
   async list(viewerId: string): Promise<PublicUserView[]> {
     const rows = await this.dataSource
       .getRepository(UserEntity)
@@ -76,6 +76,9 @@ export class PeopleService {
           JOIN group_members theirs ON theirs.group_id = mine.group_id
           JOIN groups g ON g.id = mine.group_id AND g.deleted_at IS NULL
           WHERE mine.user_id = :viewerId AND theirs.user_id = "user"."id"
+        ) OR EXISTS (
+          SELECT 1 FROM friendships f
+          WHERE f.user_id = :viewerId AND f.friend_id = "user"."id" AND f.deleted_at IS NULL
         )`,
         'in_circle',
       )
