@@ -7,6 +7,7 @@ import { CapSignInSessions1798300800000 } from './1798300800000-cap-sign-in-sess
 import { AddReviewRequests1798646400000 } from './1798646400000-add-review-requests.js';
 import { AddFriendInvites1798654200000 } from './1798654200000-add-friend-invites.js';
 import { AddWatchSchedule1798732800000 } from './1798732800000-add-watch-schedule.js';
+import { AddAnimeCategory1798740000000 } from './1798740000000-add-anime-category.js';
 
 /** Every migration in order. Listed by hand so the serverless bundle needs no file scanning. */
 export const MIGRATIONS = [
@@ -19,4 +20,5 @@ export const MIGRATIONS = [
   AddReviewRequests1798646400000,
   AddFriendInvites1798654200000,
   AddWatchSchedule1798732800000,
+  AddAnimeCategory1798740000000,
 ];

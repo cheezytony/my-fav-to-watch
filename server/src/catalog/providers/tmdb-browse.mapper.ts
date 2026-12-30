@@ -2,7 +2,7 @@ import type { CatalogItem } from '../catalog-item.js';
 import type { CatalogCredit, PersonCredit, PersonPage } from '../browse/browse.types.js';
 import { countryCode } from '../catalog-filters.js';
 import { yearOf } from '../text.js';
-import { isAdultTitle, poster } from './tmdb.mapper.js';
+import { ANIMATION_GENRE_ID, isAdultTitle, looksLikeAnime, poster } from './tmdb.mapper.js';
 import type { TmdbMovieDetails, TmdbPerson, TmdbPersonCredit, TmdbShowDetails } from './tmdb.types.js';
 
 /** Cast shown on a title's page, billed first. */
@@ -127,6 +127,11 @@ const creditItem = (entry: TmdbPersonCredit, imageBase: string): CatalogItem | n
   }
 
   const country = countryCode(entry.origin_country?.[0]);
+  const anime = looksLikeAnime(
+    (entry.genre_ids ?? []).includes(ANIMATION_GENRE_ID),
+    entry.original_language,
+    (entry.origin_country ?? []).flatMap((code) => countryCode(code) ?? []),
+  );
 
   return {
     id: `${isShow ? 'tmt' : 'tmm'}_${entry.id}`,
@@ -136,6 +141,7 @@ const creditItem = (entry: TmdbPersonCredit, imageBase: string): CatalogItem | n
     year,
     genres: tmdbGenreNames(entry.genre_ids),
     ...(country ? { country } : {}),
+    ...(anime ? { anime: true } : {}),
     detail: '',
     ...poster(imageBase, entry.poster_path),
     source: 'tmdb',

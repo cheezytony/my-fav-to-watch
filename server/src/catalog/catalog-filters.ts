@@ -11,6 +11,8 @@ export type CatalogFilters = {
   years?: YearSpan[];
   genres?: string[];
   countries?: string[];
+  /** Only anime: animated Japanese films and shows. Set by searching the anime category. */
+  anime?: boolean;
 };
 
 /** The most values one list may hold, so a search can't grow without bound. */
@@ -61,7 +63,7 @@ export const anyCountryMatches = (countries: string[], filters: CatalogFilters):
   !filters.countries?.length || filters.countries.some((wanted) => countries.includes(wanted));
 
 export const hasFilters = (filters: CatalogFilters): boolean =>
-  Boolean(filters.years?.length || filters.genres?.length || filters.countries?.length);
+  Boolean(filters.years?.length || filters.genres?.length || filters.countries?.length || filters.anime);
 
 /** One year asked for exactly, which TMDB can filter on itself. */
 export const exactYear = (filters: CatalogFilters): number | undefined => {
@@ -116,7 +118,7 @@ const uniqueSorted = (values: string[], keyOf: (value: string) => string): strin
 };
 
 /** Merges the years, drops repeats and empty lists and sorts the rest, so equal filters share a cache key. */
-export const tidyFilters = ({ years = [], genres = [], countries = [] }: CatalogFilters): CatalogFilters => {
+export const tidyFilters = ({ years = [], genres = [], countries = [], anime }: CatalogFilters): CatalogFilters => {
   const spans = mergeYears(years);
   const genreList = uniqueSorted(genres, normalize);
   const countryList = uniqueSorted(countries, (code) => code);
@@ -125,6 +127,7 @@ export const tidyFilters = ({ years = [], genres = [], countries = [] }: Catalog
     ...(spans.length ? { years: spans } : {}),
     ...(genreList.length ? { genres: genreList } : {}),
     ...(countryList.length ? { countries: countryList } : {}),
+    ...(anime ? { anime: true } : {}),
   };
 };
 
@@ -134,4 +137,6 @@ export const filtersKey = (filters: CatalogFilters): string =>
     `y:${(filters.years ?? []).map(({ from, to }) => `${from ?? ''}-${to ?? ''}`).join(',')}`,
     `g:${(filters.genres ?? []).map(normalize).join(',')}`,
     `c:${(filters.countries ?? []).join(',')}`,
+    // Left out when off, so keys made before anime existed still match.
+    ...(filters.anime ? ['a:1'] : []),
   ].join('|');

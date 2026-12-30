@@ -23,6 +23,28 @@ describe('genres on browse pages', () => {
     expect(page?.crew[0]?.item.genres).toEqual(['Action', 'Science Fiction']);
   });
 
+  it('marks a person’s anime credits from their genre ids and language', () => {
+    const page = mapPersonPage(
+      {
+        id: 1255,
+        name: 'Kana Hanazawa',
+        combined_credits: {
+          cast: [
+            { id: 372058, media_type: 'movie', title: 'Your Name.', release_date: '2016-08-26', genre_ids: [16, 10749], original_language: 'ja', origin_country: ['JP'], character: 'Mitsuha', popularity: 80 },
+            { id: 1396, media_type: 'tv', name: 'Live Action', first_air_date: '2010-01-01', genre_ids: [18], original_language: 'ja', origin_country: ['JP'], character: 'Aoi', popularity: 40 },
+          ],
+          crew: [],
+        },
+      },
+      'https://image.tmdb.org/t/p',
+    );
+
+    expect(page?.acting.map((credit) => [credit.item.id, credit.item.anime ?? false])).toEqual([
+      ['tmm_372058', true],
+      ['tmt_1396', false],
+    ]);
+  });
+
   it('gives an artist’s releases their top genres', () => {
     const page = mapMbArtistPage(
       { id: 'a74b1b7f-71a5-4011-9441-d0b5e4122711', name: 'Radiohead' },

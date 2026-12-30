@@ -24,10 +24,10 @@ import { ChipRow } from '@/components/ui/chip-row';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { useColors } from '@/context/tone-context';
 import { SIZES, SPACING, TYPOGRAPHY } from '@/theme';
-import type { MediaKind } from '@/types';
+import type { MediaCategory } from '@/types';
 
 type CatalogFilterPanelProps = {
-  kind: MediaKind | 'all';
+  kind: MediaCategory | 'all';
   filters: CatalogFilters;
   onFilters: (filters: CatalogFilters) => void;
 };

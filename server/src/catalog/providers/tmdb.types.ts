@@ -24,7 +24,9 @@ export type TmdbMovieDetails = {
   title?: string;
   release_date?: string;
   runtime?: number | null;
-  genres?: { name?: string }[];
+  genres?: { id?: number; name?: string }[];
+  /** ISO 639-1 code of the language it was made in, such as ja. */
+  original_language?: string;
   poster_path?: string | null;
   origin_country?: string[];
   production_countries?: { iso_3166_1?: string }[];
@@ -44,7 +46,9 @@ export type TmdbShowDetails = {
   seasons?: { season_number?: number; episode_count?: number; name?: string; air_date?: string | null }[];
   networks?: { name?: string }[];
   created_by?: { id?: number; name?: string }[];
-  genres?: { name?: string }[];
+  genres?: { id?: number; name?: string }[];
+  /** ISO 639-1 code of the language it was made in, such as ja. */
+  original_language?: string;
   poster_path?: string | null;
   origin_country?: string[];
   production_countries?: { iso_3166_1?: string }[];
@@ -64,6 +68,7 @@ export type TmdbPersonCredit = {
   adult?: boolean;
   genre_ids?: number[];
   origin_country?: string[];
+  original_language?: string;
   character?: string;
   episode_count?: number;
   job?: string;

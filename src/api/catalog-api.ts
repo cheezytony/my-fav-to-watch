@@ -1,4 +1,4 @@
-import type { ApiEnvelope, MediaItem, MediaKind } from '@/types';
+import type { ApiEnvelope, MediaCategory, MediaItem, MediaKind } from '@/types';
 import { type CatalogFilters, COUNTRY_PATTERN, filterParams, MUSIC_GENRES, SCREEN_GENRES } from './catalog-filters';
 import { api } from './client';
 import { coverStyle, stringList } from './cover-style';
@@ -18,7 +18,8 @@ const ID_PATTERN = /^(tmm|tmt|mba|mbt|ita|itt)_[A-Za-z0-9-]{1,36}$/;
 const IMAGE_PATTERN =
   /^https:\/\/(image\.tmdb\.org\/t\/p\/w\d+\/[\w.-]+|coverartarchive\.org\/release-group\/[0-9a-f-]{36}\/front-\d+|is\d-ssl\.mzstatic\.com\/image\/thumb\/[\w./-]+\/\d+x\d+bb\.(jpg|png))$/;
 
-export type CatalogKindQuery = MediaKind | 'all';
+/** A kind, anime (films and shows that are anime) or everything. */
+export type CatalogKindQuery = MediaCategory | 'all';
 
 export type CatalogApiResult = { items: MediaItem[]; attribution?: string };
 
@@ -60,6 +61,7 @@ export const toCatalogItem = (raw: unknown): MediaItem | null => {
     year: data.year,
     genres: stringList(data.genres)?.slice(0, 3) ?? [],
     ...(country ? { country } : {}),
+    ...(data.anime === true && (data.kind === 'movie' || data.kind === 'show') ? { anime: true } : {}),
     ...coverStyle(id),
     detail: text(data.detail, 40) ?? '',
     ...(imageUrl ? { imageUrl } : {}),

@@ -117,4 +117,17 @@ describe('CatalogSearch filters', () => {
 
     expect(screen.getByText('Filtered to 1990s, 2010s · Crime, Drama +1 · Japan')).toBeTruthy();
   });
+
+  it('offers Anime beside the kinds and searches it when picked', async () => {
+    const onKind = jest.fn();
+
+    await render(
+      <CatalogSearch query="" onQuery={() => undefined} kind="all" onKind={onKind} filters={{}} onFilters={() => undefined} />,
+    );
+    await fireEvent.press(screen.getByText('Anime'));
+
+    expect(onKind).toHaveBeenCalledWith('anime');
+    expect(screen.getByText('Movies')).toBeTruthy();
+    expect(screen.getByText('Tracks')).toBeTruthy();
+  });
 });

@@ -1,5 +1,6 @@
 import type { MediaItem } from '@/types';
-import { itemByline } from '../kind-meta';
+import { categoriesOf, inCategory } from '@/features/media/categories';
+import { badgeMeta, itemByline } from '../kind-meta';
 
 const base: MediaItem = {
   id: 'item_x',
@@ -25,5 +26,19 @@ describe('itemByline', () => {
   it('falls back to the creator when credits are missing', () => {
     expect(itemByline(base)).toBe('Denis Villeneuve');
     expect(itemByline({ ...base, kind: 'show', creator: 'FX', cast: ['Jeremy Allen White'] })).toBe('FX');
+  });
+});
+
+describe('anime', () => {
+  it('badges anime as Anime and everything else by its kind', () => {
+    expect(badgeMeta({ kind: 'show', anime: true }).label).toBe('Anime');
+    expect(badgeMeta({ kind: 'movie' }).label).toBe('Movie');
+  });
+
+  it('puts an anime title in its kind and in anime', () => {
+    expect(categoriesOf({ ...base, anime: true })).toEqual(['movie', 'anime']);
+    expect(categoriesOf(base)).toEqual(['movie']);
+    expect(inCategory({ ...base, anime: true }, 'anime')).toBe(true);
+    expect(inCategory(base, 'anime')).toBe(false);
   });
 });

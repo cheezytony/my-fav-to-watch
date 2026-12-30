@@ -7,6 +7,7 @@ import { TimestampedEntity } from '../database/base.entity.js';
  */
 @Entity('media_items')
 @Check('media_items_kind_check', `"kind" IN ('movie', 'show', 'album', 'track')`)
+@Check('media_items_anime_kind_check', `NOT "anime" OR "kind" IN ('movie', 'show')`)
 export class MediaItemEntity extends TimestampedEntity {
   /** The catalog id, such as tmm_603 or ita_1440857781. */
   @PrimaryColumn({ type: 'varchar', length: 48 })
@@ -35,6 +36,10 @@ export class MediaItemEntity extends TimestampedEntity {
 
   @Column({ type: 'varchar', length: 2, nullable: true })
   country!: string | null;
+
+  /** Anime films and shows: animated and Japanese. A category across kinds, not a kind of its own. */
+  @Column({ type: 'boolean', default: false })
+  anime!: boolean;
 
   @Column({ type: 'varchar', length: 40, default: '' })
   detail!: string;

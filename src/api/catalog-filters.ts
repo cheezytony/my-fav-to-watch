@@ -1,4 +1,4 @@
-import type { MediaItem, MediaKind } from '@/types';
+import type { MediaCategory, MediaItem } from '@/types';
 
 /** A span of release years. Either end may be open: { to: 1979 } is everything up to 1979. */
 export type YearSpan = { from?: number; to?: number };
@@ -103,9 +103,9 @@ export const COUNTRY_NAMES: Record<string, string> = {
 
 export const COUNTRY_PATTERN = /^[A-Z]{2}$/;
 
-/** Genres worth offering for a kind filter: screen genres for films and shows, music genres for albums and tracks. */
-export const genresFor = (kind: MediaKind | 'all'): string[] => {
-  if (kind === 'movie' || kind === 'show') {
+/** Genres worth offering for a kind filter: screen genres for films, shows and anime, music genres for albums and tracks. */
+export const genresFor = (kind: MediaCategory | 'all'): string[] => {
+  if (kind === 'movie' || kind === 'show' || kind === 'anime') {
     return SCREEN_GENRES;
   }
 

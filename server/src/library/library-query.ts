@@ -1,4 +1,4 @@
-import type { CatalogKind } from '../catalog/catalog-item.js';
+import type { CatalogCategory } from '../catalog/catalog-item.js';
 import type { YearSpan } from '../catalog/catalog-filters.js';
 import type { EntryStatus } from './library-entry.entity.js';
 
@@ -23,7 +23,8 @@ export const DEFAULT_ORDER: Record<LibrarySort, SortOrder> = {
  * of each list that is set, and every list that is set. Ratings run 0 to 5, where 0 is not rated.
  */
 export type LibraryFilters = {
-  kinds?: CatalogKind[];
+  /** Kinds and anime. Anime overlaps movie and show: an anime film passes "movie" and "anime" alike. */
+  kinds?: CatalogCategory[];
   statuses?: EntryStatus[];
   ratings?: number[];
   years?: YearSpan[];

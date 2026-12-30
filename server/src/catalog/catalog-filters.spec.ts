@@ -44,6 +44,14 @@ describe('catalog filters', () => {
     );
   });
 
+  it('keeps the anime filter only when it is on, and keys it apart', () => {
+    expect(tidyFilters({ anime: true, genres: [] })).toEqual({ anime: true });
+    expect(tidyFilters({ anime: false })).toEqual({});
+    expect(hasFilters({ anime: true })).toBe(true);
+    expect(filtersKey(tidyFilters({ anime: false }))).toBe(filtersKey({}));
+    expect(filtersKey(tidyFilters({ anime: true }))).not.toBe(filtersKey({}));
+  });
+
   it('joins year spans that overlap or touch, and keeps the others apart', () => {
     expect(
       mergeYears([

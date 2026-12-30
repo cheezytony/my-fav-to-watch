@@ -11,7 +11,8 @@ export { FILTER_YEARS };
 const trimmed = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value;
 
-export const SEARCH_KINDS = ['all', ...CATALOG_KINDS] as const;
+/** "anime" searches films and shows and keeps only anime. */
+export const SEARCH_KINDS = ['all', ...CATALOG_KINDS, 'anime'] as const;
 
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
