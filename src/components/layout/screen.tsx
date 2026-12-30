@@ -15,6 +15,7 @@ import { MeshBackground } from './mesh-background';
 import { type ScreenScroll, ScreenScrollContext } from './screen-scroll';
 import { WebPullIndicator } from './web-pull-indicator';
 import { FadeIn } from '@/components/motion/fade-in';
+import { Presence } from '@/components/motion/presence';
 
 type ScreenProps = {
   children: ReactNode;
@@ -96,7 +97,10 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
         ) : (
           <View style={[styles.fill, frame.style, { paddingBottom: bottomPad }]}>{children}</View>
         )}
-        {footer ? <FadeIn style={[frame.style, { paddingBottom: insets.bottom + tabBarRoom + SPACING.lg }]}>{footer}</FadeIn> : null}
+        {/* A footer, such as the bar of picked titles, rises into place and folds away, and glides as it grows or shrinks. */}
+        <Presence show={Boolean(footer)}>
+          <FadeIn style={[frame.style, { paddingBottom: insets.bottom + tabBarRoom + SPACING.lg }]}>{footer}</FadeIn>
+        </Presence>
       </View>
     </ContentFrameContext.Provider>
   );

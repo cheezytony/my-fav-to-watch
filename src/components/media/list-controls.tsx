@@ -2,6 +2,9 @@ import { ArrowDownUp, SlidersHorizontal } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { COUNTRY_NAMES, MAX_FILTER_VALUES, type YearSpan } from '@/api/catalog-filters';
+import { AutoSize } from '@/components/motion/auto-size';
+import { Presence } from '@/components/motion/presence';
+import { COLOR_FADE } from '@/components/motion/transitions';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { ChipRow } from '@/components/ui/chip-row';
@@ -107,17 +110,19 @@ export const ListControls = ({
           />,
         ]}
       </ChipRow>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={count ? `Filter ${subject}, ${count} picked` : `Filter ${subject}`}
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen((was) => !was)}
-        style={[styles.toggle, (open || count > 0) && styles.toggleActive]}
-      >
-        <SlidersHorizontal size={16} color={COLORS.text.primary} />
-        <AppText variant="label">{count ? `Filters · ${count}` : 'Filters'}</AppText>
-      </PressableScale>
-      {open ? (
+      <AutoSize axis="width" fill style={styles.toggleSlot}>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={count ? `Filter ${subject}, ${count} picked` : `Filter ${subject}`}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((was) => !was)}
+          style={[styles.toggle, COLOR_FADE, (open || count > 0) && styles.toggleActive]}
+        >
+          <SlidersHorizontal size={16} color={COLORS.text.primary} />
+          <AppText variant="label">{count ? `Filters · ${count}` : 'Filters'}</AppText>
+        </PressableScale>
+      </AutoSize>
+      <Presence show={open} gap={SPACING.sm}>
         <View style={styles.panel}>
           {offers('kind') ? (
             <ChipRow label="Type">
@@ -192,23 +197,23 @@ export const ListControls = ({
               ))}
             </ChipRow>
           ) : null}
-          {count > 0 ? (
+          <Presence show={count > 0} gap={SPACING.md}>
             <PressableScale accessibilityRole="button" onPress={() => setFilters({})} style={styles.clear}>
               <AppText variant="label" color={COLORS.action.active}>
                 Clear filters
               </AppText>
             </PressableScale>
-          ) : null}
+          </Presence>
         </View>
-      ) : null}
+      </Presence>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   stack: { gap: SPACING.sm },
+  toggleSlot: { alignSelf: 'flex-start' },
   toggle: {
-    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,

@@ -1,6 +1,7 @@
 import { ListChecks } from 'lucide-react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { AutoSize } from '@/components/motion/auto-size';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
@@ -10,36 +11,46 @@ import { COLORS, SIZES, SPACING } from '@/theme';
 import type { MediaItem } from '@/types';
 import { PickedStrip } from './picked-strip';
 
-/** Starts picking rows in a list, or ends it. Ending lets the picks go. */
+/**
+ * Starts picking rows in a list, or ends it. Ending lets the picks go. Its width glides between Select and
+ * Done, so a search field beside it grows and shrinks smoothly.
+ */
 export const SelectToggle = <T,>({ selection, what = 'titles' }: { selection: Selection<T>; what?: string }): ReactElement => (
-  <Button
-    label={selection.selecting ? 'Done' : 'Select'}
-    tone={selection.selecting ? 'negative' : 'light'}
-    size="md"
-   
-    icon={selection.selecting ? undefined : <ListChecks size={18} color={COLORS.text.primary} />}
-    accessibilityLabel={selection.selecting ? `Done picking ${what}` : `Pick several ${what}`}
-    onPress={() => selection.setSelecting(!selection.selecting)}
-  />
+  <AutoSize axis="width" fill>
+    {(stretched) => (
+      <Button
+        label={selection.selecting ? 'Done' : 'Select'}
+        tone={selection.selecting ? 'negative' : 'light'}
+        size="md"
+        fullWidth={stretched}
+        icon={selection.selecting ? undefined : <ListChecks size={18} color={COLORS.text.primary} />}
+        accessibilityLabel={selection.selecting ? `Done picking ${what}` : `Pick several ${what}`}
+        onPress={() => selection.setSelecting(!selection.selecting)}
+      />
+    )}
+  </AutoSize>
 );
 
-/** While picking: picks every row shown, or lets them all go. */
-export const SelectAllToggle = <T,>({ selection, rows }: { selection: Selection<T>; rows: readonly T[] }): ReactElement | null => {
-  if (!selection.selecting || rows.length < 2) {
-    return null;
-  }
-
-  const every = selection.allPicked(rows);
+/** While picking: picks every row shown, or lets them all go. Slides in and out, and glides between its labels. */
+export const SelectAllToggle = <T,>({ selection, rows }: { selection: Selection<T>; rows: readonly T[] }): ReactElement => {
+  const shown = selection.selecting && rows.length >= 2;
+  const every = shown && selection.allPicked(rows);
 
   return (
-    <Button
-      label={every ? 'Unselect all' : `Select all ${rows.length}`}
-      tone="ghost"
-      size="md"
-     
-      disabled={!every && selection.full}
-      onPress={() => selection.toggleAll(rows)}
-    />
+    <AutoSize axis="width" fill>
+      {(stretched) =>
+        shown ? (
+          <Button
+            label={every ? 'Unselect all' : `Select all ${rows.length}`}
+            tone="ghost"
+            size="md"
+            fullWidth={stretched}
+            disabled={!every && selection.full}
+            onPress={() => selection.toggleAll(rows)}
+          />
+        ) : null
+      }
+    </AutoSize>
   );
 };
 

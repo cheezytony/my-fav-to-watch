@@ -1,7 +1,10 @@
 import { ChevronDown } from 'lucide-react-native';
-import { type ReactElement, type ReactNode, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { BrowseList } from '@/components/media/browse-rows';
+import { Presence } from '@/components/motion/presence';
+import { SIZE_TIMING } from '@/components/motion/transitions';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { PressableScale } from '@/components/ui/pressable-scale';
@@ -23,10 +26,29 @@ type CollapsibleListProps<T> = {
   noun?: string;
 };
 
+/** The heading's chevron turns smoothly between pointing down (open) and right (folded). */
+const Chevron = ({ open }: { open: boolean }): ReactElement => {
+  const reduceMotion = useReducedMotion();
+  const turn = useSharedValue(open ? 0 : -90);
+
+  useEffect(() => {
+    turn.set(reduceMotion ? (open ? 0 : -90) : withTiming(open ? 0 : -90, SIZE_TIMING));
+  }, [open, reduceMotion, turn]);
+
+  const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
+
+  return (
+    <Animated.View style={[styles.chevron, turnStyle]}>
+      <ChevronDown size={20} color={COLORS.text.secondary} />
+    </Animated.View>
+  );
+};
+
 /**
  * A list under a heading that can fold away, show a preview of about five rows, or show every row.
  * Pressing the heading folds or unfolds it, back to the preview or the whole list, whichever was
- * open last; the button under it moves between the preview and the whole list.
+ * open last; the button under it moves between the preview and the whole list. Folding, unfolding and
+ * growing or shrinking between the preview and the whole list all glide, so the rest of the page slides along.
  */
 export const CollapsibleList = <T,>({
   title,
@@ -67,9 +89,7 @@ export const CollapsibleList = <T,>({
           style={styles.toggle}
           onPress={toggle}
         >
-          <View style={[styles.chevron, !open && styles.chevronFolded]}>
-            <ChevronDown size={20} color={COLORS.text.secondary} />
-          </View>
+          <Chevron open={open} />
           <AppText variant="subheading" numberOfLines={1} style={styles.title}>
             {title}
           </AppText>
@@ -79,16 +99,20 @@ export const CollapsibleList = <T,>({
         </PressableScale>
         {right}
       </View>
-      {open ? <BrowseList>{shown.map((item, index) => renderRow(item, index, index === 0))}</BrowseList> : null}
-      {resize ? (
-        <Button
-          label={resize.label}
-          tone="light"
-          size="md"
-          accessibilityLabel={resize.to === 'expanded' ? `Show all ${items.length} ${noun}` : `Show only the first ${previewRows} ${noun}`}
-          onPress={() => resizeTo(resize.to)}
-        />
-      ) : null}
+      <Presence show={open} gap={SPACING.sm}>
+        <BrowseList>{shown.map((item, index) => renderRow(item, index, index === 0))}</BrowseList>
+      </Presence>
+      <Presence show={resize !== null} gap={SPACING.sm}>
+        {resize ? (
+          <Button
+            label={resize.label}
+            tone="light"
+            size="md"
+            accessibilityLabel={resize.to === 'expanded' ? `Show all ${items.length} ${noun}` : `Show only the first ${previewRows} ${noun}`}
+            onPress={() => resizeTo(resize.to)}
+          />
+        ) : null}
+      </Presence>
     </View>
   );
 };
@@ -98,6 +122,5 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, marginTop: SPACING.sm, minHeight: 36 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, flexShrink: 1, paddingVertical: SPACING.xs },
   chevron: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
-  chevronFolded: { transform: [{ rotate: '-90deg' }] },
   title: { flexShrink: 1 },
 });

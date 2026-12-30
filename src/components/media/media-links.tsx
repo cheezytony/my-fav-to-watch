@@ -3,6 +3,7 @@ import { type ReactElement, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { countryName, type ListenLink, type WatchLinks, WATCH_OFFER_KINDS, type WatchOfferKind, type WatchProvider } from '@/api/links-api';
 import { FadeIn } from '@/components/motion/fade-in';
+import { Presence } from '@/components/motion/presence';
 import { ChipRowSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
@@ -106,7 +107,7 @@ const WatchSection = ({ item, links, onRegion }: WatchSectionProps): ReactElemen
           </AppText>
         </PressableScale>
       </View>
-      {picking ? (
+      <Presence show={picking} gap={SPACING.sm}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.regions}>
           {orderRegions(links.regions.includes(links.region) ? links.regions : [links.region, ...links.regions], links.region).map((code) => (
             <Chip
@@ -120,7 +121,7 @@ const WatchSection = ({ item, links, onRegion }: WatchSectionProps): ReactElemen
             />
           ))}
         </ScrollView>
-      ) : null}
+      </Presence>
       {groups.length ? (
         groups.map((kind) => (
           <View key={kind} style={styles.group}>

@@ -66,7 +66,7 @@ export const SheetContainer = ({ title, subtitle, children, dismissible = true, 
       </View>
     ) : null,
     children,
-  ]);
+  ], { gap: SPACING.lg });
 
   return (
     <View style={[styles.outer, wide && styles.outerWide, isFixed ? { height: limit } : { maxHeight: limit }]}>

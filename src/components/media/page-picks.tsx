@@ -3,6 +3,7 @@ import { ListChecks, ListPlus, Plus } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { rememberItems } from '@/api/item-memory';
+import { AutoSize } from '@/components/motion/auto-size';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { GlassSurface } from '@/components/ui/glass-surface';
@@ -17,36 +18,43 @@ import type { MediaItem } from '@/types';
 import { statusLabel } from './kind-meta';
 import { PickedStrip } from './picked-strip';
 
-/** Starts picking titles on the page, or ends it. Picks stay after Done, until Clear. */
+/** Starts picking titles on the page, or ends it. Picks stay after Done, until Clear. Its width glides between labels. */
 export const SelectButton = ({ picks, label = 'Select' }: { picks: PagePicks; label?: string }): ReactElement => (
-  <Button
-    label={picks.selecting ? 'Done' : label}
-    tone={picks.selecting ? 'negative' : 'light'}
-    size="md"
-   
-    icon={picks.selecting ? undefined : <ListChecks size={18} color={COLORS.text.primary} />}
-    accessibilityLabel={picks.selecting ? 'Done picking titles' : 'Pick several titles to add'}
-    onPress={() => picks.setSelecting(!picks.selecting)}
-  />
+  <AutoSize axis="width" fill>
+    {(stretched) => (
+      <Button
+        label={picks.selecting ? 'Done' : label}
+        tone={picks.selecting ? 'negative' : 'light'}
+        size="md"
+        fullWidth={stretched}
+        icon={picks.selecting ? undefined : <ListChecks size={18} color={COLORS.text.primary} />}
+        accessibilityLabel={picks.selecting ? 'Done picking titles' : 'Pick several titles to add'}
+        onPress={() => picks.setSelecting(!picks.selecting)}
+      />
+    )}
+  </AutoSize>
 );
 
-/** Over a list while picking: picks every title in it, or lets them all go. */
-export const PickAllButton = ({ picks, items, noun = 'all' }: { picks: PagePicks; items: readonly MediaItem[]; noun?: string }): ReactElement | null => {
-  if (!picks.selecting || items.length < 2) {
-    return null;
-  }
-
-  const every = picks.allPicked(items);
+/** Over a list while picking: picks every title in it, or lets them all go. Slides in and out beside the heading. */
+export const PickAllButton = ({ picks, items, noun = 'all' }: { picks: PagePicks; items: readonly MediaItem[]; noun?: string }): ReactElement => {
+  const shown = picks.selecting && items.length >= 2;
+  const every = shown && picks.allPicked(items);
 
   return (
-    <Button
-      label={every ? 'Unselect all' : `Select ${noun}`}
-      tone="ghost"
-      size="md"
-     
-      disabled={!every && picks.full}
-      onPress={() => picks.toggleAll(items)}
-    />
+    <AutoSize axis="width" fill>
+      {(stretched) =>
+        shown ? (
+          <Button
+            label={every ? 'Unselect all' : `Select ${noun}`}
+            tone="ghost"
+            size="md"
+            fullWidth={stretched}
+            disabled={!every && picks.full}
+            onPress={() => picks.toggleAll(items)}
+          />
+        ) : null
+      }
+    </AutoSize>
   );
 };
 

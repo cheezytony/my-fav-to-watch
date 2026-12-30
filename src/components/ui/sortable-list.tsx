@@ -1,13 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { GripVertical } from 'lucide-react-native';
-import { type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { type ComponentProps, type ReactElement, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type AccessibilityActionEvent, type LayoutChangeEvent, Platform, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { type SharedValue, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useScreenScroll } from '@/components/layout/screen-scroll';
-import { COLORS, SIZES } from '@/theme';
+import { APPEAR, DISAPPEAR, SLIDE } from '@/components/motion/transitions';
+import { COLORS, MOTION, SIZES } from '@/theme';
 import { clampTravel, landingIndex, landingTravel, type Slot } from './sortable-math';
 
 /** Everything a drag shares between the rows, on the UI thread. */
@@ -40,7 +41,9 @@ const boundedTravel = (state: DragState, index: number): number => {
   return clampTravel(state.slots.get(), index, state.travel.get() + state.scroll.get() - state.scrollStart.get());
 };
 
-type RowProps = {
+type RowMotion = Pick<ComponentProps<typeof Animated.View>, 'entering' | 'exiting' | 'layout'>;
+
+type RowProps = RowMotion & {
   index: number;
   count: number;
   state: DragState;
@@ -56,7 +59,24 @@ type RowProps = {
   children: ReactNode;
 };
 
-const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyle, onLayoutSlot, onBegin, onSpeed, onRelease, onStep, children }: RowProps): ReactElement => {
+const SortableRow = ({
+  index,
+  count,
+  state,
+  enabled,
+  handleLabel,
+  edges,
+  rowStyle,
+  onLayoutSlot,
+  onBegin,
+  onSpeed,
+  onRelease,
+  onStep,
+  entering,
+  exiting,
+  layout,
+  children,
+}: RowProps): ReactElement => {
   const position = useSharedValue(index);
   const speed = useSharedValue(0);
   /** Where the press began. Travel counts from here, since the pan's own translation can skip what moved before it took over. */
@@ -185,6 +205,9 @@ const SortableRow = ({ index, count, state, enabled, handleLabel, edges, rowStyl
 
   return (
     <Animated.View
+      entering={entering}
+      exiting={exiting}
+      layout={layout}
       style={[styles.row, rowStyle, animatedStyle]}
       onLayout={(event: LayoutChangeEvent) => onLayoutSlot(index, { y: event.nativeEvent.layout.y, height: event.nativeEvent.layout.height })}
     >
@@ -228,6 +251,9 @@ type SortableListProps<T> = {
  * Rows that can be dragged into a new order by the handle at their right, by touch or mouse. Near the
  * top or bottom of the screen the drag scrolls the screen along. Screen readers move a row one place at
  * a time with the handle's Move up and Move down actions.
+ *
+ * A row that is added fades in, a row that is taken out fades away, and the rows around it slide to close
+ * or open the space. A dropped row is already where it lands, so that one change doesn't slide.
  */
 export const SortableList = <T,>({ data, keyOf, renderItem, onMove, enabled = true, handleLabel, rowStyle }: SortableListProps<T>): ReactElement => {
   const screenScroll = useScreenScroll();
@@ -250,8 +276,16 @@ export const SortableList = <T,>({ data, keyOf, renderItem, onMove, enabled = tr
   const frame = useRef<number | null>(null);
   const fallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const order = data.map(keyOf).join('\n');
+  // Rows only fade in when they arrive after the list first draws.
+  const [drawn, setDrawn] = useState(false);
+  // True from a drop until its new order has drawn, so the dropped rows don't slide a second time.
+  const [dropping, setDropping] = useState(false);
 
   onMoveRef.current = onMove;
+
+  useEffect(() => {
+    setDrawn(true);
+  }, []);
 
   const reset = (): void => {
     if (fallbackTimer.current) {
@@ -270,6 +304,16 @@ export const SortableList = <T,>({ data, keyOf, renderItem, onMove, enabled = tr
     reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order]);
+
+  useEffect(() => {
+    if (!dropping) {
+      return undefined;
+    }
+
+    const frameId = requestAnimationFrame(() => setDropping(false));
+
+    return () => cancelAnimationFrame(frameId);
+  }, [dropping, order]);
 
   useAnimatedReaction(
     () => {
@@ -329,6 +373,7 @@ export const SortableList = <T,>({ data, keyOf, renderItem, onMove, enabled = tr
       return;
     }
 
+    setDropping(true);
     onMoveRef.current(from, to);
     // If the order never arrives, as when saving fails and nothing changes, let the rows go anyway.
     fallbackTimer.current = setTimeout(reset, 2000);
@@ -340,10 +385,15 @@ export const SortableList = <T,>({ data, keyOf, renderItem, onMove, enabled = tr
     state.slots.set([...slots.current]);
   };
 
+  const slides = !dropping && data.length <= MOTION.layout.maxSlidingRows;
+
   return (
     <View>
       {data.map((item, index) => (
         <SortableRow
+          entering={drawn ? APPEAR : undefined}
+          exiting={data.length <= MOTION.layout.maxSlidingRows ? DISAPPEAR : undefined}
+          layout={slides ? SLIDE : undefined}
           key={keyOf(item)}
           index={index}
           count={data.length}
