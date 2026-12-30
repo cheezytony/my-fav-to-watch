@@ -1,6 +1,7 @@
 import { useField, useFormikContext } from 'formik';
 import { cloneElement, type ReactElement, type Ref, useCallback, useId } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Presence } from '@/components/motion/presence';
 import { AppText } from '@/components/ui/app-text';
 import { useColors } from '@/context/tone-context';
 import { SPACING } from '@/theme';
@@ -73,14 +74,18 @@ export const FormField = <T,>({ name, label, hint, input }: FormFieldProps<T>): 
         onSubmitEditing: () => focus.focusNext(name),
         disabled: isSubmitting,
       })}
-      {showError ? (
+      {/* An error unfolds under the input and folds away once fixed, instead of shoving the form down. */}
+      <Presence show={showError} gap={SPACING.xs}>
         <AppText variant="caption" color={colors.text.accent} accessibilityLiveRegion="polite">
           {error}
         </AppText>
-      ) : hint ? (
-        <AppText variant="caption" color={colors.text.muted}>
-          {hint}
-        </AppText>
+      </Presence>
+      {hint ? (
+        <Presence show={!showError} gap={SPACING.xs}>
+          <AppText variant="caption" color={colors.text.muted}>
+            {hint}
+          </AppText>
+        </Presence>
       ) : null}
     </View>
   );

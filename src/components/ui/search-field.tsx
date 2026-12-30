@@ -1,6 +1,8 @@
 import { Search, X } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { APPEAR, DISAPPEAR } from '@/components/motion/transitions';
 import { COLORS, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
 import { PressableScale } from './pressable-scale';
 
@@ -12,7 +14,7 @@ type SearchFieldProps = {
   accessibilityLabel: string;
 };
 
-/** A rounded search box with a clear button once something is typed. */
+/** A rounded search box with a clear button that fades in once something is typed. */
 export const SearchField = ({ value, onChange, placeholder, accessibilityLabel }: SearchFieldProps): ReactElement => (
   <View style={styles.box}>
     <Search size={18} color={COLORS.text.muted} />
@@ -28,9 +30,11 @@ export const SearchField = ({ value, onChange, placeholder, accessibilityLabel }
       style={styles.input}
     />
     {value ? (
-      <PressableScale accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => onChange('')}>
-        <X size={18} color={COLORS.text.muted} />
-      </PressableScale>
+      <Animated.View entering={APPEAR} exiting={DISAPPEAR}>
+        <PressableScale accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => onChange('')}>
+          <X size={18} color={COLORS.text.muted} />
+        </PressableScale>
+      </Animated.View>
     ) : null}
   </View>
 );

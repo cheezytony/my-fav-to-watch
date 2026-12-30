@@ -2,6 +2,7 @@ import { Search, SlidersHorizontal } from 'lucide-react-native';
 import { useState, type ReactElement } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { activeFilterCount, type CatalogFilters } from '@/api/catalog-filters';
+import { Presence } from '@/components/motion/presence';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { useColors } from '@/context/tone-context';
@@ -64,20 +65,22 @@ export const CatalogSearch = ({ query, onQuery, kind, onKind, filters, onFilters
           onPress={() => setShowFilters((open) => !open)}
         />
       </View>
-      {showFilters ? <CatalogFilterPanel kind={kind} filters={filters} onFilters={onFilters} /> : null}
-      {!showFilters && count ? (
+      <Presence show={showFilters} gap={SPACING.sm}>
+        <CatalogFilterPanel kind={kind} filters={filters} onFilters={onFilters} />
+      </Presence>
+      <Presence show={!showFilters && Boolean(count)} gap={SPACING.sm}>
         <AppText variant="caption" color={colors.text.secondary}>
           {`Filtered to ${describeFilters(filters)}`}
         </AppText>
-      ) : null}
-      {sourceLabel && (query.trim() || count) ? (
+      </Presence>
+      <Presence show={Boolean(sourceLabel && (query.trim() || count))} gap={SPACING.sm}>
         <View style={styles.live} accessibilityLiveRegion="polite">
           <View style={[styles.dot, { backgroundColor: colors.action.positive }]} />
           <AppText variant="caption" color={colors.text.secondary} style={styles.liveText}>
             {sourceLabel}
           </AppText>
         </View>
-      ) : null}
+      </Presence>
     </View>
   );
 };

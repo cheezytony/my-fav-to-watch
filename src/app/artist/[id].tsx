@@ -34,7 +34,7 @@ const ReleaseSection = ({ title, releases, artist, picks }: ReleaseSectionProps)
     title={title}
     items={releases}
     noun={title === 'EPs' ? title : title.toLowerCase()}
-    right={picks.selecting && releases.length > 1 ? <PickAllButton picks={picks} items={releases} noun={`all ${releases.length}`} /> : undefined}
+    right={<PickAllButton picks={picks} items={releases} noun={`all ${releases.length}`} />}
     renderRow={(release, _index, first) => (
       <TitleRow
         key={release.id}

@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
+import { COLOR_FADE } from '@/components/motion/transitions';
 import { useColors } from '@/context/tone-context';
 import { SIZES, SPACING } from '@/theme';
 import { AppText } from './app-text';
@@ -27,6 +28,7 @@ export const Chip = ({ label, selected = false, onPress, icon, color }: ChipProp
       disabled={!onPress}
       style={({ pressed }) => [
         styles.base,
+        COLOR_FADE,
         { backgroundColor: colors.bg.control, borderColor: colors.border.subtle },
         selected && { backgroundColor: fill, borderColor: fill },
         pressed && styles.pressed,

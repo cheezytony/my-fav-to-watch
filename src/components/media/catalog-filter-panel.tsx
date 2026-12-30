@@ -17,6 +17,7 @@ import {
   toggleYearSpan,
   type YearSpan,
 } from '@/api/catalog-filters';
+import { Presence } from '@/components/motion/presence';
 import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { ChipRow } from '@/components/ui/chip-row';
@@ -122,13 +123,13 @@ export const CatalogFilterPanel = ({ kind, filters, onFilters }: CatalogFilterPa
           />
         ))}
       </ChipRow>
-      {activeFilterCount(filters) > 0 ? (
+      <Presence show={activeFilterCount(filters) > 0} gap={SPACING.md}>
         <PressableScale accessibilityRole="button" onPress={clear} style={styles.clear}>
           <AppText variant="label" color={colors.action.active}>
             Clear filters
           </AppText>
         </PressableScale>
-      ) : null}
+      </Presence>
     </View>
   );
 };

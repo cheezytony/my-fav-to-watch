@@ -3,6 +3,7 @@ import { type ReactElement, useEffect, useMemo } from 'react';
 import { recallItems, rememberItems } from '@/api/item-memory';
 import { FormField, PosterPickerInput } from '@/components/form';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
+import { Presence } from '@/components/motion/presence';
 import { PosterGridSkeleton } from '@/components/skeletons';
 import { SkeletonGroup } from '@/components/ui/skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/state-views';
@@ -114,25 +115,33 @@ export const CatalogPickerField = ({
           onClear={() => setPicked([])}
         />
       ) : null}
-      {!isIdle && catalog.isLoading ? (
+      {/* Loading, error and empty states fold in and out, so the form around them doesn't jump as a search goes. */}
+      <Presence show={!isIdle && catalog.isLoading} gap={FIELD_GAP}>
         <SkeletonGroup label="Searching">
           <PosterGridSkeleton width={width} columns={columns} count={columns * 2} />
         </SkeletonGroup>
-      ) : null}
-      {!isIdle && catalog.isError ? <ErrorState message={catalog.error?.message ?? 'Search failed.'} onRetry={catalog.refetch} /> : null}
-      {isIdle && items.length === 0 && pickedIds.length === 0 ? (
+      </Presence>
+      <Presence show={!isIdle && catalog.isError} gap={FIELD_GAP}>
+        <ErrorState message={catalog.error?.message ?? 'Search failed.'} onRetry={catalog.refetch} />
+      </Presence>
+      <Presence show={isIdle && items.length === 0 && pickedIds.length === 0} gap={FIELD_GAP}>
         <EmptyState
           illustration={<EmptyShelfIllustration size={140} />}
           title="Search for a title"
           body="Type at least two letters of a film, show, album or track."
         />
-      ) : null}
-      {searched && results.length === 0 ? <EmptyState illustration={<EmptyShelfIllustration size={140} />} title={emptyTitle} body={emptyBody} /> : null}
+      </Presence>
+      <Presence show={searched && results.length === 0} gap={FIELD_GAP}>
+        <EmptyState illustration={<EmptyShelfIllustration size={140} />} title={emptyTitle} body={emptyBody} />
+      </Presence>
       {items.length > 0 ? <FormField name={name} label={label} input={<PosterPickerInput single={single} items={items} width={width} columns={columns} lockedIds={locked} lockedLabel={lockedLabel} max={max} />} /> : null}
       {searched ? <MoreResults catalog={catalog} /> : null}
     </>
   );
 };
+
+/** The gap the forms that hold this field put between their parts. */
+const FIELD_GAP = SPACING.lg;
 
 const styles = StyleSheet.create({
   more: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm },

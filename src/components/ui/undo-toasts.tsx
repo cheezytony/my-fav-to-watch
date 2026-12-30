@@ -3,6 +3,7 @@ import { type ReactElement, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { APPEAR, DISAPPEAR, SLIDE } from '@/components/motion/transitions';
 import { dismissNote, pressUndo, type UndoNote } from '@/features/undo/undo-notes';
 import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { useUndoNotes } from '@/hooks/use-undo-notes';
@@ -81,55 +82,58 @@ const DoneToast = ({ note }: { note: DoneNote }): ReactElement => {
   const what = note.label.body ? `${note.label.done}: ${note.label.body}` : note.label.done;
 
   return (
-    <Animated.View style={[styles.card, cardStyle]} accessibilityLabel={note.undoing ? `Undoing: ${what}` : `${what}. ${seconds} seconds to undo.`}>
-      <View style={styles.row}>
-        <View style={styles.timer} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <AppText variant="bodyStrong" color={TOAST_TEXT}>
-            {String(seconds)}
-          </AppText>
-        </View>
-        <View style={styles.text} accessibilityLiveRegion="polite">
-          <AppText variant="bodyStrong" color={TOAST_TEXT} numberOfLines={1}>
-            {note.label.done}
-          </AppText>
-          {note.label.body ? (
-            <AppText variant="caption" color={TOAST_SOFT} numberOfLines={1}>
-              {note.label.body}
+    // The outer view fades the pop-up out and slides it; the inner one runs its own countdown fade, so the two never fight.
+    <Animated.View exiting={DISAPPEAR} layout={SLIDE} style={styles.slot}>
+      <Animated.View style={[styles.card, cardStyle]} accessibilityLabel={note.undoing ? `Undoing: ${what}` : `${what}. ${seconds} seconds to undo.`}>
+        <View style={styles.row}>
+          <View style={styles.timer} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <AppText variant="bodyStrong" color={TOAST_TEXT}>
+              {String(seconds)}
             </AppText>
-          ) : null}
-        </View>
-        <PressableScale
-          pressScale={MOTION.press.scale.button}
-          accessibilityRole="button"
-          accessibilityLabel={`Undo: ${what}`}
-          accessibilityHint={`${seconds} seconds left.`}
-          accessibilityState={{ busy: note.undoing, disabled: note.undoing }}
-          disabled={note.undoing}
-          hitSlop={8}
-          onPress={() => void pressUndo(note.id)}
-          style={({ pressed }) => [styles.undo, pressed && styles.undoPressed]}
-        >
-          {note.undoing ? (
-            <ActivityIndicator size="small" color={COLORS.text.inverse} />
-          ) : (
-            <AppText variant="buttonSmall" color={COLORS.text.inverse}>
-              Undo
+          </View>
+          <View style={styles.text} accessibilityLiveRegion="polite">
+            <AppText variant="bodyStrong" color={TOAST_TEXT} numberOfLines={1}>
+              {note.label.done}
             </AppText>
-          )}
-        </PressableScale>
-      </View>
-      {reduceMotion ? null : (
-        <View style={styles.track}>
-          <Animated.View style={[styles.bar, barStyle]} />
+            {note.label.body ? (
+              <AppText variant="caption" color={TOAST_SOFT} numberOfLines={1}>
+                {note.label.body}
+              </AppText>
+            ) : null}
+          </View>
+          <PressableScale
+            pressScale={MOTION.press.scale.button}
+            accessibilityRole="button"
+            accessibilityLabel={`Undo: ${what}`}
+            accessibilityHint={`${seconds} seconds left.`}
+            accessibilityState={{ busy: note.undoing, disabled: note.undoing }}
+            disabled={note.undoing}
+            hitSlop={8}
+            onPress={() => void pressUndo(note.id)}
+            style={({ pressed }) => [styles.undo, pressed && styles.undoPressed]}
+          >
+            {note.undoing ? (
+              <ActivityIndicator size="small" color={COLORS.text.inverse} />
+            ) : (
+              <AppText variant="buttonSmall" color={COLORS.text.inverse}>
+                Undo
+              </AppText>
+            )}
+          </PressableScale>
         </View>
-      )}
+        {reduceMotion ? null : (
+          <View style={styles.track}>
+            <Animated.View style={[styles.bar, barStyle]} />
+          </View>
+        )}
+      </Animated.View>
     </Animated.View>
   );
 };
 
 /** A change, or its Undo, that the server refused. The screen shows what the server holds. Goes away by itself. */
 const FailedToast = ({ note }: { note: FailedNote }): ReactElement => (
-  <View style={[styles.card, styles.failed]} accessibilityRole="alert">
+  <Animated.View entering={APPEAR} exiting={DISAPPEAR} layout={SLIDE} style={[styles.card, styles.failed]} accessibilityRole="alert">
     <View style={styles.row}>
       <View style={styles.text} accessibilityLiveRegion="assertive">
         <AppText variant="bodyStrong" color={TOAST_TEXT} numberOfLines={1}>
@@ -150,22 +154,20 @@ const FailedToast = ({ note }: { note: FailedNote }): ReactElement => (
         <X size={SIZES.icon.sm} color={TOAST_TEXT} />
       </PressableScale>
     </View>
-  </View>
+  </Animated.View>
 );
 
 /**
  * The Undo pop-ups above everything else, near the bottom of the screen: one for each recent change
- * that can still be undone, and a note for any the server refused.
+ * that can still be undone, and a note for any the server refused. Each fades out as it goes, and the
+ * others slide to close the space.
  */
-export const UndoToasts = (): ReactElement | null => {
+export const UndoToasts = (): ReactElement => {
   const notes = useUndoNotes();
   const insets = useSafeAreaInsets();
   const { wide } = useScreenLayout();
 
-  if (notes.length === 0) {
-    return null;
-  }
-
+  // The layer stays even when empty, so the last pop-up can fade out inside it.
   return (
     // Above the tab bar on a phone; in the bottom right corner on bigger screens, where there is no tab bar.
     <View style={[styles.layer, wide ? styles.layerWide : null, { bottom: insets.bottom + (wide ? SPACING.xxl : SIZES.tabBarHeight + SPACING.lg) }]}>
@@ -192,6 +194,7 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   layerWide: { left: undefined, right: SPACING.xxl, width: 420, alignItems: 'flex-end' },
+  slot: { width: '100%', maxWidth: 480 },
   card: {
     width: '100%',
     maxWidth: 480,

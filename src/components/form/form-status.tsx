@@ -2,23 +2,21 @@ import { useFormikContext } from 'formik';
 import { CircleAlert, CircleCheck } from 'lucide-react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Presence } from '@/components/motion/presence';
 import { AppText } from '@/components/ui/app-text';
 import { useColors } from '@/context/tone-context';
 import { SIZES, SPACING } from '@/theme';
 import type { FormStatusValue } from './form';
 
-export const FormStatus = (): ReactElement | null => {
+/** The form's success or error lines, each unfolding into place and folding away when it clears. */
+export const FormStatus = (): ReactElement => {
   const { status } = useFormikContext();
-  const value = status as FormStatusValue;
-
-  if (!value?.error && !value?.success) {
-    return null;
-  }
+  const value = status as FormStatusValue | undefined;
 
   return (
     <>
-      {value.success ? <StatusBox tone="success" text={value.success} /> : null}
-      {value.error ? <StatusBox tone="error" text={value.error} /> : null}
+      <Presence show={Boolean(value?.success)}>{value?.success ? <StatusBox tone="success" text={value.success} /> : null}</Presence>
+      <Presence show={Boolean(value?.error)}>{value?.error ? <StatusBox tone="error" text={value.error} /> : null}</Presence>
     </>
   );
 };

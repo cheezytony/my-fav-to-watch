@@ -49,7 +49,7 @@ const CreditList = ({ title, credits, picks }: CreditListProps): ReactElement =>
       title={title}
       items={credits}
       noun="films and shows"
-      right={picks.selecting ? <PickAllButton picks={picks} items={items} noun={items.length > MAX_PICKS ? `the first ${MAX_PICKS}` : `all ${items.length}`} /> : undefined}
+      right={<PickAllButton picks={picks} items={items} noun={items.length > MAX_PICKS ? `the first ${MAX_PICKS}` : `all ${items.length}`} />}
       renderRow={(credit, _index, first) => (
         <TitleRow
           key={credit.item.id}
