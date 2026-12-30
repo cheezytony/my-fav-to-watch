@@ -161,7 +161,7 @@ export class ScheduleService {
     return this.get(userId, saved.id);
   }
 
-  /** Moves an event, which pins it there, or records whether it was watched. */
+  /** Moves an event, which pins it there, records whether it was watched, or hands it back to its series. */
   async update(userId: string, id: string, changes: UpdateWatchEventDto): Promise<WatchEventView> {
     const event = await this.find(userId, id);
 
@@ -183,6 +183,14 @@ export class ScheduleService {
 
     if (changes.status !== undefined) {
       await this.answer(event, changes.status);
+    }
+
+    if (changes.pinned !== undefined) {
+      if (!changes.pinned && !event.planId) {
+        throw new ValidationFailedException({ pinned: 'Only an episode a series fills in can go back to the series.' });
+      }
+
+      event.pinned = changes.pinned;
     }
 
     await this.events.save(event);

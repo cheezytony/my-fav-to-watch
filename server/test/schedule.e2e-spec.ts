@@ -283,6 +283,58 @@ describeWithDatabase('Watch schedule (e2e)', () => {
       ).toBe(false);
     });
 
+    it('pins a dragged episode where it lands, and hands it back to the series on undo', async () => {
+      const ada = await register('sched_drag');
+
+      await evenings(ada);
+      await api().post('/api/v1/schedule/series').set(auth(ada)).send({ itemId: 'tmt_95396' }).expect(201);
+
+      const before = await events(ada);
+      const [first] = before;
+      const later = new Date(Date.parse(first.startsAt) + 3 * D);
+      const length = Date.parse(first.endsAt) - Date.parse(first.startsAt);
+
+      const moved = await api()
+        .patch(`/api/v1/schedule/events/${first.id}`)
+        .set(auth(ada))
+        .send({ startsAt: later.toISOString(), endsAt: new Date(later.getTime() + length).toISOString() })
+        .expect(200);
+
+      expect(moved.body.data).toEqual(expect.objectContaining({ id: first.id, pinned: true, startsAt: later.toISOString() }));
+      // The rest of the series fills the time it left, without overlapping it.
+      const filled = (await events(ada)).filter((event) => event.id !== first.id);
+
+      expect(filled.some((event) => Date.parse(event.startsAt) === Date.parse(first.startsAt))).toBe(true);
+      expect(filled.some((event) => overlaps(event, moved.body.data))).toBe(false);
+
+      // Undo: back to its old time and the series' to move again.
+      const undone = await api()
+        .patch(`/api/v1/schedule/events/${first.id}`)
+        .set(auth(ada))
+        .send({ startsAt: first.startsAt, endsAt: first.endsAt, pinned: false })
+        .expect(200);
+
+      expect(undone.body.data).toEqual(expect.objectContaining({ pinned: false, startsAt: first.startsAt }));
+      expect((await events(ada)).map((event) => [event.id, event.startsAt])).toEqual(
+        before.map((event) => [event.id, event.startsAt]),
+      );
+    });
+
+    it('keeps a film placed by hand pinned', async () => {
+      const ada = await register('sched_pin_film');
+      const film = await api()
+        .post('/api/v1/schedule/events')
+        .set(auth(ada))
+        .send({ itemId: 'tmm_353081', startsAt: new Date(Date.now() + 2 * D).toISOString() })
+        .expect(201);
+
+      await api()
+        .patch(`/api/v1/schedule/events/${film.body.data.id}`)
+        .set(auth(ada))
+        .send({ pinned: false })
+        .expect(400);
+    });
+
     it('puts a missed episode back in line and leaves the missed one on the calendar', async () => {
       const ada = await register('sched_missed');
 
