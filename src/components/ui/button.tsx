@@ -17,6 +17,7 @@ type ButtonProps = Omit<PressableProps, 'children'> & {
   /** The button's request is pending: it morphs into a round spinner and ignores presses until the answer is in. */
   loading?: boolean;
   icon?: ReactNode;
+  /** Stretch to fill the row. Buttons size to their label by default. */
   fullWidth?: boolean;
 };
 
@@ -39,7 +40,7 @@ const textColor = (tone: ButtonTone, colors: ColorScheme): string =>
  * a button sized to its label swaps the label for the spinner in place.
  */
 export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(function Button(
-  { label, tone = 'positive', size = 'lg', loading = false, icon, fullWidth = true, disabled, style, ...rest },
+  { label, tone = 'positive', size = 'lg', loading = false, icon, fullWidth = false, disabled, style, ...rest },
   ref,
 ): ReactElement {
   const isDisabled = Boolean(disabled) || loading;
@@ -65,7 +66,7 @@ export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(fu
   const spinnerStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
 
   return (
-    <View style={[styles.slot, { height, alignSelf: fullWidth ? 'stretch' : 'flex-start' }]} onLayout={fullWidth ? onSlotLayout : undefined}>
+    <View style={[styles.slot, { height }, fullWidth ? styles.slotFull : styles.slotFit]} onLayout={fullWidth ? onSlotLayout : undefined}>
       <Animated.View style={[styles.shell, fullWidth && restWidth === null && styles.shellStretch, shellStyle]}>
         <PressableScale
           ref={ref}
@@ -110,8 +111,16 @@ export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(fu
 
 const styles = StyleSheet.create({
   slot: {
-    alignItems: 'center',
     justifyContent: 'center',
+  },
+  // A full-width button shrinks toward its centre while it loads.
+  slotFull: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+  },
+  // A button sized to its label sits at the start of a column, or in the middle of one that centres its children.
+  slotFit: {
+    alignItems: 'flex-start',
   },
   shell: {
     maxWidth: '100%',

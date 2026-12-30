@@ -185,7 +185,7 @@ const PersonScreen = (): ReactElement => {
             illustration={<EmptyShelfIllustration size={160} />}
             title="Nothing matches"
             body="No film or show here fits your search and every filter you picked."
-            action={<Button label="Clear search and filters" tone="light" fullWidth={false} onPress={clear} />}
+            action={<Button label="Clear search and filters" tone="light" onPress={clear} />}
           />
         ) : (
           <EmptyState illustration={<EmptyShelfIllustration size={160} />} title="No films or shows yet" body="TMDB has no credits listed for them." />

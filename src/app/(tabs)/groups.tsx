@@ -40,8 +40,8 @@ const GroupsTab = (): ReactElement => {
           subtitle="Your circles. Each one can hold its own playlists."
           right={
             <>
-              <Button label="Join with a code" tone="light" size="md" fullWidth={false} icon={<Ticket size={16} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/join')} />
-              <Button label="New group" tone="active" size="md" fullWidth={false} icon={<Plus size={16} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/create-group')} />
+              <Button label="Join with a code" tone="light" size="md" icon={<Ticket size={16} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/join')} />
+              <Button label="New group" tone="active" size="md" icon={<Plus size={16} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/create-group')} />
             </>
           }
         />
@@ -55,7 +55,7 @@ const GroupsTab = (): ReactElement => {
             illustration={<ShareIllustration size={200} />}
             title="No groups yet"
             body="Make one for your house, your film club or your group chat, then share the code."
-            action={<Button label="Start a group" tone="positive" fullWidth={false} onPress={() => router.push('/sheets/create-group')} />}
+            action={<Button label="Start a group" tone="positive" onPress={() => router.push('/sheets/create-group')} />}
           />
         ) : null}
         {wide ? <CardGrid>{cards}</CardGrid> : cards}

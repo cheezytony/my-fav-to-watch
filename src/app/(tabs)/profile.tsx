@@ -86,12 +86,12 @@ const ProfileTab = (): ReactElement => {
                   label="Passkeys"
                   tone="light"
                   size="md"
-                  fullWidth={false}
+                 
                   icon={<KeyRound size={16} color={COLORS.text.primary} />}
                   onPress={() => router.push('/sheets/passkeys')}
                 />
               ) : null}
-              <Button label="Sign out" tone="danger" size="md" fullWidth={false} icon={<LogOut size={16} color={COLORS.action.danger} />} onPress={() => void onSignOut()} />
+              <Button label="Sign out" tone="danger" size="md" icon={<LogOut size={16} color={COLORS.action.danger} />} onPress={() => void onSignOut()} />
             </>
           }
         />
@@ -119,12 +119,8 @@ const ProfileTab = (): ReactElement => {
             profile={profile.data.data}
             actions={
               <View style={styles.actions}>
-                <View style={styles.flex}>
-                  <Button label="Share profile" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'profile', id: user.handle } })} />
-                </View>
-                <View style={styles.flex}>
-                  <Button label="Edit profile" tone="light" size="md" onPress={() => router.push('/sheets/edit-profile')} />
-                </View>
+                <Button label="Share profile" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'profile', id: user.handle } })} />
+                <Button label="Edit profile" tone="light" size="md" onPress={() => router.push('/sheets/edit-profile')} />
               </View>
             }
           />
@@ -136,8 +132,7 @@ const ProfileTab = (): ReactElement => {
 
 const styles = StyleSheet.create({
   account: { borderRadius: SIZES.radius.lg, padding: SPACING.lg, gap: SPACING.sm, marginBottom: SPACING.lg },
-  actions: { flex: 1, flexDirection: 'row', gap: 8 },
-  flex: { flex: 1 },
+  actions: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
 
 export default ProfileTab;

@@ -16,7 +16,7 @@ export const SelectToggle = <T,>({ selection, what = 'titles' }: { selection: Se
     label={selection.selecting ? 'Done' : 'Select'}
     tone={selection.selecting ? 'negative' : 'light'}
     size="md"
-    fullWidth={false}
+   
     icon={selection.selecting ? undefined : <ListChecks size={18} color={COLORS.text.primary} />}
     accessibilityLabel={selection.selecting ? `Done picking ${what}` : `Pick several ${what}`}
     onPress={() => selection.setSelecting(!selection.selecting)}
@@ -36,7 +36,7 @@ export const SelectAllToggle = <T,>({ selection, rows }: { selection: Selection<
       label={every ? 'Unselect all' : `Select all ${rows.length}`}
       tone="ghost"
       size="md"
-      fullWidth={false}
+     
       disabled={!every && selection.full}
       onPress={() => selection.toggleAll(rows)}
     />

@@ -145,12 +145,8 @@ const InviteSheet = (): ReactElement => {
         </AppText>
       </View>
       <View style={styles.row}>
-        <View style={styles.flex}>
-          <Button label="Share" tone="positive" size="md" icon={<Share2 size={18} color={COLORS.text.onColor} />} onPress={() => void onShare()} />
-        </View>
-        <View style={styles.flex}>
-          <Button label={content.code ? 'Copy code' : 'Copy handle'} tone="light" size="md" icon={<Copy size={18} color={COLORS.text.primary} />} onPress={() => void onCopy()} />
-        </View>
+        <Button label="Share" tone="positive" size="md" icon={<Share2 size={18} color={COLORS.text.onColor} />} onPress={() => void onShare()} />
+        <Button label={content.code ? 'Copy code' : 'Copy handle'} tone="light" size="md" icon={<Copy size={18} color={COLORS.text.primary} />} onPress={() => void onCopy()} />
       </View>
       {isPlaylistOwner ? (
         <Button label="Make a new code" tone="ghost" size="md" loading={resetCode.isPending} icon={<RefreshCw size={16} color={COLORS.text.primary} />} onPress={() => void onReset()} />
@@ -164,8 +160,7 @@ const styles = StyleSheet.create({
   centered: { alignSelf: 'center' },
   qrCard: { alignItems: 'center', gap: SPACING.md, padding: SPACING.xl, borderRadius: SIZES.radius.xl, backgroundColor: PALETTE.white },
   code: { letterSpacing: 2 },
-  row: { flexDirection: 'row', gap: SPACING.sm },
-  flex: { flex: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
 });
 
 export default withSignedInUser(InviteSheet);
