@@ -22,6 +22,12 @@ const JoinSheet = (): ReactElement => {
   const [found, setFound] = useState<{ target: JoinTarget; code: string } | null>(null);
 
   const open = (target: JoinTarget): void => {
+    if (target.type === 'friend') {
+      router.replace({ pathname: '/u/[handle]', params: { handle: target.handle ?? '' } });
+
+      return;
+    }
+
     router.replace(target.type === 'playlist' ? { pathname: '/playlist/[id]', params: { id: target.id } } : { pathname: '/group/[id]', params: { id: target.id } });
   };
 
@@ -34,11 +40,34 @@ const JoinSheet = (): ReactElement => {
       const target = await accept.mutateAsync(found.code);
 
       open(target);
-      notify({ title: `You joined ${target.name}`, body: 'Say hi by adding a title.', tone: 'success' });
+      notify(
+        target.type === 'friend'
+          ? { title: `You and ${target.name} are friends`, body: 'You can now see each other’s reviews and ask for them.', tone: 'success' }
+          : { title: `You joined ${target.name}`, body: 'Say hi by adding a title.', tone: 'success' },
+      );
     } catch (error) {
-      notify({ title: 'Couldn’t join', body: (error as ApiError).message, tone: 'error' });
+      notify({ title: found.target.type === 'friend' ? 'Couldn’t add your friend' : 'Couldn’t join', body: (error as ApiError).message, tone: 'error' });
     }
   };
+
+  if (found?.target.type === 'friend') {
+    const { target } = found;
+
+    return (
+      <SheetContainer
+        illustration={<InviteIllustration size={150} />}
+        title={target.alreadyMember ? `You and ${target.name} are friends` : `Add ${target.name} as a friend?`}
+        subtitle="Friends see each other’s reviews and can ask each other what they thought of a title."
+      >
+        {target.alreadyMember ? (
+          <Button label="Open their profile" tone="positive" onPress={() => open(target)} />
+        ) : (
+          <Button label="Add friend" tone="positive" loading={accept.isPending} onPress={() => void onJoin()} />
+        )}
+        <Button label="Not now" tone="negative" onPress={() => setFound(null)} />
+      </SheetContainer>
+    );
+  }
 
   if (found) {
     const label = found.target.type === 'playlist' ? 'playlist' : 'group';
@@ -71,7 +100,7 @@ const JoinSheet = (): ReactElement => {
         }
       }}
     >
-      <SheetContainer illustration={<InviteIllustration size={150} />} title="Join a playlist or group" subtitle="Type the invite code a friend shared, or scan their QR code.">
+      <SheetContainer illustration={<InviteIllustration size={150} />} title="Use an invite code" subtitle="Type the code a friend shared, or scan their QR code. It can open a friend invite, a playlist or a group.">
         <FormField name="code" label="Invite code" input={<TextInputField placeholder="ABCD-1234" autoCapitalize="characters" autoCorrect={false} maxLength={9} />} />
         <FormStatus />
         <SubmitButton label="Find it" />

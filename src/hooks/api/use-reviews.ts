@@ -16,7 +16,7 @@ export const useItemReviews = (itemId: string): UseQueryResult<ApiResult<ItemRev
   });
 };
 
-/** The people the viewer shares a playlist or group with. */
+/** The viewer's friends: people they share a playlist or group with, or met through a friend invite. */
 export const useFriends = (): UseQueryResult<ApiResult<PublicUser[]>, ApiError> => {
   const { user } = useAuth();
 

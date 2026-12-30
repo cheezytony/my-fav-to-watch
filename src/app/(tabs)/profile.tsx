@@ -120,6 +120,7 @@ const ProfileTab = (): ReactElement => {
             actions={
               <View style={styles.actions}>
                 <Button label="Share profile" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'profile', id: user.handle } })} />
+                <Button label="Invite a friend" tone="light" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'friend' } })} />
                 <Button label="Edit profile" tone="light" size="md" onPress={() => router.push('/sheets/edit-profile')} />
               </View>
             }

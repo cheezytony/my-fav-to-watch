@@ -1,4 +1,4 @@
-import { joinLink, parseScan, profileLink } from '../invite-links';
+import { friendInviteText, joinLink, parseScan, profileLink } from '../invite-links';
 
 describe('share links', () => {
   it('are web addresses a phone camera can open', () => {
@@ -32,5 +32,15 @@ describe('parseScan', () => {
   it('rejects anything else', () => {
     expect(parseScan('https://example.com/something')).toEqual({ type: 'unknown' });
     expect(parseScan('ABC')).toEqual({ type: 'unknown' });
+  });
+});
+
+describe('friendInviteText', () => {
+  it('carries the join link and the code, so it works pasted anywhere', () => {
+    const text = friendInviteText('FRDY-MVIE');
+
+    expect(text).toContain('https://my-fav-to-watch.vercel.app/join/FRDY-MVIE');
+    expect(text).toContain('type the code FRDY-MVIE');
+    expect(parseScan(joinLink('FRDY-MVIE'))).toEqual({ type: 'code', code: 'FRDY-MVIE' });
   });
 });

@@ -78,7 +78,7 @@ const personChip = (request: ReviewRequest, onPress: () => void, suffix = ''): R
 /**
  * A title's reviews among friends: chips for who reviewed it, whose review is still awaited, and who
  * asked for the viewer's; then each review, the viewer's own first. Friends are the people who share
- * a playlist or group with the viewer. A review is the rating and note on a library entry, so
+ * a playlist or group with the viewer, or met them through a friend invite. A review is the rating and note on a library entry, so
  * writing one opens the title's library sheet, adding the title first if it isn't there yet.
  */
 export const ItemReviews = ({ item, inEntrySheet = false }: ItemReviewsProps): ReactElement | null => {
