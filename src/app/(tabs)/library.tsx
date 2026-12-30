@@ -30,7 +30,7 @@ import { useNotifications } from '@/hooks/api/use-people';
 import { useUnreadUpdates } from '@/hooks/api/use-updates';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useRemoveFromLibrary } from '@/hooks/use-remove-from-library';
-import { useScreenLayout } from '@/hooks/use-screen-layout';
+import { type ScreenSize, useScreenLayout } from '@/hooks/use-screen-layout';
 import { useSelection } from '@/hooks/use-selection';
 import { COLORS, SPACING } from '@/theme';
 import type { LibraryEntry, MediaCategory } from '@/types';
@@ -39,6 +39,9 @@ import type { LibraryEntry, MediaCategory } from '@/types';
 const REFRESH_KEYS = [QUERY_KEYS.library.all, QUERY_KEYS.notifications];
 
 /** Library picks go by title, so a title found again by another search is the same pick. */
+/** How wide the header's search box is where it sits in the header. */
+const HEADER_SEARCH_WIDTH: Record<ScreenSize, number> = { phone: 0, tablet: 0, laptop: 300, large: 380 };
+
 const entryKey = (entry: LibraryEntry): string => entry.item.id;
 
 /** "No movies yet" for one kind picked, "Your shelf is empty" with nothing picked. */
@@ -47,7 +50,10 @@ const emptyTitle = (kinds: MediaCategory[] | undefined): string =>
 
 const LibraryTab = (): ReactElement => {
   const user = useCurrentUser();
-  const { wide } = useScreenLayout();
+  const layout = useScreenLayout();
+  const { wide } = layout;
+  // On laptops and up the search and Add a title button sit in the header, as on the design boards.
+  const searchInHeader = layout.size === 'laptop' || layout.size === 'large';
   const { confirm } = useSheets();
   const [query, setQuery] = useState<ListQuery>(DEFAULT_LIBRARY_QUERY);
   const [search, setSearch] = useState('');
@@ -93,6 +99,19 @@ const LibraryTab = (): ReactElement => {
     removeMany.mutate(chosen.map((entry) => entry.id));
     selection.drop(chosen.map(entryKey));
   };
+
+  const onAdd = (): void => router.push('/sheets/add-entry');
+  const hasEntries = (everything.data?.data.length ?? 0) > 0;
+  const selectToggle = hasEntries ? <SelectToggle selection={selection} /> : null;
+  const addButton = <Button label="Add a title" tone="active" size="md" icon={<Plus size={18} color={COLORS.text.onColor} />} onPress={onAdd} />;
+  const searchField = (
+    <SearchField
+      value={search}
+      onChange={(next) => setSearch(next.slice(0, MAX_LIBRARY_SEARCH))}
+      placeholder="Search your library"
+      accessibilityLabel="Search your library by title, artist, cast, album or note"
+    />
+  );
 
   const cards = entries.map((entry) => (
     <EntryRow
@@ -178,7 +197,15 @@ const LibraryTab = (): ReactElement => {
                   onPress={() => router.push('/updates')}
                 />
               </View>
-              <IconButton label="Add to library" tone="dark" icon={<Plus size={22} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/add-entry')} />
+              {searchInHeader ? (
+                <>
+                  <View style={{ width: HEADER_SEARCH_WIDTH[layout.size] }}>{searchField}</View>
+                  {addButton}
+                </>
+              ) : null}
+              {layout.wide ? null : (
+                <IconButton label="Add to library" tone="dark" icon={<Plus size={22} color={COLORS.text.inverse} />} onPress={onAdd} />
+              )}
             </>
           }
         />
@@ -186,27 +213,25 @@ const LibraryTab = (): ReactElement => {
     >
       <Stagger style={styles.stack}>
         <KindStats stats={stats.data?.data} />
-        <View style={styles.searchRow}>
-          <View style={styles.flex}>
-            <SearchField
-              value={search}
-              onChange={(next) => setSearch(next.slice(0, MAX_LIBRARY_SEARCH))}
-              placeholder="Search your library"
-              accessibilityLabel="Search your library by title, artist, cast, album or note"
-            />
+        {searchInHeader ? null : (
+          <View style={styles.searchRow}>
+            <View style={styles.flex}>{searchField}</View>
+            {layout.wide ? addButton : selectToggle}
           </View>
-          {(everything.data?.data.length ?? 0) > 0 ? <SelectToggle selection={selection} /> : null}
-        </View>
-        <View style={styles.filters} accessibilityLabel="Filter library by type">
-          <Chip label="Everything" selected={!kinds?.length} onPress={() => setQuery({ ...query, filters: otherFilters })} />
-          {CATEGORIES.map((kind) => (
-            <Chip
-              key={kind}
-              label={CATEGORY_META[kind].plural}
-              selected={kinds?.includes(kind) ?? false}
-              onPress={() => setQuery({ ...query, filters: toggleFilter(query.filters, 'kinds', kind) })}
-            />
-          ))}
+        )}
+        <View style={styles.kindRow}>
+          <View style={[styles.filters, styles.flex]} accessibilityLabel="Filter library by type">
+            <Chip label="Everything" selected={!kinds?.length} onPress={() => setQuery({ ...query, filters: otherFilters })} />
+            {CATEGORIES.map((kind) => (
+              <Chip
+                key={kind}
+                label={CATEGORY_META[kind].plural}
+                selected={kinds?.includes(kind) ?? false}
+                onPress={() => setQuery({ ...query, filters: toggleFilter(query.filters, 'kinds', kind) })}
+              />
+            ))}
+          </View>
+          {layout.wide ? selectToggle : null}
         </View>
         <ListControls
           query={query}
@@ -249,7 +274,7 @@ const LibraryTab = (): ReactElement => {
             illustration={<EmptyShelfIllustration size={200} />}
             title={emptyTitle(kinds)}
             body="Add something you watched, listened to or want to get to, and it shows up here and on your profile."
-            action={<Button label="Add a title" tone="positive" onPress={() => router.push('/sheets/add-entry')} />}
+            action={<Button label="Add a title" tone="positive" onPress={onAdd} />}
           />
         ) : null}
         {wide ? <CardGrid>{cards}</CardGrid> : cards}
@@ -263,6 +288,7 @@ const styles = StyleSheet.create({
   headerPair: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  kindRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   countRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 32 },
   flex: { flex: 1 },
 });
