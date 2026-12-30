@@ -10,6 +10,7 @@ import { ScreenHeader } from '@/components/layout/screen-header';
 import { EntryRow } from '@/components/media/entry-row';
 import { CATEGORIES, CATEGORY_META } from '@/components/media/kind-meta';
 import { KindStats } from '@/components/media/kind-stats';
+import { LibraryTable } from '@/components/media/library-table';
 import { ListControls } from '@/components/media/list-controls';
 import { SelectAllToggle, SelectionAction, SelectionBar, SelectToggle } from '@/components/media/selection-controls';
 import { Stagger } from '@/components/motion/stagger';
@@ -101,6 +102,7 @@ const LibraryTab = (): ReactElement => {
   };
 
   const onAdd = (): void => router.push('/sheets/add-entry');
+  const onOpen = (entry: LibraryEntry): void => router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } });
   const hasEntries = (everything.data?.data.length ?? 0) > 0;
   const selectToggle = hasEntries ? <SelectToggle selection={selection} /> : null;
   const addButton = <Button label="Add a title" tone="active" size="md" icon={<Plus size={18} color={COLORS.text.onColor} />} onPress={onAdd} />;
@@ -117,7 +119,7 @@ const LibraryTab = (): ReactElement => {
     <EntryRow
       key={entry.id}
       entry={entry}
-      onPress={() => router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } })}
+      onPress={() => onOpen(entry)}
       onRemove={() => void removeEntry(entry)}
       removing={removingId === entry.id}
       pick={
@@ -277,7 +279,21 @@ const LibraryTab = (): ReactElement => {
             action={<Button label="Add a title" tone="positive" onPress={onAdd} />}
           />
         ) : null}
-        {wide ? <CardGrid>{cards}</CardGrid> : cards}
+        {searchInHeader && entries.length > 0 ? (
+          <LibraryTable
+            entries={entries}
+            onOpen={onOpen}
+            onRemove={(entry) => void removeEntry(entry)}
+            removingId={removingId}
+            wideColumns={layout.size === 'large'}
+            pick={
+              selection.selecting
+                ? { isPicked: (entry) => selection.isPicked(entryKey(entry)), onToggle: (entry) => selection.toggle(entry), full: selection.full }
+                : undefined
+            }
+          />
+        ) : null}
+        {searchInHeader ? null : wide ? <CardGrid>{cards}</CardGrid> : cards}
       </Stagger>
     </Screen>
   );
