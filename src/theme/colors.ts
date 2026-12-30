@@ -62,6 +62,8 @@ export type ColorScheme = {
     control: string;
     /** Placeholder blocks that stand in for content while it loads. */
     skeleton: string;
+    /** The row whose details are open beside a list, as in the library table. */
+    selected: string;
   };
   text: {
     primary: string;
@@ -108,6 +110,7 @@ export const LIGHT_COLORS: ColorScheme = {
     chip: 'rgba(29, 20, 36, 0.06)',
     control: PALETTE.white,
     skeleton: 'rgba(29, 20, 36, 0.09)',
+    selected: 'rgba(255, 106, 77, 0.12)',
   },
   text: {
     primary: PALETTE.ink,
@@ -160,6 +163,7 @@ export const DARK_COLORS: ColorScheme = {
     chip: 'rgba(255, 236, 222, 0.08)',
     control: 'rgba(255, 236, 222, 0.07)',
     skeleton: 'rgba(255, 236, 222, 0.10)',
+    selected: 'rgba(255, 106, 77, 0.16)',
   },
   text: {
     primary: PALETTE.cream,

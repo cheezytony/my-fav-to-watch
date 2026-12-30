@@ -28,11 +28,13 @@ type ScreenProps = {
   withTabBar?: boolean;
   /** Query keys to reload when the person pulls the screen down. Leave out for a screen with nothing fetched. */
   refresh?: readonly QueryKey[];
+  /** A panel that sits at the right edge, beside the whole screen, such as an open library entry on a laptop. */
+  aside?: ReactNode;
 };
 
 const NOTHING_TO_REFRESH: readonly QueryKey[] = [];
 
-export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true, header, footer, withTabBar = false, refresh = NOTHING_TO_REFRESH }: ScreenProps): ReactElement => {
+export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true, header, footer, withTabBar = false, refresh = NOTHING_TO_REFRESH, aside }: ScreenProps): ReactElement => {
   const insets = useSafeAreaInsets();
   const layout = useScreenLayout();
   const frame = useMemo(() => contentFrameFor(layout, withTabBar), [layout, withTabBar]);
@@ -69,38 +71,43 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
     <ContentFrameContext.Provider value={frame}>
       <View style={CONTAINERS.screen}>
         <MeshBackground mesh={mesh} base={base} />
-        <FadeIn style={{ paddingTop: insets.top + SPACING.sm }}>{header}</FadeIn>
-        {scroll && pull.enabled && !pull.native ? <WebPullIndicator distance={webPull} refreshing={pull.refreshing} /> : null}
-        {scroll ? (
-          <ScrollView
-            ref={scrollRef}
-            style={styles.fill}
-            contentContainerStyle={[frame.style, { paddingBottom: bottomPad }]}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            refreshControl={
-              pull.enabled && pull.native ? (
-                <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={COLORS.action.active} colors={[COLORS.action.active]} />
-              ) : undefined
-            }
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            onContentSizeChange={(_width, height) => {
-              metrics.current.content = height;
-            }}
-            onLayout={(event: LayoutChangeEvent) => {
-              metrics.current.viewport = event.nativeEvent.layout.height;
-            }}
-          >
-            <ScreenScrollContext.Provider value={screenScroll}>{children}</ScreenScrollContext.Provider>
-          </ScrollView>
-        ) : (
-          <View style={[styles.fill, frame.style, { paddingBottom: bottomPad }]}>{children}</View>
-        )}
-        {/* A footer, such as the bar of picked titles, rises into place and folds away, and glides as it grows or shrinks. */}
-        <Presence show={Boolean(footer)}>
-          <FadeIn style={[frame.style, { paddingBottom: insets.bottom + tabBarRoom + SPACING.lg }]}>{footer}</FadeIn>
-        </Presence>
+        <View style={styles.row}>
+          <View style={styles.fill}>
+            <FadeIn style={{ paddingTop: insets.top + SPACING.sm }}>{header}</FadeIn>
+            {scroll && pull.enabled && !pull.native ? <WebPullIndicator distance={webPull} refreshing={pull.refreshing} /> : null}
+            {scroll ? (
+              <ScrollView
+                ref={scrollRef}
+                style={styles.fill}
+                contentContainerStyle={[frame.style, { paddingBottom: bottomPad }]}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                  pull.enabled && pull.native ? (
+                    <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={COLORS.action.active} colors={[COLORS.action.active]} />
+                  ) : undefined
+                }
+                onScroll={onScroll}
+                scrollEventThrottle={16}
+                onContentSizeChange={(_width, height) => {
+                  metrics.current.content = height;
+                }}
+                onLayout={(event: LayoutChangeEvent) => {
+                  metrics.current.viewport = event.nativeEvent.layout.height;
+                }}
+              >
+                <ScreenScrollContext.Provider value={screenScroll}>{children}</ScreenScrollContext.Provider>
+              </ScrollView>
+            ) : (
+              <View style={[styles.fill, frame.style, { paddingBottom: bottomPad }]}>{children}</View>
+            )}
+            {/* A footer, such as the bar of picked titles, rises into place and folds away, and glides as it grows or shrinks. */}
+            <Presence show={Boolean(footer)}>
+              <FadeIn style={[frame.style, { paddingBottom: insets.bottom + tabBarRoom + SPACING.lg }]}>{footer}</FadeIn>
+            </Presence>
+          </View>
+          {aside}
+        </View>
       </View>
     </ContentFrameContext.Provider>
   );
@@ -108,4 +115,5 @@ export const Screen = ({ children, mesh = 'bloom', base = 'petal', scroll = true
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  row: { flex: 1, flexDirection: 'row' },
 });
