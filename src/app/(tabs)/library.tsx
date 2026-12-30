@@ -7,6 +7,7 @@ import { EmptyShelfIllustration } from '@/components/illustrations/illustrations
 import { CardGrid } from '@/components/layout/card-grid';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
+import { EntryPanel } from '@/components/media/entry-panel';
 import { EntryRow } from '@/components/media/entry-row';
 import { CATEGORIES, CATEGORY_META } from '@/components/media/kind-meta';
 import { KindStats } from '@/components/media/kind-stats';
@@ -58,6 +59,7 @@ const LibraryTab = (): ReactElement => {
   const { confirm } = useSheets();
   const [query, setQuery] = useState<ListQuery>(DEFAULT_LIBRARY_QUERY);
   const [search, setSearch] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
   const settledSearch = useDebouncedValue(search.trim());
   const everything = useLibrary();
   const library = useLibrary(query, settledSearch);
@@ -102,7 +104,23 @@ const LibraryTab = (): ReactElement => {
   };
 
   const onAdd = (): void => router.push('/sheets/add-entry');
-  const onOpen = (entry: LibraryEntry): void => router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } });
+  // Laptops and up open an entry in a panel beside the table; smaller screens open the entry sheet.
+  const onOpen = (entry: LibraryEntry): void => {
+    if (searchInHeader) {
+      setOpenId(entry.id);
+
+      return;
+    }
+
+    router.push({ pathname: '/sheets/entry/[id]', params: { id: entry.id } });
+  };
+  const panelOpen = searchInHeader && openId !== null;
+  // Removing the title that is open in the panel closes the panel with it.
+  const onRemoveRow = async (entry: LibraryEntry): Promise<void> => {
+    if ((await removeEntry(entry)) && entry.id === openId) {
+      setOpenId(null);
+    }
+  };
   const hasEntries = (everything.data?.data.length ?? 0) > 0;
   const selectToggle = hasEntries ? <SelectToggle selection={selection} /> : null;
   const addButton = <Button label="Add a title" tone="active" size="md" icon={<Plus size={18} color={COLORS.text.onColor} />} onPress={onAdd} />;
@@ -135,6 +153,7 @@ const LibraryTab = (): ReactElement => {
       mesh="bloom"
       withTabBar
       refresh={REFRESH_KEYS}
+      aside={panelOpen && openId ? <EntryPanel id={openId} onClose={() => setOpenId(null)} /> : undefined}
       footer={
         selection.selecting ? (
           <SelectionBar items={picked.map((entry) => entry.item)} onRemove={(itemId) => selection.drop([itemId])} onClear={selection.clear}>
@@ -283,9 +302,10 @@ const LibraryTab = (): ReactElement => {
           <LibraryTable
             entries={entries}
             onOpen={onOpen}
-            onRemove={(entry) => void removeEntry(entry)}
+            onRemove={(entry) => void onRemoveRow(entry)}
             removingId={removingId}
-            wideColumns={layout.size === 'large'}
+            activeId={panelOpen ? openId : null}
+            wideColumns={layout.size === 'large' && !panelOpen}
             pick={
               selection.selecting
                 ? { isPicked: (entry) => selection.isPicked(entryKey(entry)), onToggle: (entry) => selection.toggle(entry), full: selection.full }

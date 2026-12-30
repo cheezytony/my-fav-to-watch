@@ -7,9 +7,11 @@ import { useFormFocus } from './form-focus-context';
 type SubmitButtonProps = {
   label: string;
   tone?: ButtonTone;
+  /** Stretches to fill its row, as beside other buttons in a panel's footer. */
+  fullWidth?: boolean;
 };
 
-export const SubmitButton = ({ label, tone = 'positive' }: SubmitButtonProps): ReactElement => {
+export const SubmitButton = ({ label, tone = 'positive', fullWidth = false }: SubmitButtonProps): ReactElement => {
   const { submitForm, isSubmitting } = useFormikContext();
   const { registerSubmit } = useFormFocus();
 
@@ -22,5 +24,5 @@ export const SubmitButton = ({ label, tone = 'positive' }: SubmitButtonProps): R
     [registerSubmit],
   );
 
-  return <Button ref={ref} label={label} tone={tone} loading={isSubmitting} onPress={() => void submitForm()} />;
+  return <Button ref={ref} label={label} tone={tone} loading={isSubmitting} fullWidth={fullWidth} onPress={() => void submitForm()} />;
 };
