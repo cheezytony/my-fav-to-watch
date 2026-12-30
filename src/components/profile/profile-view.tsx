@@ -37,26 +37,28 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
   const contentWidth = frame.layout.wide ? frame.width - SPACING.lg * 2 : Math.min(width, SIZES.maxContentWidth) - SPACING.lg * 2;
   const columns = frame.layout.wide ? Math.max(4, Math.floor(contentWidth / 150)) : contentWidth > 520 ? 4 : 3;
   const posterWidth = Math.floor((contentWidth - SPACING.md * (columns - 1)) / columns);
+  // Big screens set the cover's text from the left; phones keep it centred under the avatar.
+  const align = frame.layout.wide ? 'left' : 'center';
 
   return (
     <Stagger style={styles.stack}>
-      <GlassSurface strong style={styles.hero}>
+      <GlassSurface strong style={[styles.hero, frame.layout.wide && styles.start]}>
         <Avatar user={user} size={84} ring />
-        <View style={styles.names}>
-          <AppText variant="title" align="center">
+        <View style={[styles.names, frame.layout.wide && styles.start]}>
+          <AppText variant="title" align={align}>
             {user.name}
           </AppText>
-          <AppText variant="bodyStrong" color={COLORS.text.accent} align="center">
+          <AppText variant="bodyStrong" color={COLORS.text.accent} align={align}>
             {`@${user.handle}`}
           </AppText>
           {user.bio ? (
-            <AppText variant="body" color={COLORS.text.secondary} align="center">
+            <AppText variant="body" color={COLORS.text.secondary} align={align}>
               {user.bio}
             </AppText>
           ) : null}
         </View>
         {user.favoriteGenres.length > 0 ? (
-          <View style={styles.genres}>
+          <View style={[styles.genres, frame.layout.wide && styles.genresStart]}>
             {user.favoriteGenres.map((genre) => (
               <View key={genre} style={styles.genre}>
                 <AppText variant="caption">{genre}</AppText>
@@ -74,7 +76,7 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
           body={`${user.name.split(' ')[0]} keeps their library to themselves for now.`}
         />
       ) : (
-        <>
+        <View style={styles.stack}>
           <KindStats stats={stats} />
           <Segmented<Shelf>
             accessibilityLabel="Profile section"
@@ -116,7 +118,7 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
                 <PlaylistCard key={playlist.id} playlist={playlist} onPress={() => router.push({ pathname: '/playlist/[id]', params: { id: playlist.id } })} />
               ))
             : null}
-        </>
+        </View>
       )}
     </Stagger>
   );
@@ -127,6 +129,8 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: SPACING.md, padding: SPACING.xl, borderRadius: SIZES.radius.xl },
   names: { gap: SPACING.xxs, alignItems: 'center' },
   genres: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACING.xs },
+  genresStart: { justifyContent: 'flex-start' },
+  start: { alignItems: 'flex-start' },
   genre: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: SIZES.radius.pill, backgroundColor: COLORS.bg.chip },
   actions: { flexDirection: 'row', gap: SPACING.sm, alignSelf: 'stretch' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
