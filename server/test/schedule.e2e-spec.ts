@@ -266,7 +266,18 @@ describeWithDatabase('Watch schedule (e2e)', () => {
         .send({})
         .expect(200);
 
-      expect(Date.parse(moved.body.data.startsAt)).toBeLessThanOrEqual(Date.parse(first.startsAt));
+      // The first evening with 147 free minutes, counting only fixed things (none here): tonight if
+      // enough of it is left, else tomorrow at 18:00.
+      const step = 5 * 60_000;
+      const tonight = new Date();
+
+      tonight.setUTCHours(18, 0, 0, 0);
+
+      const from = Math.max(tonight.getTime(), Math.ceil(Date.now() / step) * step);
+      const expected = from + 147 * 60_000 <= tonight.getTime() + 5 * H ? from : tonight.getTime() + D;
+
+      expect(Date.parse(moved.body.data.startsAt)).toBeLessThanOrEqual(expected + step);
+      expect(Date.parse(moved.body.data.startsAt)).toBeGreaterThanOrEqual(expected - step);
       expect(
         (await events(ada)).filter((event) => event.season !== null).some((event) => overlaps(event, moved.body.data)),
       ).toBe(false);
