@@ -6,6 +6,7 @@ import { AddPasskeys1797900000000 } from './1797900000000-add-passkeys.js';
 import { CapSignInSessions1798300800000 } from './1798300800000-cap-sign-in-sessions.js';
 import { AddReviewRequests1798646400000 } from './1798646400000-add-review-requests.js';
 import { AddFriendInvites1798654200000 } from './1798654200000-add-friend-invites.js';
+import { AddWatchSchedule1798732800000 } from './1798732800000-add-watch-schedule.js';
 
 /** Every migration in order. Listed by hand so the serverless bundle needs no file scanning. */
 export const MIGRATIONS = [
@@ -17,4 +18,5 @@ export const MIGRATIONS = [
   CapSignInSessions1798300800000,
   AddReviewRequests1798646400000,
   AddFriendInvites1798654200000,
+  AddWatchSchedule1798732800000,
 ];

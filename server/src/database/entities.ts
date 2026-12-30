@@ -10,6 +10,10 @@ import { PlaylistItemEntity } from '../playlists/playlist-item.entity.js';
 import { PlaylistMemberEntity } from '../playlists/playlist-member.entity.js';
 import { PlaylistEntity } from '../playlists/playlist.entity.js';
 import { ReviewRequestEntity } from '../reviews/review-request.entity.js';
+import { PushSubscriptionEntity } from '../schedule/push/push-subscription.entity.js';
+import { ScheduleSettingsEntity } from '../schedule/schedule-settings.entity.js';
+import { SeriesPlanEntity } from '../schedule/series-plan.entity.js';
+import { WatchEventEntity } from '../schedule/watch-event.entity.js';
 import { UserEntity } from '../users/user.entity.js';
 
 /** Listed by hand rather than by glob, so the serverless bundle needs no file scanning. */
@@ -27,4 +31,8 @@ export const ENTITIES = [
   NotificationEntity,
   ReviewRequestEntity,
   FriendshipEntity,
+  ScheduleSettingsEntity,
+  SeriesPlanEntity,
+  WatchEventEntity,
+  PushSubscriptionEntity,
 ];

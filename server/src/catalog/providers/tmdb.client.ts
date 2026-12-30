@@ -15,7 +15,7 @@ import type { CatalogItem } from '../catalog-item.js';
 import { yearOf } from '../text.js';
 import { isAdultTitle, mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
 import type { TmdbWatchProviders } from './tmdb-watch.types.js';
-import type { TmdbMovieDetails, TmdbPerson, TmdbSearchResponse, TmdbShowDetails } from './tmdb.types.js';
+import type { TmdbMovieDetails, TmdbPerson, TmdbSearchResponse, TmdbSeason, TmdbShowDetails } from './tmdb.types.js';
 
 export type TmdbMedia = 'movie' | 'tv';
 
@@ -90,6 +90,13 @@ export class TmdbClient {
   /** A film's or show's details with its credits, as TMDB sends them. Cached for a week. */
   titleDetails<T extends TmdbDetails>(media: TmdbMedia, id: number): Promise<T> {
     return this.details<T>(media, id);
+  }
+
+  /** One season of a show with its episodes, names and lengths. Cached for a day, as airing shows add episodes. */
+  season(id: number, season: number): Promise<TmdbSeason> {
+    return this.cache.getOrSet(CACHE_KEYS.tmdbSeason(id, season), CACHE_TTL.browse, () =>
+      this.get<TmdbSeason>(`/tv/${id}/season/${season}?language=en-US`),
+    );
   }
 
   /** A person with every film and show they acted in or worked on. Cached for a day. */

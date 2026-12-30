@@ -29,5 +29,6 @@ import { TmdbClient } from './providers/tmdb.client.js';
     LinksService,
     BrowseService,
   ],
+  exports: [TmdbClient],
 })
 export class CatalogModule {}

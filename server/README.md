@@ -76,6 +76,21 @@ Send `Authorization: Bearer <token>`. Access tokens last 15 minutes by default; 
 - `POST /invites/resolve` and `/invites/accept` `{ code }`: a code like `FRDY-MVIE` (any case, dash optional) opens a playlist or a group. 404 `INVALID_CODE`.
 - `GET /users/:handle` (a profile), `GET /people`, `GET /notifications`, `POST /notifications/read`.
 
+### Watch schedule
+
+Films and single episodes go on a calendar; a series plan fills the person's weekly watch times with a show's aired episodes, in order, at most `episodesPerDay` a day, four weeks ahead. Anything placed or moved by hand stays put (`pinned`); episodes a plan filled in move whenever watch times or other events change, keeping their ids. Episode names and lengths come from TMDB's season pages (45 minutes when TMDB gives none); a film's length from its saved runtime (2 hours when unknown). Scheduling a title adds it to the library as unwatched. Times are instants; watch times are clock times in the saved `timeZone`.
+
+- `GET /schedule/settings?timeZone=Africa/Lagos` → `{ timeZone, slots: [{ day, start, end }], episodesPerDay, saved }`. Before anything is saved: weeknights 8 to 11 PM and weekends 2 to 11 PM in the zone given. `PUT /schedule/settings` `{ timeZone, slots, episodesPerDay? }` saves and refills. `day` 0 is Sunday; `start` and `end` are minutes after midnight.
+- `GET /schedule/events?from=&to=` (ISO times, up to 62 days apart) → events overlapping the window, with `status` (`planned`, `watched`, `missed`), `pinned`, `planId` and `needsAnswer`. Tops up series fills at most once an hour per person.
+- `POST /schedule/events` `{ itemId, startsAt, endsAt?, season?, episode?, timeZone? }`: a film, or one episode of a show (`season` and `episode` needed). `GET|PATCH|DELETE /schedule/events/:id`; `PATCH` takes `{ startsAt?, endsAt?, status? }` (moving pins it). `POST /schedule/events/:id/reschedule` `{ startsAt? }` moves it to a picked time or the next free watch time it fits in (409 `NO_FREE_TIME` when four weeks have none). `POST /schedule/events/:id/restore` undoes a delete.
+- `GET|POST /schedule/series` `{ itemId, season?, episode?, episodesPerDay?, timeZone? }` (409 `ALREADY_PLANNED`), `PATCH /schedule/series/:id` `{ episodesPerDay?, status?: 'active' | 'paused', season?, episode? }`, `DELETE /schedule/series/:id` (its filled-in episodes come off; past ones and ones placed by hand stay).
+- `GET /schedule/shows/:itemId/seasons`, `GET /schedule/shows/:itemId/seasons/:season`: seasons (specials left out) and episodes with `minutes` and `airDate`.
+- `GET /schedule/prompts`: watches that ended without an answer. Calling it also sends that person's due asks.
+
+**Asks.** When a watch ends, the API asks "Did you watch it?" once, as a notification (`link` `/schedule/event/<id>`) and by web push to every browser the person allowed. A watch with no answer a day after it ends is flagged `missed`; a missed episode goes back in line and the series refills. Asks for one person go out whenever their app calls `/schedule/prompts` (the app does on open and every five minutes while open). For asks to go out when nobody has the app open, a timer must call `GET /schedule/sweep` with `Authorization: Bearer <CRON_SECRET>`: Vercel Cron sends that header itself (Vercel's Hobby plan only runs a cron once a day, so every few minutes needs Pro), or any outside scheduler can. Without `CRON_SECRET` the route answers 404.
+
+**Web push.** Set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (make a pair once with `npx web-push generate-vapid-keys`) and `VAPID_SUBJECT` (`mailto:` or `https:`). `GET /push/key` → `{ publicKey }` (null when push is off), `POST /push/subscriptions` with a browser's `PushSubscription.toJSON()`, `POST /push/subscriptions/remove` `{ endpoint }`. Browsers that drop a subscription are forgotten on the next send.
+
 ### Catalog
 
 - `GET /api/v1/catalog/search?q=fallout&kind=all&limit=12`
