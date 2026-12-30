@@ -12,10 +12,36 @@ jest.mock('react-native-reanimated', () => {
     return box;
   };
 
+  // Layout animation builders chain (FadeIn.duration(200).easing(...)) and do nothing here.
+  const builder = (): unknown => {
+    const chain: Record<string, unknown> = {};
+    const step = (): unknown => chain;
+
+    ['duration', 'delay', 'easing', 'reduceMotion', 'springify', 'damping', 'withCallback'].forEach((name) => {
+      chain[name] = step;
+    });
+
+    return chain;
+  };
+
   return {
     __esModule: true,
     default: { View, createAnimatedComponent: <T,>(component: T): T => component },
-    useSharedValue: sharedValue,
+    FadeIn: builder(),
+    FadeOut: builder(),
+    LinearTransition: builder(),
+    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
+    // Kept for the life of the component, as on a device, so a value set in one render is there in the next.
+    useSharedValue: <T,>(value: T): ReturnType<typeof sharedValue<T>> => {
+      const { useRef } = require('react');
+      const box = useRef(null);
+
+      if (box.current === null) {
+        box.current = sharedValue(value);
+      }
+
+      return box.current;
+    },
     useAnimatedStyle: (factory: () => object): object => factory(),
     useReducedMotion: (): boolean => true,
     withSpring: <T,>(target: T): T => target,
@@ -27,6 +53,13 @@ jest.mock('react-native-reanimated', () => {
       inOut: (easing: (value: number) => number): ((value: number) => number) => easing,
       cubic: (value: number): number => value,
       quad: (value: number): number => value,
+      bezier: (): ((value: number) => number) => (value: number): number => value,
     },
   };
 });
+
+// Worklets run as plain functions under Jest.
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn: (...args: unknown[]) => unknown, ...args: unknown[]): unknown => fn(...args),
+  scheduleOnUI: (fn: (...args: unknown[]) => unknown, ...args: unknown[]): unknown => fn(...args),
+}));

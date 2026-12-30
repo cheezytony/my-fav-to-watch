@@ -25,6 +25,21 @@ export const MOTION = {
     maxSteps: 8,
     riseBy: 10,
   },
+  /**
+   * Parts of a screen that open, close, grow or shrink: a filter panel, a folded list, a row that leaves,
+   * a button whose label changes. Everything around them slides to its new place instead of jumping.
+   */
+  layout: {
+    ms: 260,
+    /** Leaving is a little quicker than arriving, so a removal feels done as soon as it is asked for. */
+    exitMs: 200,
+    /** More rows than this arriving or leaving at once (a new filter on a long list) swap without the slide, so a big change stays quick. */
+    maxBatch: 8,
+    /** In lists longer than this, rows that come, go or trade places do so at once, so a long list stays quick. */
+    maxSlidingRows: 40,
+    /** How far a grid card shrinks as it leaves. */
+    exitScale: 0.94,
+  },
   /** Placeholder blocks breathe between dim and full while their content loads. */
   skeleton: {
     pulseMs: 850,
