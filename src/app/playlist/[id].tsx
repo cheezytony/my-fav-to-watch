@@ -258,18 +258,14 @@ const PlaylistScreen = (): ReactElement => {
 
         {isMember ? (
           <View style={styles.actions}>
-            <View style={styles.flex}>
-              <Button
-                label="Share & invite"
-                icon={<Share2 size={18} color={COLORS.text.onColor} />}
-                tone="positive"
-                size="md"
-                onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'playlist', id: data.id } })} />
-            </View>
+            <Button
+              label="Share & invite"
+              icon={<Share2 size={18} color={COLORS.text.onColor} />}
+              tone="positive"
+              size="md"
+              onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'playlist', id: data.id } })} />
             {canEdit ? (
-              <View style={styles.flex}>
-                <Button label="Add titles" tone="positive" size="md" icon={<Plus size={18} color={COLORS.text.onColor} />} onPress={() => router.push({ pathname: '/sheets/add-to-playlist/[id]', params: { id: data.id } })} />
-              </View>
+              <Button label="Add titles" tone="positive" size="md" icon={<Plus size={18} color={COLORS.text.onColor} />} onPress={() => router.push({ pathname: '/sheets/add-to-playlist/[id]', params: { id: data.id } })} />
             ) : null}
           </View>
         ) : (
@@ -363,7 +359,7 @@ const PlaylistScreen = (): ReactElement => {
               <Button
                 label={searching ? 'Clear search and filters' : 'Clear filters'}
                 tone="light"
-                fullWidth={false}
+               
                 onPress={() => {
                   setSearch('');
                   setQuery({ ...query, filters: {} });
@@ -440,7 +436,7 @@ const PlaylistScreen = (): ReactElement => {
 const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
   heroFooter: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
-  actions: { flexDirection: 'row', gap: SPACING.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   countRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 32 },
   flex: { flex: 1 },

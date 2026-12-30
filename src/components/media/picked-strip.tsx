@@ -38,7 +38,7 @@ export const PickedStrip = ({ items, count, max, onRemove, onClear }: PickedStri
         <AppText variant="caption" color={count >= max ? colors.text.primary : colors.text.secondary} accessibilityLiveRegion="polite">
           {pickCountLabel(count, max)}
         </AppText>
-        <Button label="Clear" tone="ghost" size="md" fullWidth={false} onPress={onClear} accessibilityLabel={`Clear all ${count} picks`} />
+        <Button label="Clear" tone="ghost" size="md" onPress={onClear} accessibilityLabel={`Clear all ${count} picks`} />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {items.map((item) => (

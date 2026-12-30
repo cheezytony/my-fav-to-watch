@@ -31,7 +31,7 @@ export const ErrorState = ({ message, onRetry }: { message: string; onRetry?: ()
       <AppText variant="body" color={colors.text.secondary} align="center">
         {message}
       </AppText>
-      {onRetry ? <Button label="Try again" tone="negative" size="md" fullWidth={false} onPress={onRetry} /> : null}
+      {onRetry ? <Button label="Try again" tone="negative" size="md" onPress={onRetry} /> : null}
     </FadeIn>
   );
 };

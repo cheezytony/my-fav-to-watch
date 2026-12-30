@@ -150,7 +150,7 @@ const ArtistScreen = (): ReactElement => {
               <Button
                 label="Clear search and filters"
                 tone="light"
-                fullWidth={false}
+               
                 onPress={() => {
                   setSearch('');
                   setQuery({ ...query, filters: {} });

@@ -23,7 +23,7 @@ export const SelectButton = ({ picks, label = 'Select' }: { picks: PagePicks; la
     label={picks.selecting ? 'Done' : label}
     tone={picks.selecting ? 'negative' : 'light'}
     size="md"
-    fullWidth={false}
+   
     icon={picks.selecting ? undefined : <ListChecks size={18} color={COLORS.text.primary} />}
     accessibilityLabel={picks.selecting ? 'Done picking titles' : 'Pick several titles to add'}
     onPress={() => picks.setSelecting(!picks.selecting)}
@@ -43,7 +43,7 @@ export const PickAllButton = ({ picks, items, noun = 'all' }: { picks: PagePicks
       label={every ? 'Unselect all' : `Select ${noun}`}
       tone="ghost"
       size="md"
-      fullWidth={false}
+     
       disabled={!every && picks.full}
       onPress={() => picks.toggleAll(items)}
     />
@@ -124,27 +124,23 @@ const PickBarBody = ({ picks }: { picks: PagePicks }): ReactElement => {
         <>
           <PickedStrip items={[...picks.picked]} count={count} max={MAX_PICKS} onRemove={picks.remove} onClear={picks.clear} />
           <View style={styles.actions}>
-            <View style={styles.flex}>
-              <Button
-                label={addButtonLabel(count)}
-                tone="positive"
-                size="md"
-                loading={library.state.kind === 'adding'}
-                disabled={library.state.kind === 'held'}
-                icon={<Plus size={18} color={COLORS.text.onColor} />}
-                accessibilityLabel={count > 1 ? `Add ${count} picked titles to your library` : 'Add the picked title to your library'}
-                onPress={library.add}
-              />
-            </View>
-            <View style={styles.flex}>
-              <Button
-                label={addToPlaylistLabel(count)}
-                tone="light"
-                size="md"
-                icon={<ListPlus size={18} color={COLORS.text.primary} />}
-                onPress={() => openAddToPlaylist(picks.picked)}
-              />
-            </View>
+            <Button
+              label={addButtonLabel(count)}
+              tone="positive"
+              size="md"
+              loading={library.state.kind === 'adding'}
+              disabled={library.state.kind === 'held'}
+              icon={<Plus size={18} color={COLORS.text.onColor} />}
+              accessibilityLabel={count > 1 ? `Add ${count} picked titles to your library` : 'Add the picked title to your library'}
+              onPress={library.add}
+            />
+            <Button
+              label={addToPlaylistLabel(count)}
+              tone="light"
+              size="md"
+              icon={<ListPlus size={18} color={COLORS.text.primary} />}
+              onPress={() => openAddToPlaylist(picks.picked)}
+            />
           </View>
           <LibraryAddLine state={library.state} />
         </>
@@ -155,7 +151,6 @@ const PickBarBody = ({ picks }: { picks: PagePicks }): ReactElement => {
 
 const styles = StyleSheet.create({
   bar: { borderRadius: SIZES.radius.lg, padding: SPACING.md, gap: SPACING.sm },
-  actions: { flexDirection: 'row', gap: SPACING.sm },
-  flex: { flex: 1 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   lines: { gap: SPACING.xxs },
 });

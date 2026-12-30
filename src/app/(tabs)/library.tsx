@@ -227,7 +227,7 @@ const LibraryTab = (): ReactElement => {
               <Button
                 label={searching ? 'Clear search and filters' : 'Clear filters'}
                 tone="light"
-                fullWidth={false}
+               
                 onPress={() => {
                   setSearch('');
                   setQuery({ ...query, filters: {} });
@@ -241,7 +241,7 @@ const LibraryTab = (): ReactElement => {
             illustration={<EmptyShelfIllustration size={200} />}
             title={emptyTitle(kinds)}
             body="Add something you watched, listened to or want to get to, and it shows up here and on your profile."
-            action={<Button label="Add a title" tone="positive" fullWidth={false} onPress={() => router.push('/sheets/add-entry')} />}
+            action={<Button label="Add a title" tone="positive" onPress={() => router.push('/sheets/add-entry')} />}
           />
         ) : null}
         {wide ? <CardGrid>{cards}</CardGrid> : cards}

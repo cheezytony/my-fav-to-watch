@@ -129,13 +129,9 @@ const GroupScreen = (): ReactElement => {
 
         {isMember ? (
           <View style={styles.actions}>
-            <View style={styles.flex}>
-              <Button label="Invite friends" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'group', id: data.id } })} />
-            </View>
+            <Button label="Invite friends" tone="positive" size="md" onPress={() => router.push({ pathname: '/sheets/invite', params: { type: 'group', id: data.id } })} />
             {canEdit ? (
-              <View style={styles.flex}>
-                <Button label="New playlist" tone="positive" size="md" icon={<ListPlus size={18} color={COLORS.text.onColor} />} onPress={() => router.push({ pathname: '/sheets/create-playlist', params: { groupId: data.id } })} />
-              </View>
+              <Button label="New playlist" tone="positive" size="md" icon={<ListPlus size={18} color={COLORS.text.onColor} />} onPress={() => router.push({ pathname: '/sheets/create-playlist', params: { groupId: data.id } })} />
             ) : null}
           </View>
         ) : null}
@@ -208,7 +204,7 @@ const GroupScreen = (): ReactElement => {
 const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
   heroFooter: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
-  actions: { flexDirection: 'row', gap: SPACING.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   flex: { flex: 1 },
   note: { borderRadius: SIZES.radius.lg, padding: SPACING.lg },
   list: { borderRadius: SIZES.radius.lg, paddingHorizontal: SPACING.md },

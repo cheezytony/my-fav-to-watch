@@ -46,7 +46,7 @@ const MoreResults = ({ catalog }: { catalog: CatalogResults }): ReactElement | n
         <AppText variant="body" color={colors.text.secondary} align="center">
           {catalog.error?.message ?? 'More results didn’t load.'}
         </AppText>
-        <Button label="Try again" tone="negative" size="md" fullWidth={false} onPress={catalog.loadMore} />
+        <Button label="Try again" tone="negative" size="md" onPress={catalog.loadMore} />
       </View>
     );
   }
@@ -57,7 +57,7 @@ const MoreResults = ({ catalog }: { catalog: CatalogResults }): ReactElement | n
 
   return (
     <View style={styles.more}>
-      <Button label="Show more results" tone="light" size="md" fullWidth={false} loading={catalog.isLoadingMore} onPress={catalog.loadMore} />
+      <Button label="Show more results" tone="light" size="md" loading={catalog.isLoadingMore} onPress={catalog.loadMore} />
     </View>
   );
 };
