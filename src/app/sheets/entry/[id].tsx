@@ -7,6 +7,7 @@ import { Form, FormField, FormStatus, RatingInput, SegmentedInput, SubmitButton,
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
 import { statusLabel, watchedActionLabel } from '@/components/media/kind-meta';
+import { ItemReviews } from '@/components/media/item-reviews';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { TitleHead } from '@/components/media/title-head';
 import { TitlePeopleLinks } from '@/components/media/title-people-links';
@@ -119,6 +120,7 @@ const EntrySheet = (): ReactElement => {
           <FormField name="rating" label="Your rating" input={<RatingInput />} />
           <FormField name="note" label="Note" input={<TextInputField multiline maxLength={280} />} />
           <FormField name="isPublic" label="Show on profile" input={<SwitchInput description="Friends who visit your profile can see this one." />} />
+          <ItemReviews item={data.item} inEntrySheet />
           <FormStatus />
           <SubmitButton label="Save" />
           <Button

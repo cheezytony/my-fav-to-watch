@@ -5,6 +5,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { EmptyShelfIllustration } from '@/components/illustrations/illustrations';
 import { useContentFrame } from '@/components/layout/content-frame';
 import { Avatar } from '@/components/media/avatar';
+import { itemByline } from '@/components/media/kind-meta';
 import { KindStats } from '@/components/media/kind-stats';
 import { PlaylistCard } from '@/components/media/playlist-card';
 import { Poster } from '@/components/media/poster';
@@ -24,7 +25,7 @@ type ProfileViewProps = {
   actions?: ReactNode;
 };
 
-type Shelf = 'library' | 'playlists';
+type Shelf = 'library' | 'reviews' | 'playlists';
 
 /** What anyone sees at /u/handle. The person's own profile tab uses it too, so they see what others see. */
 export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElement => {
@@ -33,6 +34,8 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
   const [shelf, setShelf] = useState<Shelf>('library');
   const openTitle = useOpenTitle();
   const { user, stats, library, playlists, isPrivate } = profile;
+  // Profiles saved on the device before reviews existed have none.
+  const reviews = profile.reviews ?? [];
   // The profile card's own padding comes off the screen's content width; big screens fit more covers to a row.
   const contentWidth = frame.layout.wide ? frame.width - SPACING.lg * 2 : Math.min(width, SIZES.maxContentWidth) - SPACING.lg * 2;
   const columns = frame.layout.wide ? Math.max(4, Math.floor(contentWidth / 150)) : contentWidth > 520 ? 4 : 3;
@@ -84,6 +87,7 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
             onChange={setShelf}
             options={[
               { value: 'library', label: `Library (${library.length})` },
+              { value: 'reviews', label: `Reviews (${reviews.length})` },
               { value: 'playlists', label: `Playlists (${playlists.length})` },
             ]}
           />
@@ -110,6 +114,39 @@ export const ProfileView = ({ profile, actions }: ProfileViewProps): ReactElemen
               ))}
             </View>
           ) : null}
+          {shelf === 'reviews' && reviews.length === 0 ? (
+            <EmptyState illustration={<EmptyShelfIllustration size={180} />} title="No reviews yet" body="Titles rated or given a note show up here." />
+          ) : null}
+          {shelf === 'reviews' && reviews.length > 0 ? (
+            <GlassSurface style={styles.reviews}>
+              {reviews.map((entry, index) => (
+                <PressableScale
+                  pressScale={MOTION.press.scale.card}
+                  key={entry.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${entry.item.title}, ${entry.rating} stars${entry.note ? `, ${entry.note}` : ''}`}
+                  style={({ pressed }) => [styles.review, index > 0 && styles.divider, pressed && styles.pressed]}
+                  onPress={() => openTitle(entry.item)}
+                >
+                  <Poster item={entry.item} width={48} />
+                  <View style={styles.reviewBody}>
+                    <AppText variant="bodyStrong" numberOfLines={1}>
+                      {entry.item.title}
+                    </AppText>
+                    <AppText variant="caption" color={COLORS.text.secondary} numberOfLines={1}>
+                      {itemByline(entry.item)}
+                    </AppText>
+                    {entry.rating > 0 ? <RatingStars value={entry.rating} size={12} /> : null}
+                    {entry.note ? (
+                      <AppText variant="body" numberOfLines={3}>
+                        {entry.note}
+                      </AppText>
+                    ) : null}
+                  </View>
+                </PressableScale>
+              ))}
+            </GlassSurface>
+          ) : null}
           {shelf === 'playlists' && playlists.length === 0 ? (
             <EmptyState illustration={<EmptyShelfIllustration size={180} />} title="No public playlists" body="Public playlists this person owns show up here." />
           ) : null}
@@ -135,4 +172,9 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: SPACING.sm, alignSelf: 'stretch' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   caption: { marginTop: SPACING.xs },
+  reviews: { borderRadius: SIZES.radius.lg, paddingHorizontal: SPACING.md },
+  review: { flexDirection: 'row', gap: SPACING.md, paddingVertical: SPACING.md },
+  reviewBody: { flex: 1, gap: SPACING.xxs },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.border.subtle },
+  pressed: { opacity: 0.7 },
 });

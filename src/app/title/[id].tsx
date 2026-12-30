@@ -12,6 +12,7 @@ import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
 import { BrowseList, CreditRow, TitleRow } from '@/components/media/browse-rows';
 import { CreditedByline } from '@/components/media/credited-byline';
 import { KIND_META } from '@/components/media/kind-meta';
+import { ItemReviews } from '@/components/media/item-reviews';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
 import { Poster } from '@/components/media/poster';
@@ -37,7 +38,8 @@ const metaLine = (item: MediaItem): string =>
  * A title's own page: who made it, with each person opening what else they made; an album's
  * tracklist, with each track opening its own page (the tracklist and each group of people start as a
  * preview of five that can fold away or show all); the album a track is on; where to play it; and
- * the buttons to add it to the library in one tap (or open its library entry) and to playlists.
+ * the buttons to add it to the library in one tap (or open its library entry) and to playlists; and
+ * reviews from the person and their friends, with asks for reviews either way.
  */
 const TitleScreen = (): ReactElement => {
   const params = useLocalSearchParams<{ id: string; title?: string; creator?: string }>();
@@ -65,7 +67,7 @@ const TitleScreen = (): ReactElement => {
   const groups = groupCredits(people);
   const albumArtist = item.creator;
   // The title, where it plays, and whether it's already in the library.
-  const refresh = [QUERY_KEYS.browse.title(id), QUERY_KEYS.mediaLinksOf(item.id), QUERY_KEYS.library.all];
+  const refresh = [QUERY_KEYS.browse.title(id), QUERY_KEYS.mediaLinksOf(item.id), QUERY_KEYS.library.all, QUERY_KEYS.friends];
 
   return (
     <Screen mesh="sunrise" refresh={refresh} header={<ScreenHeader back />} footer={tracks.length ? <PickBar picks={picks} /> : undefined}>
@@ -92,6 +94,8 @@ const TitleScreen = (): ReactElement => {
           <AddToLibraryButton item={item} entry={entry} onOpenEntry={(opened) => router.push({ pathname: '/sheets/entry/[id]', params: { id: opened.id } })} />
           <AddToPlaylistButton item={item} />
         </View>
+
+        <ItemReviews item={item} />
 
         {album ? (
           <BrowseList>

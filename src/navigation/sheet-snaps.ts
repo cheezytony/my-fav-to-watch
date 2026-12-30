@@ -10,6 +10,7 @@ export const SHEET_SNAPS = {
   entry: [0.88],
   scan: [0.9],
   notifications: [0.6, 0.92],
+  askReviews: [0.75],
 } satisfies Record<string, number[]>;
 
 /** Gap kept above a sheet that sizes itself to its content, so it never runs past the top of the screen. */
