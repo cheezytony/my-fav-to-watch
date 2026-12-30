@@ -12,6 +12,7 @@ import { Stagger } from '@/components/motion/stagger';
 import { DetailHero } from '@/components/shared/detail-hero';
 import { MemberList } from '@/components/shared/member-list';
 import { SectionTitle } from '@/components/shared/section-title';
+import { SubscribeButton } from '@/components/shared/subscribe-button';
 import { HeroPageSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -99,13 +100,16 @@ const GroupScreen = (): ReactElement => {
         <ScreenHeader
           back
           right={
-            canEdit ? (
-              <IconButton
-                label="Edit group name and description"
-                icon={<Pencil size={18} color={COLORS.text.primary} />}
-                onPress={() => router.push({ pathname: '/sheets/edit-group/[id]', params: { id: data.id } })}
-              />
-            ) : null
+            <>
+              <SubscribeButton type="group" id={data.id} name={data.name} />
+              {canEdit ? (
+                <IconButton
+                  label="Edit group name and description"
+                  icon={<Pencil size={18} color={COLORS.text.primary} />}
+                  onPress={() => router.push({ pathname: '/sheets/edit-group/[id]', params: { id: data.id } })}
+                />
+              ) : null}
+            </>
           }
         />
       }

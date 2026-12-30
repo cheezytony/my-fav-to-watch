@@ -6,6 +6,7 @@ import { FriendshipEntity } from '../friends/friendship.entity.js';
 import { GroupMemberEntity } from '../groups/group-member.entity.js';
 import { GroupEntity } from '../groups/group.entity.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { UpdatesService } from '../subscriptions/updates.service.js';
 import { PlaylistMemberEntity } from '../playlists/playlist-member.entity.js';
 import { PlaylistEntity } from '../playlists/playlist.entity.js';
 import { UserEntity } from '../users/user.entity.js';
@@ -41,6 +42,7 @@ export class InvitesService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly notifications: NotificationsService,
     private readonly codes: InviteCodesService,
+    private readonly updates: UpdatesService,
   ) {}
 
   async resolve(userId: string, code: string): Promise<JoinTarget> {
@@ -61,7 +63,7 @@ export class InvitesService {
       return this.befriend(userId, found.row);
     }
 
-    const user = await this.dataSource.transaction(async (manager) => {
+    const { joiner: user, joinedNow } = await this.dataSource.transaction(async (manager) => {
       const joiner = await manager.getRepository(UserEntity).findOneOrFail({ where: { id: userId } });
       const result =
         found.type === 'playlist'
@@ -104,8 +106,20 @@ export class InvitesService {
         );
       }
 
-      return joiner;
+      return { joiner, joinedNow };
     });
+
+    if (joinedNow) {
+      await this.updates.record([
+        {
+          targetType: found.type,
+          targetId: found.row.id,
+          groupId: found.type === 'playlist' ? found.row.groupId : null,
+          actorId: userId,
+          kind: 'joined',
+        },
+      ]);
+    }
 
     return { type: found.type, id: found.row.id, name: found.name, alreadyMember: false, user: toPublicUserView(user) };
   }

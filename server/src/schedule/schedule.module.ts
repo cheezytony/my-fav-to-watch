@@ -6,9 +6,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { EpisodesService } from './episodes.service.js';
 import { PlannerService } from './planner.service.js';
 import { PromptsService } from './prompts.service.js';
-import { PushController } from './push/push.controller.js';
-import { PushSubscriptionEntity } from './push/push-subscription.entity.js';
-import { PushService } from './push/push.service.js';
+import { PushModule } from './push/push.module.js';
 import { ScheduleController } from './schedule.controller.js';
 import { ScheduleSettingsEntity } from './schedule-settings.entity.js';
 import { ScheduleService } from './schedule.service.js';
@@ -18,17 +16,12 @@ import { WatchEventEntity } from './watch-event.entity.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      ScheduleSettingsEntity,
-      SeriesPlanEntity,
-      WatchEventEntity,
-      PushSubscriptionEntity,
-      MediaItemEntity,
-    ]),
+    TypeOrmModule.forFeature([ScheduleSettingsEntity, SeriesPlanEntity, WatchEventEntity, MediaItemEntity]),
     CatalogModule,
     NotificationsModule,
+    PushModule,
   ],
-  controllers: [ScheduleController, SweepController, PushController],
-  providers: [EpisodesService, PlannerService, ScheduleService, PromptsService, PushService],
+  controllers: [ScheduleController, SweepController],
+  providers: [EpisodesService, PlannerService, ScheduleService, PromptsService],
 })
 export class ScheduleModule {}

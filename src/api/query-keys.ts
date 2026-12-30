@@ -68,4 +68,12 @@ export const QUERY_KEYS = {
     episodes: (itemId: string, season: number) => ['schedule', 'seasons', itemId, season] as const,
   },
   pushKey: ['push', 'key'] as const,
+  /** Subscriptions and the updates feed. Subscribing or unsubscribing refreshes all of it. */
+  updates: {
+    all: ['updates'] as const,
+    feed: ['updates', 'feed'] as const,
+    unread: ['updates', 'unread'] as const,
+    subscriptions: ['updates', 'subscriptions'] as const,
+    status: (type: string, id: string) => ['updates', 'status', type, id] as const,
+  },
 } as const;

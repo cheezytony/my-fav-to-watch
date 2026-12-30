@@ -8,6 +8,7 @@ import { AddReviewRequests1798646400000 } from './1798646400000-add-review-reque
 import { AddFriendInvites1798654200000 } from './1798654200000-add-friend-invites.js';
 import { AddWatchSchedule1798732800000 } from './1798732800000-add-watch-schedule.js';
 import { AddAnimeCategory1798740000000 } from './1798740000000-add-anime-category.js';
+import { AddSubscriptions1798750000000 } from './1798750000000-add-subscriptions.js';
 
 /** Every migration in order. Listed by hand so the serverless bundle needs no file scanning. */
 export const MIGRATIONS = [
@@ -21,4 +22,5 @@ export const MIGRATIONS = [
   AddFriendInvites1798654200000,
   AddWatchSchedule1798732800000,
   AddAnimeCategory1798740000000,
+  AddSubscriptions1798750000000,
 ];
