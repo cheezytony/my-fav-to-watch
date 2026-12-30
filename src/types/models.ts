@@ -165,6 +165,47 @@ export type JoinTarget = {
 /** Your own friend invite: one code, not tied to a playlist or group. */
 export type FriendInvite = { code: string };
 
+/** What someone can subscribe to: a playlist, a group, or another person's library. */
+export type SubscriptionTargetType = 'playlist' | 'group' | 'library';
+
+export type UpdateKind =
+  | 'titles-added'
+  | 'titles-removed'
+  | 'joined'
+  | 'playlist-added'
+  | 'added'
+  | 'started'
+  | 'finished'
+  | 'on-repeat'
+  | 'rated';
+
+export type SubscriptionTarget = {
+  type: SubscriptionTargetType;
+  id: string;
+  /** The playlist's or group's name, or for a library its owner's name. */
+  name: string;
+  handle?: string;
+  /** The app route it opens. */
+  link: string;
+  palette: [string, string];
+};
+
+export type Subscription = { target: SubscriptionTarget; subscribedAt: string };
+
+/** Changes by one person, of one kind, to one playlist, group or library, close together. */
+export type UpdateStory = {
+  id: string;
+  kind: UpdateKind;
+  text: string;
+  target: SubscriptionTarget;
+  actor: PublicUser;
+  items: { item: MediaItem; rating: number | null }[];
+  count: number;
+  subject?: { id: string; title: string; link: string };
+  at: string;
+  unread: boolean;
+};
+
 export type AppNotification = {
   id: string;
   title: string;

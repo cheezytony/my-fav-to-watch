@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, ListPlus, Plus, Trash2 } from 'lucide-react-native';
+import { Bell, ListPlus, Plus, Rss, Trash2 } from 'lucide-react-native';
 import { type ReactElement, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { QUERY_KEYS } from '@/api/query-keys';
@@ -27,6 +27,7 @@ import { openPlaylistPicker } from '@/features/catalog/open-picks';
 import { EMPTY_FACETS, hasListFilters, LIBRARY_SORTS, type ListQuery, MAX_LIBRARY_SEARCH, toggleFilter } from '@/features/lists/list-query';
 import { countTitles, MARK_STATUS, markLabels, removeEntriesConfirm } from '@/features/lists/selection';
 import { useNotifications } from '@/hooks/api/use-people';
+import { useUnreadUpdates } from '@/hooks/api/use-updates';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useRemoveFromLibrary } from '@/hooks/use-remove-from-library';
 import { useScreenLayout } from '@/hooks/use-screen-layout';
@@ -59,6 +60,7 @@ const LibraryTab = (): ReactElement => {
   const searching = settledSearch.length > 0;
   const narrowed = hasListFilters(otherFilters) || searching;
   const notifications = useNotifications();
+  const unreadUpdates = useUnreadUpdates();
   const { remove: removeEntry, removingId } = useRemoveFromLibrary();
   const selection = useSelection<LibraryEntry>(entryKey);
   const removeMany = useRemoveEntries();
@@ -169,7 +171,15 @@ const LibraryTab = (): ReactElement => {
           subtitle="Everything you’ve watched and listened to."
           right={
             <>
-              <IconButton label="Notifications" badge={unread} icon={<Bell size={20} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/notifications')} />
+              <View style={styles.headerPair}>
+                <IconButton label="Notifications" badge={unread} icon={<Bell size={20} color={COLORS.text.primary} />} onPress={() => router.push('/sheets/notifications')} />
+                <IconButton
+                  label="Updates from what you subscribe to"
+                  badge={unreadUpdates.data?.data.count ?? 0}
+                  icon={<Rss size={19} color={COLORS.text.primary} />}
+                  onPress={() => router.push('/updates')}
+                />
+              </View>
               <IconButton label="Add to library" tone="dark" icon={<Plus size={22} color={COLORS.text.inverse} />} onPress={() => router.push('/sheets/add-entry')} />
             </>
           }
@@ -252,6 +262,7 @@ const LibraryTab = (): ReactElement => {
 
 const styles = StyleSheet.create({
   stack: { gap: SPACING.md },
+  headerPair: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   countRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 32 },

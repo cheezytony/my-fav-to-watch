@@ -15,6 +15,7 @@ import { Stagger } from '@/components/motion/stagger';
 import { DetailHero } from '@/components/shared/detail-hero';
 import { MemberList } from '@/components/shared/member-list';
 import { SectionTitle } from '@/components/shared/section-title';
+import { SubscribeButton } from '@/components/shared/subscribe-button';
 import { HeroPageSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -228,13 +229,16 @@ const PlaylistScreen = (): ReactElement => {
         <ScreenHeader
           back
           right={
-            canEdit ? (
-              <IconButton
-                label="Edit playlist name and description"
-                icon={<Pencil size={18} color={COLORS.text.primary} />}
-                onPress={() => router.push({ pathname: '/sheets/edit-playlist/[id]', params: { id: data.id } })}
-              />
-            ) : null
+            <>
+              <SubscribeButton type="playlist" id={data.id} name={data.title} />
+              {canEdit ? (
+                <IconButton
+                  label="Edit playlist name and description"
+                  icon={<Pencil size={18} color={COLORS.text.primary} />}
+                  onPress={() => router.push({ pathname: '/sheets/edit-playlist/[id]', params: { id: data.id } })}
+                />
+              ) : null}
+            </>
           }
         />
       }
