@@ -1317,6 +1317,7 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
   });
   describe('passkeys', () => {
     const ORIGIN = 'http://localhost:8081';
+    const SECOND = 'https://second.example.test';
 
     type Prompt = { challengeId: string; options: Record<string, unknown> & { challenge: string } };
 
@@ -1324,13 +1325,15 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       session: Session,
       device: TestPasskey,
       name?: string,
+      origin = ORIGIN,
     ): Promise<{ id: string; name: string; synced: boolean }> => {
-      const prompt = (await api().post('/api/v1/me/passkeys/options').set(auth(session)).expect(200)).body
-        .data as Prompt;
+      const prompt = (
+        await api().post('/api/v1/me/passkeys/options').set(auth(session)).set('Origin', origin).expect(200)
+      ).body.data as Prompt;
 
       expect(prompt.options).toEqual(
         expect.objectContaining({
-          rp: { id: 'localhost', name: 'My Fav to Watch' },
+          rp: { id: new URL(origin).hostname, name: 'My Fav to Watch' },
           authenticatorSelection: expect.objectContaining({ residentKey: 'required' }),
         }),
       );
@@ -1351,10 +1354,14 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
     const signInWith = async (
       device: TestPasskey,
       extra: { userHandle?: string; origin?: string } = {},
+      from = ORIGIN,
     ): Promise<request.Response> => {
-      const prompt = (await api().post('/api/v1/auth/passkeys/options').expect(200)).body.data as Prompt;
+      const prompt = (await api().post('/api/v1/auth/passkeys/options').set('Origin', from).expect(200)).body
+        .data as Prompt;
 
-      expect(prompt.options).toEqual(expect.objectContaining({ rpId: 'localhost', userVerification: 'preferred' }));
+      expect(prompt.options).toEqual(
+        expect.objectContaining({ rpId: new URL(from).hostname, userVerification: 'preferred' }),
+      );
 
       return api()
         .post('/api/v1/auth/passkeys/sign-in')
@@ -1419,7 +1426,8 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
 
       await addPasskey(ola, device);
 
-      const prompt = (await api().post('/api/v1/auth/passkeys/options').expect(200)).body.data as Prompt;
+      const prompt = (await api().post('/api/v1/auth/passkeys/options').set('Origin', ORIGIN).expect(200)).body
+        .data as Prompt;
       const answer = { challengeId: prompt.challengeId, response: device.signIn(prompt.options as never) };
 
       await api().post('/api/v1/auth/passkeys/sign-in').send(answer).expect(200);
@@ -1446,6 +1454,35 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
 
       expect(wrongHandle.status).toBe(401);
       expect(wrongHandle.body.error.code).toBe('PASSKEY_NOT_VERIFIED');
+    });
+
+    it('lets each listed web address use passkeys of its own', async () => {
+      const tia = await register('pk_two_sites');
+      const local = new TestPasskey(ORIGIN);
+      const second = new TestPasskey(SECOND);
+
+      await addPasskey(tia, local);
+      await addPasskey(tia, second, 'Second site', SECOND);
+
+      expect((await signInWith(local)).status).toBe(200);
+      expect((await signInWith(second, {}, SECOND)).status).toBe(200);
+
+      // A passkey answers only for the address it was made on.
+      const crossed = await signInWith(second, {}, ORIGIN);
+
+      expect(crossed.status).toBe(401);
+      expect(crossed.body.error.code).toBe('PASSKEY_NOT_VERIFIED');
+
+      // An address that isn't listed gets no prompt at all.
+      const unlisted = await api().post('/api/v1/auth/passkeys/options').set('Origin', 'https://evil.example.com');
+
+      expect(unlisted.status).toBe(400);
+      expect(unlisted.body.error.code).toBe('PASSKEY_SITE_NOT_ALLOWED');
+
+      // A request that names no address (not from a browser) gets the first https one.
+      const bare = (await api().post('/api/v1/auth/passkeys/options').expect(200)).body.data as Prompt;
+
+      expect(bare.options).toEqual(expect.objectContaining({ rpId: 'second.example.test' }));
     });
 
     it('says a removed or unknown passkey is not linked to an account', async () => {
@@ -1476,7 +1513,8 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       expect((await api().get('/api/v1/me/passkeys').set(auth(sam)).expect(200)).body.data).toEqual([]);
 
       // Sam can't finish a prompt that was made for Max.
-      const prompt = (await api().post('/api/v1/me/passkeys/options').set(auth(max)).expect(200)).body.data as Prompt;
+      const prompt = (await api().post('/api/v1/me/passkeys/options').set(auth(max)).set('Origin', ORIGIN).expect(200))
+        .body.data as Prompt;
       const stolen = await api()
         .post('/api/v1/me/passkeys')
         .set(auth(sam))
@@ -1492,8 +1530,8 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
 
       await addPasskey(zoe, device);
 
-      const prompt = (await api().post('/api/v1/me/passkeys/options').set(auth(zoe)).expect(200)).body
-        .data as Prompt & {
+      const prompt = (await api().post('/api/v1/me/passkeys/options').set(auth(zoe)).set('Origin', ORIGIN).expect(200))
+        .body.data as Prompt & {
         options: { excludeCredentials: { id: string }[] };
       };
 

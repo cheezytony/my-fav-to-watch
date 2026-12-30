@@ -1,47 +1,66 @@
-import { resolvePasskeySettings } from './passkey-settings.js';
+import { passkeySiteFor, resolvePasskeySettings } from './passkey-settings.js';
 
 const BASE = { NODE_ENV: 'production' as const, CORS_ORIGINS: '*', WEBAUTHN_RP_NAME: 'My Fav to Watch' };
 
 describe('resolvePasskeySettings', () => {
-  it('takes the RP ID from the first https CORS origin and keeps only origins on it', () => {
+  it('lets every https CORS origin use passkeys under its own host, https first', () => {
     expect(
       resolvePasskeySettings({
         ...BASE,
-        CORS_ORIGINS: 'http://localhost:8081, https://my-fav-to-watch.vercel.app/, https://other.example.com',
+        CORS_ORIGINS:
+          'http://localhost:8081, https://my-fav-to-watch.vercel.app/, https://MyFaveToWatch.vercel.app, http://plain.example.com',
       }),
     ).toEqual({
-      rpId: 'my-fav-to-watch.vercel.app',
       rpName: 'My Fav to Watch',
-      origins: ['https://my-fav-to-watch.vercel.app'],
+      sites: [
+        { origin: 'https://my-fav-to-watch.vercel.app', rpId: 'my-fav-to-watch.vercel.app' },
+        { origin: 'https://myfavetowatch.vercel.app', rpId: 'myfavetowatch.vercel.app' },
+        { origin: 'http://localhost:8081', rpId: 'localhost' },
+      ],
     });
   });
 
-  it('lets explicit settings win', () => {
+  it('takes WEBAUTHN_ORIGINS over CORS_ORIGINS', () => {
     expect(
       resolvePasskeySettings({
         ...BASE,
         CORS_ORIGINS: 'https://a.example.com',
-        WEBAUTHN_RP_ID: 'example.org',
-        WEBAUTHN_ORIGINS: 'https://example.org,https://app.example.org,http://example.org',
-      }),
-    ).toEqual(
-      expect.objectContaining({ rpId: 'example.org', origins: ['https://example.org', 'https://app.example.org'] }),
-    );
+        WEBAUTHN_ORIGINS: 'https://b.example.com,https://c.example.com',
+      })?.sites.map((site) => site.origin),
+    ).toEqual(['https://b.example.com', 'https://c.example.com']);
   });
 
   it('is off in production with nothing to go on', () => {
     expect(resolvePasskeySettings(BASE)).toBeNull();
+    expect(resolvePasskeySettings({ ...BASE, CORS_ORIGINS: 'http://plain.example.com' })).toBeNull();
   });
 
   it('falls back to the local web dev server outside production', () => {
-    expect(resolvePasskeySettings({ ...BASE, NODE_ENV: 'development' })).toEqual(
-      expect.objectContaining({ rpId: 'localhost', origins: ['http://localhost:8081'] }),
-    );
+    expect(resolvePasskeySettings({ ...BASE, NODE_ENV: 'development' })?.sites).toEqual([
+      { origin: 'http://localhost:8081', rpId: 'localhost' },
+    ]);
+  });
+});
+
+describe('passkeySiteFor', () => {
+  const settings = resolvePasskeySettings({
+    ...BASE,
+    CORS_ORIGINS: 'https://my-fav-to-watch.vercel.app,https://myfavetowatch.vercel.app',
+  })!;
+
+  it('picks the site the request comes from', () => {
+    expect(passkeySiteFor(settings, 'https://myfavetowatch.vercel.app')).toEqual({
+      origin: 'https://myfavetowatch.vercel.app',
+      rpId: 'myfavetowatch.vercel.app',
+    });
   });
 
-  it('is off when no origin matches the RP ID', () => {
-    expect(
-      resolvePasskeySettings({ ...BASE, CORS_ORIGINS: 'https://a.example.com', WEBAUTHN_RP_ID: 'b.example.com' }),
-    ).toBeNull();
+  it('uses the first site when the request names no origin', () => {
+    expect(passkeySiteFor(settings, undefined)?.rpId).toBe('my-fav-to-watch.vercel.app');
+  });
+
+  it('refuses an address that is not listed', () => {
+    expect(passkeySiteFor(settings, 'https://evil.example.com')).toBeNull();
+    expect(passkeySiteFor(settings, 'https://sub.my-fav-to-watch.vercel.app')).toBeNull();
   });
 });

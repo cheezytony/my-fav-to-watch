@@ -25,7 +25,6 @@ export type Env = {
   JWT_ACCESS_SECRET?: string;
   JWT_ACCESS_TTL_SECONDS: number;
   REFRESH_TOKEN_TTL_DAYS: number;
-  WEBAUTHN_RP_ID?: string;
   WEBAUTHN_RP_NAME: string;
   WEBAUTHN_ORIGINS?: string;
 };
@@ -97,11 +96,10 @@ export const ENV_SCHEMA = Joi.object<Env, true>({
   JWT_ACCESS_TTL_SECONDS: Joi.number().integer().min(60).max(86_400).default(900),
   // The longest a sign-in lasts. Refreshing never stretches it past this many days after signing in.
   REFRESH_TOKEN_TTL_DAYS: Joi.number().integer().min(1).max(30).default(30),
-  // Passkeys. The web app's host name, such as my-fav-to-watch.vercel.app. Without it, the first https
-  // origin in CORS_ORIGINS is used (localhost outside production).
-  WEBAUTHN_RP_ID: Joi.string().hostname().lowercase().empty('').optional(),
+  // Passkeys. The name the browser shows in its passkey prompt.
   WEBAUTHN_RP_NAME: Joi.string().max(60).default('My Fav to Watch'),
-  // Comma-separated web origins that may use passkeys. Without it, the CORS_ORIGINS on the RP ID's domain.
+  // Comma-separated https web addresses that may use passkeys, each under its own host name. Without
+  // it, the https origins in CORS_ORIGINS (localhost outside production).
   WEBAUTHN_ORIGINS: Joi.string().empty('').optional(),
 });
 

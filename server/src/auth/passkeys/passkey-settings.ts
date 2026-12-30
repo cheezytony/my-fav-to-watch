@@ -1,17 +1,18 @@
 import type { Env } from '../../config/env.validation.js';
 
-/** Who the browser is told it's making a passkey for, and the web origins allowed to use it. */
-export type PasskeySettings = { rpId: string; rpName: string; origins: string[] };
+/** One web address that may use passkeys, and the RP ID the browser is told to make or find them under. */
+export type PasskeySite = { origin: string; rpId: string };
 
-type SettingsEnv = Pick<Env, 'NODE_ENV' | 'CORS_ORIGINS' | 'WEBAUTHN_RP_ID' | 'WEBAUTHN_RP_NAME' | 'WEBAUTHN_ORIGINS'>;
+/** The web addresses allowed to use passkeys. The first one is used when a request names no address. */
+export type PasskeySettings = { rpName: string; sites: PasskeySite[] };
+
+type SettingsEnv = Pick<Env, 'NODE_ENV' | 'CORS_ORIGINS' | 'WEBAUTHN_RP_NAME' | 'WEBAUTHN_ORIGINS'>;
 
 const LOCAL_ORIGIN = 'http://localhost:8081';
 
-const list = (raw: string | undefined): string[] =>
-  (raw ?? '')
-    .split(',')
-    .map((value) => value.trim().replace(/\/+$/, ''))
-    .filter(Boolean);
+const normalise = (origin: string): string => origin.trim().replace(/\/+$/, '').toLowerCase();
+
+const list = (raw: string | undefined): string[] => (raw ?? '').split(',').map(normalise).filter(Boolean);
 
 const hostOf = (origin: string): string | null => {
   try {
@@ -21,21 +22,19 @@ const hostOf = (origin: string): string | null => {
   }
 };
 
-/** A passkey only works on its RP ID's host or a subdomain, and over https unless it's localhost. */
-const belongsTo = (origin: string, rpId: string): boolean => {
-  const host = hostOf(origin);
+const isHttps = (origin: string): boolean => origin.startsWith('https://');
 
-  if (!host || !(host === rpId || host.endsWith(`.${rpId}`))) {
-    return false;
-  }
-
-  return origin.startsWith('https://') || host === 'localhost';
-};
+/** Browsers only offer passkeys over https, apart from localhost while developing. */
+const isSecure = (origin: string): boolean => isHttps(origin) || hostOf(origin) === 'localhost';
 
 /**
- * Works out passkey settings from the environment. WEBAUTHN_RP_ID and WEBAUTHN_ORIGINS win when set;
- * otherwise they come from CORS_ORIGINS, preferring its first https origin. Outside production a bare
- * setup falls back to the Expo web dev server on localhost. Null means passkeys are off.
+ * Works out passkey settings from the environment. The allowed addresses are WEBAUTHN_ORIGINS, else
+ * CORS_ORIGINS, else (outside production) the Expo web dev server on localhost; https ones come first.
+ *
+ * Each address is its own RP ID (its host name), so passkeys work on every listed address in every
+ * browser. A passkey belongs to the address it was made on: on another address, add another passkey.
+ * (vercel.app is a public suffix, so two *.vercel.app names can never share one RP ID.) Null means
+ * passkeys are off.
  */
 export const resolvePasskeySettings = (env: SettingsEnv): PasskeySettings | null => {
   const cors = env.CORS_ORIGINS.trim() === '*' ? [] : list(env.CORS_ORIGINS);
@@ -45,14 +44,24 @@ export const resolvePasskeySettings = (env: SettingsEnv): PasskeySettings | null
     candidates = [LOCAL_ORIGIN];
   }
 
-  const preferred = candidates.find((origin) => origin.startsWith('https://')) ?? candidates[0];
-  const rpId = env.WEBAUTHN_RP_ID ?? (preferred ? hostOf(preferred) : null);
+  const sites = [...new Set(candidates)]
+    .filter((origin) => hostOf(origin) && isSecure(origin))
+    .sort((a, b) => Number(isHttps(b)) - Number(isHttps(a)))
+    .map((origin) => ({ origin, rpId: hostOf(origin) as string }));
 
-  if (!rpId) {
-    return null;
+  return sites.length ? { rpName: env.WEBAUTHN_RP_NAME, sites } : null;
+};
+
+/**
+ * The site a passkey request comes from, by the browser's Origin header. A request with no Origin
+ * (not from a browser) gets the first site. Null means that address isn't allowed to use passkeys.
+ */
+export const passkeySiteFor = (settings: PasskeySettings, origin: string | undefined): PasskeySite | null => {
+  if (!origin) {
+    return settings.sites[0];
   }
 
-  const origins = candidates.filter((origin) => belongsTo(origin, rpId));
+  const wanted = normalise(origin);
 
-  return origins.length ? { rpId, rpName: env.WEBAUTHN_RP_NAME, origins } : null;
+  return settings.sites.find((site) => site.origin === wanted) ?? null;
 };

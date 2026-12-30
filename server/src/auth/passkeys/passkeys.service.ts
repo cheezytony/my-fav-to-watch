@@ -22,7 +22,7 @@ import type { Session } from '../auth.service.js';
 import { TokensService } from '../tokens.service.js';
 import type { AddPasskeyDto, PasskeySignInDto } from './dto/passkey.dto.js';
 import { PasskeyEntity } from './passkey.entity.js';
-import { type PasskeySettings, resolvePasskeySettings } from './passkey-settings.js';
+import { type PasskeySettings, type PasskeySite, passkeySiteFor, resolvePasskeySettings } from './passkey-settings.js';
 import { type PasskeyView, toPasskeyView } from './passkey.view.js';
 
 /** How long the person has to answer the passkey prompt. */
@@ -30,7 +30,8 @@ export const PASSKEY_CHALLENGE_TTL_SECONDS = 5 * 60;
 export const MAX_PASSKEYS_PER_ACCOUNT = 20;
 
 type Purpose = 'sign-in' | 'add';
-type StoredChallenge = { challenge: string; purpose: Purpose; userId?: string };
+/** The challenge, who asked, and the web address and RP ID the prompt was made for. */
+type StoredChallenge = { challenge: string; purpose: Purpose; userId?: string } & PasskeySite;
 
 export type PasskeyPrompt<T> = { challengeId: string; options: T };
 
@@ -70,7 +71,6 @@ export class PasskeysService {
     this.settings = resolvePasskeySettings({
       NODE_ENV: config.get('NODE_ENV'),
       CORS_ORIGINS: config.get('CORS_ORIGINS'),
-      WEBAUTHN_RP_ID: config.get('WEBAUTHN_RP_ID'),
       WEBAUTHN_RP_NAME: config.get('WEBAUTHN_RP_NAME'),
       WEBAUTHN_ORIGINS: config.get('WEBAUTHN_ORIGINS'),
     });
@@ -82,9 +82,13 @@ export class PasskeysService {
     return rows.map(toPasskeyView);
   }
 
-  /** Options for adding a passkey to the signed-in account. */
-  async addOptions(userId: string): Promise<PasskeyPrompt<PublicKeyCredentialCreationOptionsJSON>> {
+  /** Options for adding a passkey to the signed-in account, made for the web address that asked. */
+  async addOptions(
+    userId: string,
+    origin: string | undefined,
+  ): Promise<PasskeyPrompt<PublicKeyCredentialCreationOptionsJSON>> {
     const settings = this.requireSettings();
+    const site = this.requireSite(settings, origin);
     const user = await this.requireUser(userId);
     const existing = await this.passkeys.find({ where: { userId }, select: { credentialId: true, transports: true } });
 
@@ -98,7 +102,7 @@ export class PasskeysService {
 
     const options = await generateRegistrationOptions({
       rpName: settings.rpName,
-      rpID: settings.rpId,
+      rpID: site.rpId,
       userID: userHandleOf(user.id),
       userName: user.email ?? `@${user.handle}`,
       userDisplayName: user.name,
@@ -109,11 +113,14 @@ export class PasskeysService {
       authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
     });
 
-    return { challengeId: await this.saveChallenge({ challenge: options.challenge, purpose: 'add', userId }), options };
+    return {
+      challengeId: await this.saveChallenge({ challenge: options.challenge, purpose: 'add', userId, ...site }),
+      options,
+    };
   }
 
   async add(userId: string, { challengeId, response, name }: AddPasskeyDto): Promise<PasskeyView> {
-    const settings = this.requireSettings();
+    this.requireSettings();
     const stored = await this.takeChallenge(challengeId, 'add');
 
     if (stored.userId !== userId) {
@@ -126,8 +133,8 @@ export class PasskeysService {
       verified = await verifyRegistrationResponse({
         response: response as unknown as RegistrationResponseJSON,
         expectedChallenge: stored.challenge,
-        expectedOrigin: settings.origins,
-        expectedRPID: settings.rpId,
+        expectedOrigin: stored.origin,
+        expectedRPID: stored.rpId,
         requireUserVerification: false,
       });
     } catch (error) {
@@ -172,19 +179,22 @@ export class PasskeysService {
   }
 
   /** Options for signing in. No account is named: the device offers the passkeys it holds for this site. */
-  async signInOptions(): Promise<PasskeyPrompt<PublicKeyCredentialRequestOptionsJSON>> {
-    const settings = this.requireSettings();
+  async signInOptions(origin: string | undefined): Promise<PasskeyPrompt<PublicKeyCredentialRequestOptionsJSON>> {
+    const site = this.requireSite(this.requireSettings(), origin);
     const options = await generateAuthenticationOptions({
-      rpID: settings.rpId,
+      rpID: site.rpId,
       userVerification: 'preferred',
       timeout: PASSKEY_CHALLENGE_TTL_SECONDS * 1000,
     });
 
-    return { challengeId: await this.saveChallenge({ challenge: options.challenge, purpose: 'sign-in' }), options };
+    return {
+      challengeId: await this.saveChallenge({ challenge: options.challenge, purpose: 'sign-in', ...site }),
+      options,
+    };
   }
 
   async signIn({ challengeId, response }: PasskeySignInDto): Promise<Session> {
-    const settings = this.requireSettings();
+    this.requireSettings();
     const stored = await this.takeChallenge(challengeId, 'sign-in');
     const answer = response as unknown as AuthenticationResponseJSON;
     const passkey =
@@ -212,8 +222,8 @@ export class PasskeysService {
       verified = await verifyAuthenticationResponse({
         response: answer,
         expectedChallenge: stored.challenge,
-        expectedOrigin: settings.origins,
-        expectedRPID: settings.rpId,
+        expectedOrigin: stored.origin,
+        expectedRPID: stored.rpId,
         requireUserVerification: false,
         credential: {
           id: passkey.credentialId,
@@ -262,6 +272,20 @@ export class PasskeysService {
     return this.settings;
   }
 
+  /** The allowed web address this request comes from, so each listed domain gets passkeys of its own. */
+  private requireSite(settings: PasskeySettings, origin: string | undefined): PasskeySite {
+    const site = passkeySiteFor(settings, origin);
+
+    if (!site) {
+      throw new PasskeyException(
+        'PASSKEY_SITE_NOT_ALLOWED',
+        'Passkeys aren’t set up for this web address. Open the app at its usual address and try again.',
+      );
+    }
+
+    return site;
+  }
+
   private async requireUser(userId: string): Promise<UserEntity> {
     const user = await this.users.findOne({ where: { id: userId } });
 
@@ -299,7 +323,8 @@ export class PasskeysService {
       );
     }
 
-    if (!stored || stored.purpose !== purpose) {
+    // A prompt saved before each web address got its own RP ID names none; it has expired by now anyway.
+    if (!stored || stored.purpose !== purpose || !stored.origin || !stored.rpId) {
       throw EXPIRED();
     }
 

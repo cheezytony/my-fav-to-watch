@@ -20,7 +20,7 @@ You need Node 22.12 or newer. Postgres 14 or newer is needed for accounts; Redis
    - `CORS_ORIGINS`: where the web app runs, comma separated. `http://localhost:8081` is Expo's web dev server.
    - `DATABASE_URL`: a Postgres connection string. Without it only catalog search runs.
    - `JWT_ACCESS_SECRET`: 32 or more random characters (`openssl rand -base64 48`). Required with `DATABASE_URL`.
-   - `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS`: optional passkey settings. The RP ID is the web app's host name (`my-fav-to-watch.vercel.app`), and the origins are the web addresses allowed to use passkeys on it. Without them they come from the first https origin in `CORS_ORIGINS`, or `localhost` outside production.
+   - `WEBAUTHN_ORIGINS`: optional, the https web addresses that may use passkeys, comma separated. Each one works under its own host name, so a passkey made on one address is used on that address only. Without it the https origins in `CORS_ORIGINS` are used, or `localhost` outside production. (`vercel.app` is a public suffix, so two `*.vercel.app` names can't share passkeys.)
 
 3. Run it:
 
@@ -58,13 +58,13 @@ Everyone gets an account at the end of onboarding. Without a password or a passk
 
 Passkeys (WebAuthn, through `@simplewebauthn/server`). Each prompt answers `{ challengeId, options }`: pass `options` to the browser and send its answer back with the `challengeId`. Challenges last five minutes, live in the cache and work once.
 
-- `POST /api/v1/auth/passkeys/options` → sign-in options. No account is named; the device offers its passkeys for the site.
+- `POST /api/v1/auth/passkeys/options` → sign-in options for the address in the request's `Origin` header (the first https address when there is none). No account is named; the device offers its passkeys for that address. 400 `PASSKEY_SITE_NOT_ALLOWED` for an address that isn't listed.
 - `POST /api/v1/auth/passkeys/sign-in` `{ challengeId, response }` → `{ token, refreshToken, user }`. 401 `PASSKEY_UNKNOWN` for a passkey that isn't (or is no longer) on an account, 401 `PASSKEY_NOT_VERIFIED`, 400 `PASSKEY_EXPIRED`.
 - `GET /api/v1/me/passkeys` → `[{ id, name, synced, createdAt, lastUsedAt }]`.
 - `POST /api/v1/me/passkeys/options` → options to add one (409 `PASSKEY_LIMIT` at 20), then `POST /api/v1/me/passkeys` `{ challengeId, response, name? }` → the new passkey. 409 `PASSKEY_EXISTS`.
 - `DELETE /api/v1/me/passkeys/:id`.
 
-Without settings for them (see `WEBAUTHN_RP_ID` above) the passkey routes answer 503 `PASSKEYS_UNAVAILABLE`. Only the public key is stored.
+Without an allowed address (see `WEBAUTHN_ORIGINS` above) the passkey routes answer 503 `PASSKEYS_UNAVAILABLE`. Only the public key is stored.
 
 Send `Authorization: Bearer <token>`. Access tokens last 15 minutes by default; refresh tokens 60 days. Passwords are hashed with scrypt; refresh tokens are stored only as SHA-256 hashes.
 
