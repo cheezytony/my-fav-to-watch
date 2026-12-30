@@ -9,6 +9,7 @@ export type {
   KindCounts,
   LibraryEntry,
   MediaItem,
+  MediaCategory,
   MediaKind,
   Passkey,
   Playlist,

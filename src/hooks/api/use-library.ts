@@ -31,12 +31,12 @@ import { thatOrThose, titlesBody } from '@/features/undo/labels';
 import { withEntryStatus, withListEntriesStatus, withListEntryStatus } from '@/features/library/watched';
 import { type CatalogResults, joinSearchPages } from '@/features/catalog/search-pages';
 import { defaultQuery, libraryParams, type ListQuery } from '@/features/lists/list-query';
-import type { ApiEnvelope, ApiError, EntryStatus, KindCounts, LibraryEntry, MediaItem, MediaKind } from '@/types';
+import type { ApiEnvelope, ApiError, EntryStatus, KindCounts, LibraryEntry, MediaCategory, MediaItem } from '@/types';
 import { type ApiResult, useApiRequest } from '../use-api-request';
 import { useApiMutation } from '../use-api-mutation';
 import { type UndoableMutationResult, useUndoableMutation } from '../use-undoable-mutation';
 
-type KindFilter = MediaKind | 'all';
+type KindFilter = MediaCategory | 'all';
 
 const LISTS_KEY = [...QUERY_KEYS.library.all, 'list'];
 

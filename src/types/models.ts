@@ -1,5 +1,11 @@
 export type MediaKind = 'movie' | 'show' | 'album' | 'track';
 
+/**
+ * The ways titles are grouped: the four kinds, and anime. Anime is a category across films and
+ * shows, not a kind of its own, so an anime film is still a movie and shows under both.
+ */
+export type MediaCategory = MediaKind | 'anime';
+
 /** How far someone got with a title. `unwatched` keeps the entry but takes back the watched or heard mark. */
 export type EntryStatus = 'finished' | 'in-progress' | 'on-repeat' | 'unwatched';
 
@@ -21,6 +27,8 @@ export type MediaItem = {
    * shows, the artist's country for music. Missing when the source doesn't say.
    */
   country?: string;
+  /** True for anime films and shows: animated and Japanese. Left out for everything else. */
+  anime?: boolean;
   /** Two colours used to draw the poster or cover art. */
   palette: [string, string];
   /** Picks one of the generated cover patterns. */
@@ -175,7 +183,8 @@ export type AppNotification = {
 };
 
 /** How many titles of each kind a library holds. */
-export type KindCounts = Record<MediaKind, number>;
+/** How many titles of each kind, and how many of the films and shows are anime. */
+export type KindCounts = Record<MediaCategory, number>;
 
 export type PublicProfile = {
   user: PublicUser;

@@ -84,6 +84,22 @@ describe('filtering', () => {
     expect(ids(rows.filter((row) => matchesListFilters(row, { statuses: ['finished', 'on-repeat'] })))).toEqual(['a', 'c']);
   });
 
+  it('passes anime under Anime and under its own kind, and a kind and Anime together pass either', () => {
+    const anime: ListRow[] = [
+      { item: item('film', { kind: 'movie', anime: true }), rank: 0, addedAt: '', rating: 0 },
+      { item: item('series', { kind: 'show', anime: true }), rank: 1, addedAt: '', rating: 0 },
+      { item: item('plain', { kind: 'movie' }), rank: 2, addedAt: '', rating: 0 },
+      { item: item('song', { kind: 'track' }), rank: 3, addedAt: '', rating: 0 },
+    ];
+    const pick = (kinds: NonNullable<Parameters<typeof matchesListFilters>[1]['kinds']>): string[] =>
+      ids(anime.filter((row) => matchesListFilters(row, { kinds })));
+
+    expect(pick(['anime'])).toEqual(['film', 'series']);
+    expect(pick(['movie'])).toEqual(['film', 'plain']);
+    expect(pick(['anime', 'track'])).toEqual(['film', 'series', 'song']);
+    expect(libraryParams({ ...defaultQuery('added'), filters: { kinds: ['anime', 'show'] } })).toEqual(expect.objectContaining({ kind: 'anime,show' }));
+  });
+
   it('toggles values in and out, sorted, and drops empty filters', () => {
     const once = toggleFilter({}, 'ratings', 4);
     const twice = toggleFilter(once, 'ratings', 2);

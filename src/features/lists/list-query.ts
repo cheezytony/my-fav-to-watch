@@ -1,5 +1,6 @@
 import { DECADES, MAX_FILTER_VALUES, sameSpan, spanParam, type YearSpan } from '@/api/catalog-filters';
-import type { EntryStatus, MediaItem, MediaKind } from '@/types';
+import { inCategory } from '@/features/media/categories';
+import type { EntryStatus, MediaCategory, MediaItem } from '@/types';
 
 /**
  * rank is a playlist's own order and popular a person's credits from TMDB's popularity; the rest
@@ -15,7 +16,8 @@ export type SortOrder = 'asc' | 'desc';
  * The library service applies the same rules.
  */
 export type ListFilters = {
-  kinds?: MediaKind[];
+  /** Kinds and anime. An anime film passes Movies and Anime alike. */
+  kinds?: MediaCategory[];
   statuses?: EntryStatus[];
   ratings?: number[];
   years?: YearSpan[];
@@ -176,7 +178,7 @@ const inSpan = (year: number, { from, to }: YearSpan): boolean => (from === unde
 
 /** Whether one row passes the filters. A status filter passes no row without a status. */
 export const matchesListFilters = (row: ListRow, filters: ListFilters): boolean =>
-  (!filters.kinds?.length || filters.kinds.includes(row.item.kind)) &&
+  (!filters.kinds?.length || filters.kinds.some((kind) => inCategory(row.item, kind))) &&
   (!filters.statuses?.length || (row.status !== undefined && filters.statuses.includes(row.status))) &&
   (!filters.ratings?.length || filters.ratings.includes(row.rating)) &&
   (!filters.years?.length || filters.years.some((span) => inSpan(row.item.year, span))) &&
