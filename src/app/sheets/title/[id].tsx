@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 import Transition from 'react-native-screen-transitions';
 import { SheetContainer } from '@/components/layout/sheet-container';
 import { AddToLibraryButton } from '@/components/media/add-to-library-button';
+import { ScheduleButton } from '@/components/schedule/schedule-button';
 import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
 import { statusLabel } from '@/components/media/kind-meta';
 import { ItemReviews } from '@/components/media/item-reviews';
@@ -49,6 +50,7 @@ const TitleSheet = (): ReactElement => {
         ) : null}
         <AddToLibraryButton item={item} entry={entry} onOpenEntry={(opened) => router.replace({ pathname: '/sheets/entry/[id]', params: { id: opened.id } })} />
         <AddToPlaylistButton item={item} />
+        <ScheduleButton item={item} />
         <ItemReviews item={item} />
       </Transition.ScrollView>
     </SheetContainer>

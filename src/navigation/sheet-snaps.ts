@@ -11,6 +11,8 @@ export const SHEET_SNAPS = {
   scan: [0.9],
   notifications: [0.6, 0.92],
   askReviews: [0.75],
+  scheduleWatch: [0.9],
+  watchTimes: [0.9],
 } satisfies Record<string, number[]>;
 
 /** Gap kept above a sheet that sizes itself to its content, so it never runs past the top of the screen. */

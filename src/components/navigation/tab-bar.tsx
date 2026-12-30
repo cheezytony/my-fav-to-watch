@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
-import { CircleUserRound, LibraryBig, ListMusic, type LucideIcon, UsersRound } from 'lucide-react-native';
+import { CalendarDays, CircleUserRound, LibraryBig, ListMusic, type LucideIcon, UsersRound } from 'lucide-react-native';
 import { type ComponentRef, forwardRef, type ReactElement } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,10 +9,11 @@ import { GlassSurface } from '@/components/ui/glass-surface';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { COLORS, MOTION, SIZES, SPACING, TYPOGRAPHY } from '@/theme';
 
-export type TabName = 'library' | 'playlists' | 'groups' | 'profile';
+export type TabName = 'library' | 'schedule' | 'playlists' | 'groups' | 'profile';
 
 export const TABS: { name: TabName; href: `/${TabName}`; label: string; icon: LucideIcon }[] = [
   { name: 'library', href: '/library', label: 'Library', icon: LibraryBig },
+  { name: 'schedule', href: '/schedule', label: 'Schedule', icon: CalendarDays },
   { name: 'playlists', href: '/playlists', label: 'Playlists', icon: ListMusic },
   { name: 'groups', href: '/groups', label: 'Groups', icon: UsersRound },
   { name: 'profile', href: '/profile', label: 'Profile', icon: CircleUserRound },

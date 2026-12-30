@@ -40,6 +40,10 @@ export type TmdbShowDetails = {
   name?: string;
   first_air_date?: string;
   number_of_seasons?: number;
+  /** Usual episode lengths in minutes; often empty. */
+  episode_run_time?: number[];
+  /** Every season, with season 0 holding specials. */
+  seasons?: { season_number?: number; episode_count?: number; name?: string; air_date?: string | null }[];
   networks?: { name?: string }[];
   created_by?: { id?: number; name?: string }[];
   genres?: { id?: number; name?: string }[];
@@ -80,4 +84,17 @@ export type TmdbPerson = {
   birthday?: string | null;
   place_of_birth?: string | null;
   combined_credits?: { cast?: TmdbPersonCredit[]; crew?: TmdbPersonCredit[] };
+};
+
+/** One season of a show with its episodes, from /tv/{id}/season/{n}. */
+export type TmdbSeason = {
+  season_number?: number;
+  name?: string;
+  episodes?: {
+    episode_number?: number;
+    season_number?: number;
+    name?: string;
+    runtime?: number | null;
+    air_date?: string | null;
+  }[];
 };

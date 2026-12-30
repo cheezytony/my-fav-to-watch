@@ -167,6 +167,12 @@ export const TMDB_TV_DETAILS: Record<number, object> = {
     name: 'Severance',
     first_air_date: '2022-02-17',
     number_of_seasons: 2,
+    episode_run_time: [50],
+    seasons: [
+      { season_number: 0, episode_count: 1, name: 'Specials' },
+      { season_number: 1, episode_count: 3, name: 'Season 1' },
+      { season_number: 2, episode_count: 3, name: 'Season 2' },
+    ],
     networks: [{ name: 'Apple TV+' }],
     created_by: [{ name: 'Dan Erickson' }],
     genres: [{ name: 'Drama' }, { name: 'Mystery' }, { name: 'Sci-Fi & Fantasy' }],
@@ -178,6 +184,26 @@ export const TMDB_TV_DETAILS: Record<number, object> = {
         { name: 'Britt Lower', order: 1 },
       ],
     },
+  },
+};
+
+/** Severance cut short for the schedule tests: season 2's last episode hasn't aired. */
+export const TMDB_TV_SEASONS: Record<string, object> = {
+  '95396/1': {
+    season_number: 1,
+    episodes: [
+      { episode_number: 1, name: 'Good News About Hell', runtime: 57, air_date: '2022-02-18' },
+      { episode_number: 2, name: 'Half Loop', runtime: 55, air_date: '2022-02-18' },
+      { episode_number: 3, name: 'In Perpetuity', runtime: null, air_date: '2022-02-25' },
+    ],
+  },
+  '95396/2': {
+    season_number: 2,
+    episodes: [
+      { episode_number: 1, name: 'Hello, Ms. Cobel', runtime: 60, air_date: '2025-01-17' },
+      { episode_number: 2, name: 'Goodbye, Mrs. Selvig', runtime: 50, air_date: '2025-01-24' },
+      { episode_number: 3, name: 'Who Is Alive?', runtime: 52, air_date: '2099-01-31' },
+    ],
   },
 };
 
@@ -422,6 +448,12 @@ export class FakeHttpClient {
   private tmdb(path: string, page: number, query: string): unknown {
     if (path.endsWith('/watch/providers')) {
       return TMDB_WATCH_PROVIDERS;
+    }
+
+    const season = /\/tv\/(\d+)\/season\/(\d+)$/.exec(path);
+
+    if (season) {
+      return TMDB_TV_SEASONS[`${season[1]}/${season[2]}`] ?? { episodes: [] };
     }
 
     const details = /\/(movie|tv)\/(\d+)$/.exec(path);

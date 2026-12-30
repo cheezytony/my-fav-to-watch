@@ -17,6 +17,7 @@ import { MediaLinksSection } from '@/components/media/media-links';
 import { PickAllButton, PickBar, SelectButton } from '@/components/media/page-picks';
 import { Poster } from '@/components/media/poster';
 import { Stagger } from '@/components/motion/stagger';
+import { ScheduleButton } from '@/components/schedule/schedule-button';
 import { CollapsibleList } from '@/components/shared/collapsible-list';
 import { TitlePageSkeleton } from '@/components/skeletons';
 import { AppText } from '@/components/ui/app-text';
@@ -93,6 +94,7 @@ const TitleScreen = (): ReactElement => {
         <View style={styles.actions}>
           <AddToLibraryButton item={item} entry={entry} onOpenEntry={(opened) => router.push({ pathname: '/sheets/entry/[id]', params: { id: opened.id } })} />
           <AddToPlaylistButton item={item} />
+          <ScheduleButton item={item} />
         </View>
 
         <ItemReviews item={item} />

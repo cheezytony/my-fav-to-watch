@@ -27,6 +27,10 @@ export type Env = {
   REFRESH_TOKEN_TTL_DAYS: number;
   WEBAUTHN_RP_NAME: string;
   WEBAUTHN_ORIGINS?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  CRON_SECRET?: string;
 };
 
 export const ENV_SCHEMA = Joi.object<Env, true>({
@@ -101,6 +105,22 @@ export const ENV_SCHEMA = Joi.object<Env, true>({
   // Comma-separated https web addresses that may use passkeys, each under its own host name. Without
   // it, the https origins in CORS_ORIGINS (localhost outside production).
   WEBAUTHN_ORIGINS: Joi.string().empty('').optional(),
+  // Web push for "did you watch it?" asks. Optional: without both keys the asks stay in the app only.
+  // Make a pair once with `npx web-push generate-vapid-keys`.
+  VAPID_PUBLIC_KEY: Joi.string().empty('').optional(),
+  VAPID_PRIVATE_KEY: Joi.string()
+    .empty('')
+    .when('VAPID_PUBLIC_KEY', { is: Joi.exist(), then: Joi.required(), otherwise: Joi.optional() })
+    .messages({ 'any.required': 'VAPID_PRIVATE_KEY is required when VAPID_PUBLIC_KEY is set' }),
+  // Who push services can contact about this sender: a mailto: or https: address.
+  VAPID_SUBJECT: Joi.string()
+    .pattern(/^(mailto:|https:\/\/)\S+$/)
+    .empty('')
+    .optional()
+    .messages({ 'string.pattern.base': 'VAPID_SUBJECT must start with mailto: or https://' }),
+  // Lets a timer (Vercel Cron, a GitHub Actions schedule) call GET /api/v1/schedule/sweep with
+  // "Authorization: Bearer <CRON_SECRET>". Without it that route is switched off.
+  CRON_SECRET: Joi.string().min(16).empty('').optional(),
 });
 
 /** Validates the environment once at boot and stops the process on the first bad value. */
