@@ -21,9 +21,10 @@ const digest = (text: string): string => createHash('sha256').update(text).diges
 
 /**
  * Goes into every search and suggestions key. Raise it when the catalog starts leaving titles out,
- * such as X-rated ones, so answers cached before the change are never served.
+ * such as X-rated ones, or the titles it sends change shape (r3 added the anime flag), so answers
+ * cached before the change are never served.
  */
-const CATALOG_RULES = 'r2';
+const CATALOG_RULES = 'r3';
 
 /** Namespaced keys, entity:id:field. Free text is hashed so a key never carries raw input. */
 export const CACHE_KEYS = {
@@ -43,5 +44,5 @@ export const CACHE_KEYS = {
   mediaLinks: (id: string, region: string): string => `links:v2:${id}:${region}`,
   tmdbPerson: (id: number): string => `tmdb:person:${id}:credits`,
   /** A browse page as sent: title details, a person's credits or an artist's discography. */
-  browse: (page: 'title' | 'person' | 'artist', id: string): string => `browse:v4:${page}:${id}`,
+  browse: (page: 'title' | 'person' | 'artist', id: string): string => `browse:v5:${page}:${id}`,
 } as const;

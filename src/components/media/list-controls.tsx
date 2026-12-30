@@ -27,8 +27,8 @@ import {
   YEAR_OPTIONS,
 } from '@/features/lists/list-query';
 import { COLORS, SIZES, SPACING } from '@/theme';
-import type { EntryStatus, MediaKind } from '@/types';
-import { KIND_META, STATUS_LABEL } from './kind-meta';
+import type { EntryStatus, MediaCategory } from '@/types';
+import { CATEGORIES, CATEGORY_META, STATUS_LABEL } from './kind-meta';
 
 /** The filter rows a list can offer. */
 export type FilterRow = 'kind' | 'status' | 'rating' | 'year' | 'genre' | 'country' | 'tag';
@@ -43,13 +43,11 @@ type ListControlsProps = {
   subject: string;
   /** What the rating sort and filter are called: "Rating", or "Your rating" where it is the viewer's own. */
   ratingName?: string;
-  /** The types the Type row offers. Every type when left out. */
-  kinds?: MediaKind[];
+  /** The types the Type row offers, anime among them. Every type when left out. */
+  kinds?: MediaCategory[];
   /** What the tag row is called, such as "Job" or "Release type". */
   tagName?: string;
 };
-
-const KINDS = Object.keys(KIND_META) as MediaKind[];
 
 const STATUSES = Object.keys(STATUS_LABEL) as EntryStatus[];
 
@@ -75,7 +73,7 @@ export const ListControls = ({
   facets,
   subject,
   ratingName = 'Rating',
-  kinds = KINDS,
+  kinds = CATEGORIES,
   tagName = 'Group',
 }: ListControlsProps): ReactElement => {
   const [open, setOpen] = useState(false);
@@ -129,7 +127,7 @@ export const ListControls = ({
               {kinds.map((kind) => (
                 <Chip
                   key={kind}
-                  label={KIND_META[kind].plural}
+                  label={CATEGORY_META[kind].plural}
                   selected={filters.kinds?.includes(kind) ?? false}
                   onPress={() => setFilters(toggleFilter(filters, 'kinds', kind))}
                 />

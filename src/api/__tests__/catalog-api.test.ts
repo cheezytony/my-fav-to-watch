@@ -33,6 +33,13 @@ describe('toCatalogItem', () => {
     );
   });
 
+  it('keeps the anime flag on films and shows only', () => {
+    expect(toCatalogItem({ ...FALLOUT, anime: true })).toEqual(expect.objectContaining({ anime: true }));
+    expect(toCatalogItem(FALLOUT)).not.toHaveProperty('anime');
+    expect(toCatalogItem({ ...FALLOUT, anime: 'yes' })).not.toHaveProperty('anime');
+    expect(toCatalogItem({ ...FALLOUT, id: 'itt_1', kind: 'track', anime: true })).not.toHaveProperty('anime');
+  });
+
   it('accepts album art from the Cover Art Archive', () => {
     const imageUrl = `https://coverartarchive.org/release-group/${RG}/front-250`;
 

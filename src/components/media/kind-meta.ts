@@ -1,13 +1,31 @@
-import { Clapperboard, Disc3, type LucideIcon, Music2, Tv } from 'lucide-react-native';
+import { Clapperboard, Disc3, type LucideIcon, Music2, Sparkles, Tv } from 'lucide-react-native';
 import { COLORS } from '@/theme';
-import type { EntryStatus, MediaItem, MediaKind } from '@/types';
+import type { EntryStatus, MediaCategory, MediaItem, MediaKind } from '@/types';
 
-export const KIND_META: Record<MediaKind, { label: string; plural: string; icon: LucideIcon; color: string }> = {
+type CategoryMeta = { label: string; plural: string; icon: LucideIcon; color: string };
+
+/** Every category, in the order chips and counters list them: anime sits beside films and shows. */
+export const CATEGORY_META: Record<MediaCategory, CategoryMeta> = {
   movie: { label: 'Movie', plural: 'Movies', icon: Clapperboard, color: COLORS.kind.movie },
   show: { label: 'Show', plural: 'Shows', icon: Tv, color: COLORS.kind.show },
+  anime: { label: 'Anime', plural: 'Anime', icon: Sparkles, color: COLORS.kind.anime },
   album: { label: 'Album', plural: 'Albums', icon: Disc3, color: COLORS.kind.album },
   track: { label: 'Track', plural: 'Tracks', icon: Music2, color: COLORS.kind.track },
 };
+
+export const KIND_META: Record<MediaKind, CategoryMeta> = {
+  movie: CATEGORY_META.movie,
+  show: CATEGORY_META.show,
+  album: CATEGORY_META.album,
+  track: CATEGORY_META.track,
+};
+
+/** Kinds and anime, in the order the chips show them. */
+export const CATEGORIES = Object.keys(CATEGORY_META) as MediaCategory[];
+
+/** What a title's badge says: Anime for anime, otherwise its kind. */
+export const badgeMeta = (item: Pick<MediaItem, 'kind' | 'anime'>): CategoryMeta =>
+  item.anime ? CATEGORY_META.anime : KIND_META[item.kind];
 
 export const STATUS_LABEL: Record<EntryStatus, Record<'watch' | 'listen', string>> = {
   finished: { watch: 'Watched', listen: 'Listened' },

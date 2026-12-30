@@ -7,11 +7,12 @@ import { AppText } from '@/components/ui/app-text';
 import { Chip } from '@/components/ui/chip';
 import { useColors } from '@/context/tone-context';
 import { SIZES, SPACING, TYPOGRAPHY } from '@/theme';
-import type { CatalogSource, MediaKind } from '@/types';
+import type { CatalogSource, MediaCategory } from '@/types';
 import { CatalogFilterPanel, describeFilters } from './catalog-filter-panel';
-import { KIND_META } from './kind-meta';
+import { CATEGORIES, CATEGORY_META } from './kind-meta';
 
-export type KindFilter = MediaKind | 'all';
+/** A kind, anime (films and shows that are anime) or everything. */
+export type KindFilter = MediaCategory | 'all';
 
 type CatalogSearchProps = {
   query: string;
@@ -30,7 +31,7 @@ const SOURCE_LABEL: Record<CatalogSource, string> = {
   api: 'Results from TMDB, MusicBrainz and iTunes',
 };
 
-const KINDS: KindFilter[] = ['all', 'movie', 'show', 'album', 'track'];
+const KINDS: KindFilter[] = ['all', ...CATEGORIES];
 
 /** Search box, kind chips and the year, genre and country filters shown above a poster grid. It filters a list, so it is not a form field. */
 export const CatalogSearch = ({ query, onQuery, kind, onKind, filters, onFilters, source, attribution }: CatalogSearchProps): ReactElement => {
@@ -56,7 +57,7 @@ export const CatalogSearch = ({ query, onQuery, kind, onKind, filters, onFilters
       </View>
       <View style={styles.chips}>
         {KINDS.map((option) => (
-          <Chip key={option} label={option === 'all' ? 'All' : KIND_META[option].plural} selected={kind === option} onPress={() => onKind(option)} />
+          <Chip key={option} label={option === 'all' ? 'All' : CATEGORY_META[option].plural} selected={kind === option} onPress={() => onKind(option)} />
         ))}
         <Chip
           label={count ? `Filters · ${count}` : 'Filters'}

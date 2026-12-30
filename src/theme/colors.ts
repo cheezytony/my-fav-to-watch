@@ -90,7 +90,7 @@ export type ColorScheme = {
     focus: string;
     error: string;
   };
-  kind: { movie: string; show: string; album: string; track: string; onKind: string };
+  kind: { movie: string; show: string; anime: string; album: string; track: string; onKind: string };
 };
 
 /** The cream onboarding look: dark ink on cream cards over the sunrise meshes. */
@@ -136,6 +136,7 @@ export const LIGHT_COLORS: ColorScheme = {
   kind: {
     movie: PALETTE.redOrange,
     show: PALETTE.lavender,
+    anime: PALETTE.wine,
     album: PALETTE.green,
     track: PALETTE.orange,
     onKind: PALETTE.white,
@@ -187,6 +188,7 @@ export const DARK_COLORS: ColorScheme = {
   kind: {
     movie: PALETTE.emberLight,
     show: PALETTE.rose,
+    anime: PALETTE.sage,
     album: PALETTE.yellow,
     track: '#FF9A3C',
     onKind: PALETTE.plum,

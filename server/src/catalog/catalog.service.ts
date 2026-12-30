@@ -68,7 +68,8 @@ export class CatalogService {
     rawFilters: CatalogFilters = {},
     cursor?: SearchCursor,
   ): Promise<CatalogSearchPage> {
-    const filters = tidyFilters(rawFilters);
+    // Anime is films and shows that are anime, so it searches those two kinds with the anime filter on.
+    const filters = tidyFilters(kind === 'anime' ? { ...rawFilters, anime: true } : rawFilters);
     const normalized = normalize(query);
     const slots = this.slots(kind, limit, cursor);
     // The whole answer is cached too, so a repeat search is one Redis read and no provider call.
@@ -83,7 +84,7 @@ export class CatalogService {
 
   /** The kinds this page asks, each with its share. No cursor means every kind from the start. */
   private slots(kind: SearchKind, limit: number, cursor?: SearchCursor): KindSlot[] {
-    const kinds: CatalogKind[] = kind === 'all' ? [...CATALOG_KINDS] : [kind];
+    const kinds: CatalogKind[] = kind === 'all' ? [...CATALOG_KINDS] : kind === 'anime' ? ['movie', 'show'] : [kind];
     const active = cursor ? kinds.filter((each) => cursor[each] !== undefined) : kinds;
     const take = Math.max(1, Math.ceil(limit / Math.max(1, active.length)));
 

@@ -3,11 +3,11 @@ import { CATALOG_API } from '@/api/catalog-api';
 import { type CatalogFilters, genresFor } from '@/api/catalog-filters';
 import { recallItems } from '@/api/item-memory';
 import type { CatalogResults } from '@/features/catalog/search-pages';
-import type { MediaItem, MediaKind } from '@/types';
+import type { MediaCategory, MediaItem } from '@/types';
 import { useCatalog } from './api/use-library';
 import { useDebouncedValue } from './use-debounced-value';
 
-type KindFilter = MediaKind | 'all';
+type KindFilter = MediaCategory | 'all';
 
 export type CatalogSearchState = {
   query: string;

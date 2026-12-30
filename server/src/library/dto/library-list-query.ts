@@ -1,4 +1,4 @@
-import type { CatalogKind } from '../../catalog/catalog-item.js';
+import type { CatalogCategory } from '../../catalog/catalog-item.js';
 import type { YearSpan } from '../../catalog/catalog-filters.js';
 import { parseYearSpan } from '../../catalog/dto/year-spans.js';
 import { DEFAULT_ORDER, type LibraryFilters, type LibraryListQuery } from '../library-query.js';
@@ -20,7 +20,7 @@ export const libraryListQuery = ({
   sort = 'added',
   order,
 }: LibraryQueryDto): LibraryListQuery => {
-  const kinds = kind.includes('all') ? [] : sortedUnique(kind as CatalogKind[], byText);
+  const kinds = kind.includes('all') ? [] : sortedUnique(kind as CatalogCategory[], byText);
   const spans = years.map(parseYearSpan).filter((span): span is YearSpan => span !== null);
   const filters: LibraryFilters = {
     ...(kinds.length ? { kinds } : {}),

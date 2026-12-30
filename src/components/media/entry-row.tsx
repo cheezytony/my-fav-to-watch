@@ -6,7 +6,7 @@ import { PressableScale } from '@/components/ui/pressable-scale';
 import { RemoveButton } from '@/components/ui/remove-button';
 import { COLORS, MOTION, SIZES, SPACING } from '@/theme';
 import type { LibraryEntry } from '@/types';
-import { itemByline, KIND_META, statusLabel } from './kind-meta';
+import { badgeMeta, itemByline, statusLabel } from './kind-meta';
 import { Poster } from './poster';
 import { RatingStars } from './rating-stars';
 
@@ -24,7 +24,7 @@ type EntryRowProps = {
 };
 
 export const EntryRow = ({ entry, onPress, onRemove, removing = false, pick }: EntryRowProps): ReactElement => {
-  const meta = KIND_META[entry.item.kind];
+  const meta = badgeMeta(entry.item);
   const isUnwatched = entry.status === 'unwatched';
   const blocked = Boolean(pick?.blocked) && !pick?.picked;
 
