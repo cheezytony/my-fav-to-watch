@@ -1,5 +1,10 @@
-import { TMDB_MOVIE_DETAILS, TMDB_TV_DETAILS } from '../../../test/fixtures.js';
-import { mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
+import {
+  TMDB_ANIME_MOVIE_DETAILS,
+  TMDB_ANIME_TV_DETAILS,
+  TMDB_MOVIE_DETAILS,
+  TMDB_TV_DETAILS,
+} from '../../../test/fixtures.js';
+import { isTmdbAnime, mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
 import type { TmdbMovieDetails, TmdbShowDetails } from './tmdb.types.js';
 
 const IMAGES = 'https://image.tmdb.org/t/p/w342';
@@ -72,5 +77,24 @@ describe('tmdbCountries', () => {
       ['NG'],
     );
     expect(tmdbCountries({})).toEqual([]);
+  });
+});
+
+describe('isTmdbAnime', () => {
+  it('marks animated Japanese films and shows as anime, by language or by country', () => {
+    expect(mapTmdbMovie(TMDB_ANIME_MOVIE_DETAILS[129] as TmdbMovieDetails, IMAGES)).toEqual(
+      expect.objectContaining({ id: 'tmm_129', kind: 'movie', anime: true, country: 'JP' }),
+    );
+    expect(mapTmdbShow(TMDB_ANIME_TV_DETAILS[209867] as TmdbShowDetails, IMAGES)).toEqual(
+      expect.objectContaining({ id: 'tmt_209867', kind: 'show', anime: true }),
+    );
+    expect(isTmdbAnime({ genres: [{ name: 'Animation' }], production_countries: [{ iso_3166_1: 'JP' }] })).toBe(true);
+  });
+
+  it('leaves out animation from elsewhere and Japanese titles that are not animated', () => {
+    expect(mapTmdbMovie(TMDB_ANIME_MOVIE_DETAILS[9023] as TmdbMovieDetails, IMAGES)).not.toHaveProperty('anime');
+    expect(mapTmdbMovie(TMDB_ANIME_MOVIE_DETAILS[670] as TmdbMovieDetails, IMAGES)).not.toHaveProperty('anime');
+    expect(mapTmdbShow(TMDB_ANIME_TV_DETAILS[72720] as TmdbShowDetails, IMAGES)).not.toHaveProperty('anime');
+    expect(isTmdbAnime({ genres: [{ id: 16 }], original_language: 'zh', origin_country: ['CN'] })).toBe(false);
   });
 });

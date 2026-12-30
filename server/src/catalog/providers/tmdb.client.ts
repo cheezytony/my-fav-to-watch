@@ -13,7 +13,7 @@ import {
 } from '../catalog-filters.js';
 import type { CatalogItem } from '../catalog-item.js';
 import { yearOf } from '../text.js';
-import { isAdultTitle, mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
+import { isAdultTitle, isTmdbAnime, mapTmdbMovie, mapTmdbShow, tmdbCountries } from './tmdb.mapper.js';
 import type { TmdbWatchProviders } from './tmdb-watch.types.js';
 import type { TmdbMovieDetails, TmdbPerson, TmdbSearchResponse, TmdbShowDetails } from './tmdb.types.js';
 
@@ -33,7 +33,11 @@ type Window = { limit: number; offset: number };
 const passesTmdbFilters = (details: TmdbDetails, filters: CatalogFilters): boolean => {
   const genres = (details.genres ?? []).map((genre) => genre.name ?? '').filter(Boolean);
 
-  return anyGenreMatches(genres, filters) && anyCountryMatches(tmdbCountries(details), filters);
+  return (
+    anyGenreMatches(genres, filters) &&
+    anyCountryMatches(tmdbCountries(details), filters) &&
+    (!filters.anime || isTmdbAnime(details))
+  );
 };
 
 /**

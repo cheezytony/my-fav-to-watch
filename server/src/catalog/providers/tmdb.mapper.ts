@@ -38,6 +38,28 @@ const country = (details: WithCountries): { country?: string } => {
 export const poster = (imageBase: string, path: string | null | undefined): { imageUrl?: string } =>
   path && /^\/[\w.-]+$/.test(path) ? { imageUrl: `${imageBase}${path}` } : {};
 
+/** TMDB's genre id for animation, the same for films and shows. */
+export const ANIMATION_GENRE_ID = 16;
+
+/**
+ * TMDB has no anime genre or type, so anime is told apart the way its own anime lists are: animated,
+ * and Japanese, by the language it was made in or by its country of origin.
+ */
+export const looksLikeAnime = (animated: boolean, language: string | undefined, countries: string[]): boolean =>
+  animated && (language?.toLowerCase() === 'ja' || countries.includes('JP'));
+
+type WithAnimeSigns = WithCountries & Pick<TmdbMovieDetails, 'genres' | 'original_language'>;
+
+/** Whether a film or show, read from its details, is anime. */
+export const isTmdbAnime = (details: WithAnimeSigns): boolean =>
+  looksLikeAnime(
+    (details.genres ?? []).some((genre) => genre.id === ANIMATION_GENRE_ID || genre.name?.trim() === 'Animation'),
+    details.original_language,
+    tmdbCountries(details),
+  );
+
+const anime = (details: WithAnimeSigns): { anime?: true } => (isTmdbAnime(details) ? { anime: true } : {});
+
 /** X-rated titles never reach the catalog. */
 export const isAdultTitle = (entry: { adult?: boolean }): boolean => entry.adult === true;
 
@@ -65,6 +87,7 @@ export const mapTmdbMovie = (movie: TmdbMovieDetails, imageBase: string): Catalo
     year,
     genres: names(movie.genres, MAX_GENRES),
     ...country(movie),
+    ...anime(movie),
     detail: formatRuntime(movie.runtime),
     ...poster(imageBase, movie.poster_path),
     source: 'tmdb',
@@ -91,6 +114,7 @@ export const mapTmdbShow = (show: TmdbShowDetails, imageBase: string): CatalogIt
     year,
     genres: names(show.genres, MAX_GENRES),
     ...country(show),
+    ...anime(show),
     detail: show.number_of_seasons ? plural(show.number_of_seasons, 'season') : '',
     ...poster(imageBase, show.poster_path),
     source: 'tmdb',

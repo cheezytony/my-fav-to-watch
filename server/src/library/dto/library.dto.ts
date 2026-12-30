@@ -16,7 +16,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { CATALOG_KINDS } from '../../catalog/catalog-item.js';
+import { CATALOG_CATEGORIES } from '../../catalog/catalog-item.js';
 import { COUNTRY_CODE, MAX_FILTER_VALUES } from '../../catalog/catalog-filters.js';
 import { listParam } from '../../catalog/dto/list-param.js';
 import { IsYearSpanList } from '../../catalog/dto/year-spans.js';
@@ -26,7 +26,7 @@ import { trim } from '../../common/validation/transforms.js';
 import { ENTRY_STATUSES, type EntryStatus } from '../library-entry.entity.js';
 import { LIBRARY_SORTS, type LibrarySort, SORT_ORDERS, type SortOrder } from '../library-query.js';
 
-export const KIND_FILTERS = ['all', ...CATALOG_KINDS] as const;
+export const KIND_FILTERS = ['all', ...CATALOG_CATEGORIES] as const;
 
 export type KindFilterValue = (typeof KIND_FILTERS)[number];
 
@@ -46,7 +46,7 @@ const upperList = (params: { value: unknown }): unknown => {
  * in each list that is set, and every list that is set.
  */
 export class LibraryQueryDto extends PageQueryDto {
-  /** Kinds such as movie or album; "all" alone, or no kind, means every kind. */
+  /** Kinds such as movie or album, or anime; "all" alone, or no kind, means every kind. */
   @IsOptional()
   @Transform(listParam)
   @IsArray()
