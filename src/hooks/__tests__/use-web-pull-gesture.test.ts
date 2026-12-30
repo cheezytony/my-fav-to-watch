@@ -77,6 +77,22 @@ describe('useWebPullGesture', () => {
     expect(result.current).toBe(0);
   });
 
+  it('leaves a touch alone that something under the finger already took, such as a dragged watch', async () => {
+    const { result } = await renderGesture();
+    const taken = touch('touchmove', 320);
+
+    taken.preventDefault();
+
+    await act(async () => {
+      node.dispatchEvent(touch('touchstart', 100));
+      node.dispatchEvent(taken);
+      node.dispatchEvent(touch('touchmove', 340));
+      node.dispatchEvent(touch('touchend'));
+    });
+    expect(result.current).toBe(0);
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
   it('lets an upward drag scroll the page as usual', async () => {
     await renderGesture();
 

@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsISO8601,
@@ -120,6 +121,14 @@ export class UpdateWatchEventDto {
   @IsOptional()
   @IsIn(EVENT_STATUSES, { message: 'status must be planned, watched or missed' })
   status?: EventStatus;
+
+  /**
+   * False hands an episode a series filled in back to the series, which places it again, as Undo
+   * does after it was dragged somewhere. A move without it pins the event where it lands.
+   */
+  @IsOptional()
+  @IsBoolean()
+  pinned?: boolean;
 }
 
 export class RescheduleWatchEventDto {
