@@ -19,8 +19,9 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { ErrorState, LoadingState } from '@/components/ui/state-views';
 import { addDays, type CalendarView, rangeFor, shift, startOfWeek } from '@/features/schedule/calendar';
+import type { DropTarget } from '@/features/schedule/drag';
 import { slotsOn, weeklyHours } from '@/features/schedule/slots';
-import { useScheduleSettings, useSchedulePrompts, useSeriesPlans, useWatchEvents } from '@/hooks/api/use-schedule';
+import { useDragWatch, useScheduleSettings, useSchedulePrompts, useSeriesPlans, useWatchEvents } from '@/hooks/api/use-schedule';
 import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { COLORS, SPACING } from '@/theme';
 import type { WatchEvent, WeeklySlot } from '@/types';
@@ -56,12 +57,16 @@ const ScheduleTab = (): ReactElement => {
   const settings = useScheduleSettings();
   const prompts = useSchedulePrompts();
   const series = useSeriesPlans();
+  const dragWatch = useDragWatch();
   const slots = settings.data?.data.slots ?? [];
   const rows = events.data?.data ?? [];
   const asks = prompts.data?.data ?? [];
   const plans = series.data?.data ?? [];
   const weekDays = Array.from({ length: 7 }, (_, index) => addDays(startOfWeek(anchor), index));
   const gridDays = view === 'week' ? weekDays : [anchor];
+
+  const onMoveEvent = (event: WatchEvent, target: DropTarget): void =>
+    dragWatch.mutate({ event, startsAt: target.startsAt, endsAt: target.endsAt });
 
   const onView = (next: CalendarView): void => {
     setView(next);
@@ -125,6 +130,7 @@ const ScheduleTab = (): ReactElement => {
                   setAnchor(day);
                   setView('day');
                 }}
+                onMoveEvent={onMoveEvent}
               />
             ) : null}
             {view === 'week' || view === 'day' ? (
@@ -136,16 +142,19 @@ const ScheduleTab = (): ReactElement => {
                 hourHeight={view === 'day' || wide ? 56 : 44}
                 onPressEvent={openEvent}
                 onPickTime={scheduleAt}
+                onMoveEvent={onMoveEvent}
               />
             ) : null}
-            {view === 'hour' ? <HourView anchor={anchor} events={rows} slots={slots} onPressEvent={openEvent} onPickTime={scheduleAt} /> : null}
+            {view === 'hour' ? (
+              <HourView anchor={anchor} events={rows} slots={slots} onPressEvent={openEvent} onPickTime={scheduleAt} onMoveEvent={onMoveEvent} />
+            ) : null}
             {rows.length === 0 && view !== 'hour' ? (
               <AppText variant="caption" color={COLORS.text.muted} align="center">
                 {view === 'month' ? 'Nothing planned this month.' : 'Nothing planned here yet. Tap a time to schedule something.'}
               </AppText>
             ) : null}
             <AppText variant="caption" color={COLORS.text.muted} align="center">
-              Shaded hours are your watch times.
+              {rows.length > 0 ? 'Shaded hours are your watch times. Drag a watch to move it; on a touch screen, hold it first.' : 'Shaded hours are your watch times.'}
             </AppText>
           </>
         ) : null}

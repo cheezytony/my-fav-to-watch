@@ -1,7 +1,8 @@
-import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
+import { type QueryKey, type UseMutationResult, type UseQueryResult, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { QUERY_KEYS } from '@/api/query-keys';
 import { useAuth } from '@/context/auth-context';
+import { dropLabel } from '@/features/schedule/drag';
 import { deviceTimeZone } from '@/features/schedule/time-zone';
 import type {
   ApiError,
@@ -114,6 +115,54 @@ export const useMoveWatch = (): UseMutationResult<WatchEvent, ApiError, MoveWatc
     body: ({ startsAt, endsAt }) => ({ startsAt, ...(endsAt ? { endsAt } : {}) }),
     invalidates: SCHEDULE_WRITES,
   });
+
+export type DragWatchInput = { event: WatchEvent; startsAt: Date; endsAt: Date };
+
+type DragContext = { lists: [QueryKey, ApiResult<WatchEvent[]> | undefined][] };
+
+/**
+ * Moves a watch dragged on the calendar. It shows in its new place at once and is pinned there, so
+ * series refill around it. Undo puts it back as it was: a series' own episode goes back to the series.
+ */
+export const useDragWatch = (): UseMutationResult<WatchEvent, ApiError, DragWatchInput> => {
+  const queryClient = useQueryClient();
+  const listsKey = [...QUERY_KEYS.schedule.all, 'events'];
+
+  return useApiMutation<DragWatchInput, WatchEvent, DragContext>({
+    method: 'patch',
+    url: ({ event }) => `/schedule/events/${event.id}`,
+    body: ({ startsAt, endsAt }) => ({ startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() }),
+    invalidates: SCHEDULE_WRITES,
+    undo: ({ event, startsAt }) => ({ done: `Moved to ${dropLabel(startsAt)}`, failed: 'Couldn’t move that', body: event.item.title }),
+    onMutate: async ({ event, startsAt, endsAt }) => {
+      await queryClient.cancelQueries({ queryKey: listsKey });
+
+      const lists = queryClient.getQueriesData<ApiResult<WatchEvent[]>>({ queryKey: listsKey });
+      const moved: WatchEvent = { ...event, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), pinned: true };
+
+      lists.forEach(([key, list]) => {
+        if (list) {
+          queryClient.setQueryData<ApiResult<WatchEvent[]>>(key, {
+            ...list,
+            data: list.data.map((row) => (row.id === event.id ? moved : row)),
+          });
+        }
+      });
+
+      return { lists };
+    },
+    onRollback: (_input, context) => {
+      context?.lists.forEach(([key, list]) => queryClient.setQueryData(key, list));
+    },
+    revert: async ({ event }) => {
+      await api.patch(`/schedule/events/${event.id}`, {
+        startsAt: event.startsAt,
+        endsAt: event.endsAt,
+        ...(event.pinned ? {} : { pinned: false }),
+      });
+    },
+  });
+};
 
 export type AnswerWatchInput = { event: WatchEvent; status: WatchEventStatus };
 

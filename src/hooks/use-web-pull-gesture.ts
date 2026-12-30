@@ -69,6 +69,14 @@ export const useWebPullGesture = ({ scrollRef, enabled, refreshing, onRefresh }:
         return;
       }
 
+      // Something under the finger took this touch for itself, such as a watch being dragged.
+      if (event.defaultPrevented) {
+        startY = null;
+        show(0);
+
+        return;
+      }
+
       const dragged = y - startY;
 
       if (dragged <= 0 || !isAtTop(node.scrollTop)) {

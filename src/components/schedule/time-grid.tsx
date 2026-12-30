@@ -1,10 +1,14 @@
 import { type ReactElement, useEffect, useState } from 'react';
-import { type GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
+import { type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { addDays, DAY_MINUTES, layoutWindow, minutesLabel, sameDay, startOfDay } from '@/features/schedule/calendar';
+import { type DropTarget, GRID_STEP, gridDropStart } from '@/features/schedule/drag';
 import { slotsOn } from '@/features/schedule/slots';
+import { useCalendarDrag } from '@/hooks/use-calendar-drag';
 import { COLORS, SPACING } from '@/theme';
 import type { WatchEvent, WeeklySlot } from '@/types';
+import { DraggableEvent } from './draggable-event';
+import { DropGhost } from './drop-ghost';
 import { EventBlock } from './event-block';
 
 const GUTTER = 44;
@@ -21,6 +25,8 @@ type TimeGridProps = {
   hourHeight: number;
   onPressEvent: (event: WatchEvent) => void;
   onPickTime: (time: Date) => void;
+  /** Saves a watch dragged to a new time. Without it, watches don't drag. */
+  onMoveEvent?: (event: WatchEvent, target: DropTarget) => void;
 };
 
 /** Ticks every minute so the line for now moves down the column. */
@@ -38,14 +44,29 @@ const useNow = (): Date => {
 
 /**
  * Days side by side with an hour scale, watch times shaded, and each watch sized to its length.
- * Watches that overlap share the width.
+ * Watches that overlap share the width. A watch still to come can be dragged to another time, or
+ * another day of the week, in quarter hours: held first by touch, straight away with a mouse.
  */
-export const TimeGrid = ({ days, events, slots, startHour, hourHeight, onPressEvent, onPickTime }: TimeGridProps): ReactElement => {
+export const TimeGrid = ({ days, events, slots, startHour, hourHeight, onPressEvent, onPickTime, onMoveEvent }: TimeGridProps): ReactElement => {
   const now = useNow();
+  const [columnWidth, setColumnWidth] = useState(0);
   const hours = Array.from({ length: 24 - startHour }, (_, index) => startHour + index);
   const perMinute = hourHeight / 60;
   const height = hours.length * hourHeight;
   const offset = startHour * 60;
+  const { drag, handlersFor, guard } = useCalendarDrag((event, move) => {
+    const startsAt = new Date(event.startsAt);
+    const from = days.findIndex((day) => sameDay(day, startsAt));
+
+    if (from < 0) {
+      return null;
+    }
+
+    const across = columnWidth > 0 ? Math.round(move.dx / columnWidth) : 0;
+    const shift = Math.min(days.length - 1 - from, Math.max(-from, across));
+
+    return gridDropStart(startsAt, { days: shift, minutes: move.dy / perMinute, step: GRID_STEP, min: offset });
+  }, onMoveEvent);
 
   const pick = (day: Date, event: GestureResponderEvent): void => {
     const minute = offset + event.nativeEvent.locationY / perMinute;
@@ -94,11 +115,15 @@ export const TimeGrid = ({ days, events, slots, startHour, hourHeight, onPressEv
           const nowMinute = now.getHours() * 60 + now.getMinutes();
 
           return (
-            <View key={day.toISOString()} style={[styles.column, { height }]}>
+            <View
+              key={day.toISOString()}
+              style={[styles.column, { height }]}
+              onLayout={(event: LayoutChangeEvent) => setColumnWidth(event.nativeEvent.layout.width)}
+            >
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Schedule something on ${day.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`}
-                onPress={(event) => pick(day, event)}
+                onPress={guard((event: GestureResponderEvent) => pick(day, event))}
                 style={StyleSheet.absoluteFill}
               >
                 {slotsOn(slots, day.getDay())
@@ -116,11 +141,30 @@ export const TimeGrid = ({ days, events, slots, startHour, hourHeight, onPressEv
               {placed.map(({ event, top, height: minutes, column, columns }) => (
                 <View
                   key={event.id}
-                  style={[styles.slotted, { top: top * perMinute, left: `${(column / columns) * 100}%`, width: `${100 / columns}%` }]}
+                  style={[
+                    styles.slotted,
+                    { top: top * perMinute, left: `${(column / columns) * 100}%`, width: `${100 / columns}%` },
+                    drag?.event.id === event.id && styles.lifted,
+                  ]}
                 >
-                  <EventBlock event={event} height={minutes * perMinute} onPress={onPressEvent} />
+                  <DraggableEvent {...handlersFor(event)}>
+                    <EventBlock event={event} height={minutes * perMinute} onPress={guard(onPressEvent)} />
+                  </DraggableEvent>
                 </View>
               ))}
+              {drag && sameDay(drag.target.startsAt, day) ? (
+                <DropGhost
+                  title={drag.event.item.title}
+                  target={drag.target}
+                  style={[
+                    styles.ghost,
+                    {
+                      top: (drag.target.startsAt.getHours() * 60 + drag.target.startsAt.getMinutes() - offset) * perMinute,
+                      height: Math.max(18, ((drag.target.endsAt.getTime() - drag.target.startsAt.getTime()) / 60_000) * perMinute - 2),
+                    },
+                  ]}
+                />
+              ) : null}
               {isToday && nowMinute >= offset ? <View pointerEvents="none" style={[styles.now, { top: (nowMinute - offset) * perMinute }]} /> : null}
             </View>
           );
@@ -168,6 +212,8 @@ const styles = StyleSheet.create({
   watchTime: { position: 'absolute', left: 0, right: 0, backgroundColor: 'rgba(255, 194, 26, 0.08)' },
   hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: COLORS.border.subtle },
   slotted: { position: 'absolute', paddingHorizontal: 1 },
+  lifted: { opacity: 0.35 },
+  ghost: { position: 'absolute', left: 1, right: 1, zIndex: 5 },
   now: { position: 'absolute', left: -3, right: 0, height: 2, borderRadius: 1, backgroundColor: COLORS.action.activeAlt },
 });
 
