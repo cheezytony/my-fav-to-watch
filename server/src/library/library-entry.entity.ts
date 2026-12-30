@@ -13,6 +13,7 @@ export const DEFAULT_ENTRY_STATUS: EntryStatus = 'unwatched';
 /** A title in someone's library, with how far they got, their rating and a note. */
 @Entity('library_entries')
 @Index('library_entries_user_item_key', ['userId', 'itemId'], { unique: true, where: '"deleted_at" IS NULL' })
+@Index('library_entries_item_id_idx', ['itemId'])
 @Check('library_entries_status_check', `"status" IN ('finished', 'in-progress', 'on-repeat', 'unwatched')`)
 @Check('library_entries_rating_check', `"rating" BETWEEN 0 AND 5`)
 export class LibraryEntryEntity extends SoftDeletableEntity {

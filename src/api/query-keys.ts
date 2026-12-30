@@ -28,6 +28,14 @@ export const QUERY_KEYS = {
     entry: (id: string) => ['library', 'entry', id] as const,
     stats: ['library', 'stats'] as const,
   },
+  /**
+   * Reviews live on library entries, so their keys sit under library: every library write that
+   * refreshes the library refreshes the reviews too.
+   */
+  reviews: {
+    all: ['library', 'reviews'] as const,
+    item: (itemId: string) => ['library', 'reviews', itemId] as const,
+  },
   playlists: {
     all: ['playlists'] as const,
     list: ['playlists', 'list'] as const,
@@ -43,5 +51,7 @@ export const QUERY_KEYS = {
     detail: (handle: string) => ['profile', handle] as const,
   },
   people: ['people'] as const,
+  /** People the viewer shares a playlist or group with. */
+  friends: ['people', 'friends'] as const,
   notifications: ['notifications'] as const,
 } as const;

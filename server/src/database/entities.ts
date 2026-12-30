@@ -8,6 +8,7 @@ import { NotificationEntity } from '../notifications/notification.entity.js';
 import { PlaylistItemEntity } from '../playlists/playlist-item.entity.js';
 import { PlaylistMemberEntity } from '../playlists/playlist-member.entity.js';
 import { PlaylistEntity } from '../playlists/playlist.entity.js';
+import { ReviewRequestEntity } from '../reviews/review-request.entity.js';
 import { UserEntity } from '../users/user.entity.js';
 
 /** Listed by hand rather than by glob, so the serverless bundle needs no file scanning. */
@@ -23,4 +24,5 @@ export const ENTITIES = [
   GroupEntity,
   GroupMemberEntity,
   NotificationEntity,
+  ReviewRequestEntity,
 ];

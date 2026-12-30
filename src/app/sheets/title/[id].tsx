@@ -6,6 +6,7 @@ import { SheetContainer } from '@/components/layout/sheet-container';
 import { AddToLibraryButton } from '@/components/media/add-to-library-button';
 import { AddToPlaylistButton } from '@/components/media/add-to-playlist-button';
 import { statusLabel } from '@/components/media/kind-meta';
+import { ItemReviews } from '@/components/media/item-reviews';
 import { MediaLinksSection } from '@/components/media/media-links';
 import { TitleHead } from '@/components/media/title-head';
 import { TitlePeopleLinks } from '@/components/media/title-people-links';
@@ -48,6 +49,7 @@ const TitleSheet = (): ReactElement => {
         ) : null}
         <AddToLibraryButton item={item} entry={entry} onOpenEntry={(opened) => router.replace({ pathname: '/sheets/entry/[id]', params: { id: opened.id } })} />
         <AddToPlaylistButton item={item} />
+        <ItemReviews item={item} />
       </Transition.ScrollView>
     </SheetContainer>
   );

@@ -10,6 +10,8 @@ export type LibraryEntryView = {
   note: string;
   isPublic: boolean;
   addedAt: string;
+  /** When the entry last changed: its status, rating or note. */
+  updatedAt: string;
 };
 
 /** Needs the entry loaded with its item. */
@@ -27,6 +29,7 @@ export const toLibraryEntryView = (row: LibraryEntryEntity): LibraryEntryView =>
     note: row.note,
     isPublic: row.isPublic,
     addedAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   };
 };
 

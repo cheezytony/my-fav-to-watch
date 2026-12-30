@@ -1315,6 +1315,250 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       .expect(200)
       .expect((response) => expect(response.body.data.database).toBe('up'));
   });
+  describe('friend reviews', () => {
+    type ReviewsView = {
+      myEntryId: string | null;
+      mine: { rating: number; note: string; isPublic: boolean } | null;
+      friends: { user: { handle: string }; rating: number; note: string; requested: boolean }[];
+      pending: { id: string; user: { handle: string } }[];
+      askedOfMe: { id: string; user: { handle: string } }[];
+    };
+
+    const reviewsOf = async (session: Session, itemId: string): Promise<ReviewsView> =>
+      (await api().get(`/api/v1/reviews/items/${itemId}`).set(auth(session)).expect(200)).body.data as ReviewsView;
+    const handles = (rows: { user: { handle: string } }[]): string[] => rows.map((row) => row.user.handle);
+
+    const entryFor = async (session: Session, itemId: string): Promise<string> => {
+      const library = await api().get('/api/v1/library').set(auth(session)).expect(200);
+
+      return (library.body.data as { id: string; item: { id: string } }[]).find((entry) => entry.item.id === itemId)
+        ?.id as string;
+    };
+
+    const notesOf = async (session: Session): Promise<{ title: string; link: string | null }[]> =>
+      (await api().get('/api/v1/notifications').set(auth(session)).expect(200)).body.data;
+
+    let ana: Session;
+    let ben: Session;
+    let cy: Session;
+    let dee: Session;
+
+    beforeAll(async () => {
+      ana = await register('rv_ana');
+      ben = await register('rv_ben');
+      cy = await register('rv_cy');
+      dee = await register('rv_dee');
+      await api().patch('/api/v1/me').set(auth(cy)).send({ isProfilePublic: false }).expect(200);
+
+      const group = (await api().post('/api/v1/groups').set(auth(ana)).send({ name: 'Review club' }).expect(201)).body
+        .data as { inviteCode: string };
+
+      await api().post('/api/v1/invites/accept').set(auth(ben)).send({ code: group.inviteCode }).expect(200);
+      await api().post('/api/v1/invites/accept').set(auth(cy)).send({ code: group.inviteCode }).expect(200);
+    });
+
+    it('lists friends as the people someone shares a group or playlist with', async () => {
+      const friends = await api().get('/api/v1/people/friends').set(auth(ana)).expect(200);
+
+      expect(friends.body.data.map((user: { handle: string }) => user.handle)).toEqual(['rv_ben', 'rv_cy']);
+
+      const none = await api().get('/api/v1/people/friends').set(auth(dee)).expect(200);
+
+      expect(none.body.data).toEqual([]);
+    });
+
+    it('asks friends only, and never oneself', async () => {
+      const notFriend = await api()
+        .post('/api/v1/reviews/requests')
+        .set(auth(ana))
+        .send({ itemId: 'tmm_56292', userIds: [ben.user.id, dee.user.id] })
+        .expect(400);
+
+      expect(notFriend.body.error.details).toEqual(expect.objectContaining({ userIds: expect.any(String) }));
+      await api()
+        .post('/api/v1/reviews/requests')
+        .set(auth(ana))
+        .send({ itemId: 'tmm_56292', userIds: [ana.user.id] })
+        .expect(400);
+      await api()
+        .post('/api/v1/reviews/requests')
+        .set(auth(ana))
+        .send({ itemId: 'tmm_unknown', userIds: [ben.user.id] })
+        .expect(404);
+      expect((await reviewsOf(ana, 'tmm_56292')).pending).toEqual([]);
+    });
+
+    it('shows an ask as pending to the asker and as asked to each friend, with a notification', async () => {
+      const asked = await api()
+        .post('/api/v1/reviews/requests')
+        .set(auth(ana))
+        .send({ itemId: 'tmm_56292', userIds: [ben.user.id, cy.user.id, ben.user.id] })
+        .expect(201);
+
+      expect(handles(asked.body.data.pending)).toEqual(['rv_ben', 'rv_cy']);
+      // Asking again adds nothing.
+      await api()
+        .post('/api/v1/reviews/requests')
+        .set(auth(ana))
+        .send({ itemId: 'tmm_56292', userIds: [ben.user.id] })
+        .expect(201);
+      expect(handles((await reviewsOf(ana, 'tmm_56292')).pending)).toEqual(['rv_ben', 'rv_cy']);
+
+      const benView = await reviewsOf(ben, 'tmm_56292');
+
+      expect(handles(benView.askedOfMe)).toEqual(['rv_ana']);
+      expect(benView.myEntryId).toBeNull();
+
+      const benNotes = (await notesOf(ben)).filter((note) => note.title.includes('asked for your review'));
+
+      expect(benNotes).toEqual([
+        expect.objectContaining({ title: 'rv_ana asked for your review', link: '/title/tmm_56292' }),
+      ]);
+    });
+
+    it('answers an ask with a rated library entry, and tells the asker once', async () => {
+      await api()
+        .post('/api/v1/library')
+        .set(auth(ben))
+        .send({ itemId: 'tmm_56292', status: 'finished', rating: 4, note: 'The tower climb!' })
+        .expect(201);
+
+      const anaView = await reviewsOf(ana, 'tmm_56292');
+
+      expect(anaView.friends).toEqual([
+        expect.objectContaining({
+          user: expect.objectContaining({ handle: 'rv_ben' }),
+          rating: 4,
+          note: 'The tower climb!',
+          requested: true,
+        }),
+      ]);
+      expect(handles(anaView.pending)).toEqual(['rv_cy']);
+      expect((await reviewsOf(ben, 'tmm_56292')).askedOfMe).toEqual([]);
+
+      // A later edit doesn't notify again.
+      const benEntry = await entryFor(ben, 'tmm_56292');
+
+      await api().patch(`/api/v1/library/${benEntry}`).set(auth(ben)).send({ rating: 5 }).expect(200);
+
+      const told = (await notesOf(ana)).filter((note) => note.title.startsWith('rv_ben reviewed'));
+
+      expect(told).toEqual([
+        expect.objectContaining({ title: 'rv_ben reviewed Mission: Impossible - Ghost Protocol' }),
+      ]);
+      // Ben has reviewed it, so asking again does nothing.
+      await api()
+        .post('/api/v1/reviews/requests')
+        .set(auth(ana))
+        .send({ itemId: 'tmm_56292', userIds: [ben.user.id] })
+        .expect(201);
+      expect(handles((await reviewsOf(ana, 'tmm_56292')).pending)).toEqual(['rv_cy']);
+    });
+
+    it('keeps a private entry to its writer, and shares a private profile’s review only with who asked', async () => {
+      await api()
+        .post('/api/v1/library')
+        .set(auth(cy))
+        .send({ itemId: 'tmm_56292', note: 'Not for me', isPublic: false })
+        .expect(201);
+
+      expect(handles((await reviewsOf(ana, 'tmm_56292')).pending)).toEqual(['rv_cy']);
+
+      const cyView = await reviewsOf(cy, 'tmm_56292');
+
+      expect(cyView.mine).toEqual(expect.objectContaining({ note: 'Not for me', isPublic: false }));
+      expect(handles(cyView.askedOfMe)).toEqual(['rv_ana']);
+      // Ben sees Ana's ask of Cy nowhere, and Cy's review isn't Ben's to see.
+      expect(handles((await reviewsOf(ben, 'tmm_56292')).friends)).toEqual([]);
+
+      await api()
+        .patch(`/api/v1/library/${await entryFor(cy, 'tmm_56292')}`)
+        .set(auth(cy))
+        .send({ isPublic: true })
+        .expect(200);
+
+      const anaView = await reviewsOf(ana, 'tmm_56292');
+
+      expect(handles(anaView.friends).sort()).toEqual(['rv_ben', 'rv_cy']);
+      expect(anaView.pending).toEqual([]);
+      // Cy's profile is private and Ben didn't ask, so Ben still doesn't see it.
+      expect(handles((await reviewsOf(ben, 'tmm_56292')).friends)).toEqual([]);
+    });
+
+    it('shows friends’ reviews without an ask when their profile is public', async () => {
+      await api()
+        .patch(`/api/v1/library/${await entryFor(ben, 'tmm_954')}`)
+        .set(auth(ben))
+        .send({ rating: 3 })
+        .expect(200);
+      await api()
+        .patch(`/api/v1/library/${await entryFor(cy, 'tmm_954')}`)
+        .set(auth(cy))
+        .send({ rating: 2 })
+        .expect(200);
+
+      const anaView = await reviewsOf(ana, 'tmm_954');
+
+      expect(anaView.friends).toEqual([expect.objectContaining({ rating: 3, requested: false })]);
+      expect(handles(anaView.friends)).toEqual(['rv_ben']);
+      // Dee shares nothing with them, so sees no one's.
+      expect((await reviewsOf(dee, 'tmm_954')).friends).toEqual([]);
+    });
+
+    it('lets the asker cancel and the friend turn an ask down, and no one else', async () => {
+      const asked = await api()
+        .post('/api/v1/reviews/requests')
+        .set(auth(ana))
+        .send({ itemId: 'mbr_made-in-lagos', userIds: [ben.user.id, cy.user.id] })
+        .expect(201);
+      const [toBen, toCy] = asked.body.data.pending as { id: string }[];
+
+      await api().delete(`/api/v1/reviews/requests/${toBen.id}`).set(auth(dee)).expect(404);
+      await api().delete(`/api/v1/reviews/requests/${toBen.id}`).set(auth(ana)).expect(200);
+      await api().delete(`/api/v1/reviews/requests/${toCy.id}`).set(auth(cy)).expect(200);
+      await api().delete(`/api/v1/reviews/requests/${toCy.id}`).set(auth(cy)).expect(404);
+
+      expect((await reviewsOf(ana, 'mbr_made-in-lagos')).pending).toEqual([]);
+      expect((await reviewsOf(ben, 'mbr_made-in-lagos')).askedOfMe).toEqual([]);
+      // Once cancelled, the same friend can be asked again.
+      await api()
+        .post('/api/v1/reviews/requests')
+        .set(auth(ana))
+        .send({ itemId: 'mbr_made-in-lagos', userIds: [ben.user.id] })
+        .expect(201);
+      expect(handles((await reviewsOf(ben, 'mbr_made-in-lagos')).askedOfMe)).toEqual(['rv_ana']);
+    });
+
+    it('lists reviewed titles on the profile, public ones only for others', async () => {
+      const benProfile = await api().get('/api/v1/users/rv_ben').set(auth(dee)).expect(200);
+
+      expect(benProfile.body.data.reviews.map((entry: { item: { id: string } }) => entry.item.id)).toEqual([
+        'tmm_954',
+        'tmm_56292',
+      ]);
+
+      await api()
+        .post('/api/v1/library')
+        .set(auth(ben))
+        .send({ itemId: 'mbr_made-in-lagos', note: 'Just for me', isPublic: false })
+        .expect(201);
+
+      const asSeen = await api().get('/api/v1/users/rv_ben').set(auth(dee)).expect(200);
+      const asSelf = await api().get('/api/v1/users/rv_ben').set(auth(ben)).expect(200);
+
+      expect(asSeen.body.data.reviews).toHaveLength(2);
+      expect(asSelf.body.data.reviews.map((entry: { item: { id: string } }) => entry.item.id)).toEqual([
+        'mbr_made-in-lagos',
+        'tmm_954',
+        'tmm_56292',
+      ]);
+      // A private profile shows no reviews to others.
+      expect((await api().get('/api/v1/users/rv_cy').set(auth(dee)).expect(200)).body.data.reviews).toEqual([]);
+      // The starter title with no rating or note isn't a review.
+      expect((await api().get('/api/v1/users/rv_ana').set(auth(ana)).expect(200)).body.data.reviews).toEqual([]);
+    });
+  });
+
   describe('passkeys', () => {
     const ORIGIN = 'http://localhost:8081';
     const SECOND = 'https://second.example.test';

@@ -55,6 +55,7 @@ const RootStack = (): ReactElement => (
     <BlankStack.Screen name="sheets/add-to-playlist/[id]" options={sheetTransition({ snapPoints: SHEET_SNAPS.addToPlaylist })} />
     <BlankStack.Screen name="sheets/pick-playlists/[itemId]" options={sheetTransition({ snapPoints: SHEET_SNAPS.pickPlaylists })} />
     <BlankStack.Screen name="sheets/title/[id]" options={sheetTransition({ snapPoints: SHEET_SNAPS.title })} />
+    <BlankStack.Screen name="sheets/ask-reviews/[itemId]" options={sheetTransition({ snapPoints: SHEET_SNAPS.askReviews })} />
     <BlankStack.Screen name="sheets/join" options={sheetTransition()} />
     <BlankStack.Screen name="sheets/scan" options={sheetTransition({ snapPoints: SHEET_SNAPS.scan })} />
     <BlankStack.Screen name="sheets/invite" options={sheetTransition()} />

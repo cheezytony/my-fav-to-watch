@@ -68,6 +68,44 @@ export type LibraryEntry = {
   note: string;
   isPublic: boolean;
   addedAt: string;
+  /** When the entry last changed. Missing from copies saved before the API sent it. */
+  updatedAt?: string;
+};
+
+/** Someone's review of a title: the rating and note on their library entry for it. */
+export type Review = {
+  entryId: string;
+  user: PublicUser;
+  /** 0 to 5; 0 means not rated. */
+  rating: number;
+  note: string;
+  status: EntryStatus;
+  /** False when only its writer can see it. */
+  isPublic: boolean;
+  reviewedAt: string;
+  /** True when the viewer asked this person for it. */
+  requested: boolean;
+};
+
+/** An ask for a review, from the side of whoever is looking: the other person and when. */
+export type ReviewRequest = {
+  id: string;
+  user: PublicUser;
+  requestedAt: string;
+};
+
+/** Everything about one title's reviews that the viewer may see. */
+export type ItemReviews = {
+  itemId: string;
+  /** The viewer's own library entry for the title, reviewed or not. */
+  myEntryId: string | null;
+  mine: Review | null;
+  /** Friends' reviews, newest first. */
+  friends: Review[];
+  /** Friends the viewer asked whose review isn't in yet. */
+  pending: ReviewRequest[];
+  /** Friends who asked for the viewer's review and can't see one yet. */
+  askedOfMe: ReviewRequest[];
 };
 
 export type PlaylistItemDetails = {
@@ -138,6 +176,8 @@ export type PublicProfile = {
   user: PublicUser;
   stats: KindCounts;
   library: LibraryEntry[];
+  /** Titles they rated or wrote a note on, most recently changed first. Missing from copies saved before reviews existed. */
+  reviews?: LibraryEntry[];
   playlists: Playlist[];
   isPrivate: boolean;
 };
