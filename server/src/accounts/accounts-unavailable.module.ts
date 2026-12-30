@@ -13,6 +13,7 @@ export const ACCOUNT_ROUTE_PREFIXES = [
   'users',
   'people',
   'notifications',
+  'reviews',
 ] as const;
 
 const ACCOUNT_PATH = new RegExp(`^/api/v1/(${ACCOUNT_ROUTE_PREFIXES.join('|')})(/|$)`);

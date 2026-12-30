@@ -5,6 +5,7 @@ import { ConflictException, NotFoundException } from '../common/errors/app-excep
 import { containsPattern, FOLD_FROM, FOLD_TO, searchWords } from '../common/search/fold-text.js';
 import { type Page, type PageMeta, pageMeta } from '../common/pagination/pagination.js';
 import { MediaItemsService } from '../media/media-items.service.js';
+import { IS_REVIEW_SQL, ReviewsService } from '../reviews/reviews.service.js';
 import type { AddEntriesDto, AddEntryDto, UpdateEntriesDto, UpdateEntryDto } from './dto/library.dto.js';
 import { DEFAULT_ENTRY_STATUS, LibraryEntryEntity } from './library-entry.entity.js';
 import {
@@ -101,6 +102,7 @@ export class LibraryService {
   constructor(
     @InjectRepository(LibraryEntryEntity) private readonly entries: Repository<LibraryEntryEntity>,
     private readonly media: MediaItemsService,
+    private readonly reviews: ReviewsService,
   ) {}
 
   /**
@@ -201,6 +203,27 @@ export class LibraryService {
     return rows.map(toLibraryEntryView);
   }
 
+  /**
+   * The titles someone has reviewed (rated or written a note on), most recently changed first.
+   * Others see only the public ones.
+   */
+  async reviewsForProfile(userId: string, includePrivate: boolean, limit = 50): Promise<LibraryEntryView[]> {
+    const query = this.entries
+      .createQueryBuilder('entry')
+      .innerJoinAndSelect('entry.item', 'item')
+      .where('entry.userId = :userId', { userId })
+      .andWhere(IS_REVIEW_SQL('entry'))
+      .orderBy('entry.updatedAt', 'DESC')
+      .addOrderBy('entry.id', 'DESC')
+      .limit(limit);
+
+    if (!includePrivate) {
+      query.andWhere('entry.isPublic = true');
+    }
+
+    return (await query.getMany()).map(toLibraryEntryView);
+  }
+
   async get(userId: string, id: string): Promise<LibraryEntryView> {
     return toLibraryEntryView(await this.find(userId, id));
   }
@@ -226,6 +249,8 @@ export class LibraryService {
         isPublic: input.isPublic ?? true,
       }),
     );
+
+    await this.reviews.markAnswered(userId, [input.itemId]);
 
     return this.get(userId, saved.id);
   }
@@ -261,6 +286,8 @@ export class LibraryService {
       return row ? [toLibraryEntryView(row)] : [];
     });
     const alreadyIds = candidates.filter((itemId) => !byItem.has(itemId));
+
+    await this.reviews.markAnswered(userId, [...byItem.keys()]);
 
     return { added, alreadyIds, failed };
   }
@@ -301,6 +328,7 @@ export class LibraryService {
 
     Object.assign(entry, Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)));
     await this.entries.save(entry);
+    await this.reviews.markAnswered(userId, [entry.itemId]);
 
     return this.get(userId, id);
   }

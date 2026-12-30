@@ -14,6 +14,8 @@ export type PublicProfileView = {
   user: PublicUserView;
   stats: Record<CatalogKind, number>;
   library: LibraryEntryView[];
+  /** Titles they rated or wrote a note on, most recently changed first. */
+  reviews: LibraryEntryView[];
   playlists: PlaylistView[];
   isPrivate: boolean;
 };
@@ -40,14 +42,19 @@ export class PeopleService {
 
     const isSelf = viewerId === user.id;
     const isPrivate = !user.isProfilePublic && !isSelf;
-    const [library, stats]: [LibraryEntryView[], Record<CatalogKind, number>] = isPrivate
-      ? [[], { ...EMPTY_STATS }]
-      : await Promise.all([this.library.listForProfile(user.id, isSelf), this.library.kindCounts(user.id, isSelf)]);
+    const [library, stats, reviews]: [LibraryEntryView[], Record<CatalogKind, number>, LibraryEntryView[]] = isPrivate
+      ? [[], { ...EMPTY_STATS }, []]
+      : await Promise.all([
+          this.library.listForProfile(user.id, isSelf),
+          this.library.kindCounts(user.id, isSelf),
+          this.library.reviewsForProfile(user.id, isSelf),
+        ]);
 
     return {
       user: toPublicUserView(user),
       stats,
       library,
+      reviews,
       playlists: isPrivate ? [] : await this.playlists.listPublicOwnedBy(user.id, viewerId),
       isPrivate,
     };

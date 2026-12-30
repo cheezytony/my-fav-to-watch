@@ -16,6 +16,7 @@ import { MediaModule } from './media/media.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PeopleModule } from './people/people.module.js';
 import { PlaylistsModule } from './playlists/playlists.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
 import { UsersModule } from './users/users.module.js';
 
 /** Accounts, libraries, playlists, groups and invites: everything that needs Postgres. */
@@ -32,6 +33,7 @@ export const ACCOUNT_MODULES: Type[] = [
   GroupsModule,
   InvitesModule,
   PeopleModule,
+  ReviewsModule,
 ];
 
 export type AppModuleOptions = { accounts?: boolean };
