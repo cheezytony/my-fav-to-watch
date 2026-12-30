@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Post, UseGuards } from '@nestjs/common';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
@@ -17,8 +17,10 @@ export class PasskeysController {
 
   @Post('auth/passkeys/options')
   @HttpCode(200)
-  async signInOptions(): Promise<Envelope<PasskeyPrompt<PublicKeyCredentialRequestOptionsJSON>, null>> {
-    return ok(await this.passkeys.signInOptions(), null);
+  async signInOptions(
+    @Headers('origin') origin?: string,
+  ): Promise<Envelope<PasskeyPrompt<PublicKeyCredentialRequestOptionsJSON>, null>> {
+    return ok(await this.passkeys.signInOptions(origin), null);
   }
 
   @Post('auth/passkeys/sign-in')
@@ -38,8 +40,9 @@ export class PasskeysController {
   @UseGuards(AuthGuard)
   async addOptions(
     @UserId() userId: string,
+    @Headers('origin') origin?: string,
   ): Promise<Envelope<PasskeyPrompt<PublicKeyCredentialCreationOptionsJSON>, null>> {
-    return ok(await this.passkeys.addOptions(userId), null);
+    return ok(await this.passkeys.addOptions(userId, origin), null);
   }
 
   @Post('me/passkeys')
