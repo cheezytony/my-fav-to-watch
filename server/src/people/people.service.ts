@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
 import { NotFoundException } from '../common/errors/app-exceptions.js';
-import type { CatalogKind } from '../catalog/catalog-item.js';
+import type { CatalogCategory } from '../catalog/catalog-item.js';
 import type { LibraryEntryView } from '../library/library-entry.view.js';
 import { LibraryService } from '../library/library.service.js';
 import type { PlaylistView } from '../playlists/playlist.view.js';
@@ -12,7 +12,7 @@ import { type PublicUserView, toPublicUserView } from '../users/user.view.js';
 
 export type PublicProfileView = {
   user: PublicUserView;
-  stats: Record<CatalogKind, number>;
+  stats: Record<CatalogCategory, number>;
   library: LibraryEntryView[];
   /** Titles they rated or wrote a note on, most recently changed first. */
   reviews: LibraryEntryView[];
@@ -23,7 +23,7 @@ export type PublicProfileView = {
 const PEOPLE_LIMIT = 50;
 
 /** What a private profile shows in place of its counts. */
-const EMPTY_STATS: Record<CatalogKind, number> = { movie: 0, show: 0, album: 0, track: 0 };
+const EMPTY_STATS: Record<CatalogCategory, number> = { movie: 0, show: 0, anime: 0, album: 0, track: 0 };
 
 @Injectable()
 export class PeopleService {
@@ -42,13 +42,14 @@ export class PeopleService {
 
     const isSelf = viewerId === user.id;
     const isPrivate = !user.isProfilePublic && !isSelf;
-    const [library, stats, reviews]: [LibraryEntryView[], Record<CatalogKind, number>, LibraryEntryView[]] = isPrivate
-      ? [[], { ...EMPTY_STATS }, []]
-      : await Promise.all([
-          this.library.listForProfile(user.id, isSelf),
-          this.library.kindCounts(user.id, isSelf),
-          this.library.reviewsForProfile(user.id, isSelf),
-        ]);
+    const [library, stats, reviews]: [LibraryEntryView[], Record<CatalogCategory, number>, LibraryEntryView[]] =
+      isPrivate
+        ? [[], { ...EMPTY_STATS }, []]
+        : await Promise.all([
+            this.library.listForProfile(user.id, isSelf),
+            this.library.kindCounts(user.id, isSelf),
+            this.library.reviewsForProfile(user.id, isSelf),
+          ]);
 
     return {
       user: toPublicUserView(user),

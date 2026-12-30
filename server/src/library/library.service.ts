@@ -16,14 +16,14 @@ import {
   type LibraryEntryView,
   toLibraryEntryView,
 } from './library-entry.view.js';
-import { CATALOG_KINDS, type CatalogKind } from '../catalog/catalog-item.js';
+import { CATALOG_CATEGORIES, type CatalogCategory, type CatalogKind } from '../catalog/catalog-item.js';
 import type { LibraryFacets, LibraryFilters, LibraryListQuery, LibrarySort } from './library-query.js';
 
 export type LibraryPageMeta = PageMeta &
   Pick<LibraryListQuery, 'sort' | 'order' | 'filters' | 'q'> & { facets: LibraryFacets };
 
-/** How many titles of each kind a library holds. */
-export type KindCountsView = Record<CatalogKind, number>;
+/** How many titles of each kind a library holds, and how many of its films and shows are anime. */
+export type KindCountsView = Record<CatalogCategory, number>;
 
 /** How many genres or countries the facets offer at most. */
 const MAX_FACETS = 60;
@@ -38,7 +38,20 @@ const SORT_EXPRESSIONS: Record<LibrarySort, { select: string; nulls?: 'NULLS LAS
 
 const applyFilters = (query: SelectQueryBuilder<LibraryEntryEntity>, filters: LibraryFilters): void => {
   if (filters.kinds?.length) {
-    query.andWhere('item.kind IN (:...kinds)', { kinds: filters.kinds });
+    const kinds = filters.kinds.filter((kind) => kind !== 'anime');
+    const anime = filters.kinds.includes('anime');
+
+    query.andWhere(
+      new Brackets((any) => {
+        if (kinds.length) {
+          any.orWhere('item.kind IN (:...kinds)', { kinds });
+        }
+
+        if (anime) {
+          any.orWhere('item.anime = true');
+        }
+      }),
+    );
   }
 
   if (filters.statuses?.length) {
@@ -195,6 +208,7 @@ export class LibraryService {
       .innerJoin('entry.item', 'item')
       .select('item.kind', 'kind')
       .addSelect('COUNT(*)::int', 'count')
+      .addSelect('COUNT(*) FILTER (WHERE item.anime)::int', 'anime')
       .where('entry.userId = :userId', { userId })
       .groupBy('item.kind');
 
@@ -202,11 +216,12 @@ export class LibraryService {
       query.andWhere('entry.isPublic = true');
     }
 
-    const rows = await query.getRawMany<{ kind: CatalogKind; count: number }>();
-    const counts = Object.fromEntries(CATALOG_KINDS.map((kind) => [kind, 0])) as KindCountsView;
+    const rows = await query.getRawMany<{ kind: CatalogKind; count: number; anime: number }>();
+    const counts = Object.fromEntries(CATALOG_CATEGORIES.map((category) => [category, 0])) as KindCountsView;
 
-    rows.forEach(({ kind, count }) => {
+    rows.forEach(({ kind, count, anime }) => {
       counts[kind] = Number(count);
+      counts.anime += Number(anime);
     });
 
     return counts;

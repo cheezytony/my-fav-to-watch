@@ -8,7 +8,7 @@ import { CardGrid } from '@/components/layout/card-grid';
 import { Screen } from '@/components/layout/screen';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { EntryRow } from '@/components/media/entry-row';
-import { KIND_META } from '@/components/media/kind-meta';
+import { CATEGORIES, CATEGORY_META } from '@/components/media/kind-meta';
 import { KindStats } from '@/components/media/kind-stats';
 import { ListControls } from '@/components/media/list-controls';
 import { SelectAllToggle, SelectionAction, SelectionBar, SelectToggle } from '@/components/media/selection-controls';
@@ -33,9 +33,7 @@ import { useRemoveFromLibrary } from '@/hooks/use-remove-from-library';
 import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { useSelection } from '@/hooks/use-selection';
 import { COLORS, SPACING } from '@/theme';
-import type { LibraryEntry, MediaKind } from '@/types';
-
-const KINDS = Object.keys(KIND_META) as MediaKind[];
+import type { LibraryEntry, MediaCategory } from '@/types';
 
 /** Pulling down reloads the shelf, its counts and the unread badge on the bell. */
 const REFRESH_KEYS = [QUERY_KEYS.library.all, QUERY_KEYS.notifications];
@@ -44,8 +42,8 @@ const REFRESH_KEYS = [QUERY_KEYS.library.all, QUERY_KEYS.notifications];
 const entryKey = (entry: LibraryEntry): string => entry.item.id;
 
 /** "No movies yet" for one kind picked, "Your shelf is empty" with nothing picked. */
-const emptyTitle = (kinds: MediaKind[] | undefined): string =>
-  kinds?.length === 1 && kinds[0] ? `No ${KIND_META[kinds[0]].plural.toLowerCase()} yet` : 'Your shelf is empty';
+const emptyTitle = (kinds: MediaCategory[] | undefined): string =>
+  kinds?.length === 1 && kinds[0] ? `No ${CATEGORY_META[kinds[0]].plural.toLowerCase()} yet` : 'Your shelf is empty';
 
 const LibraryTab = (): ReactElement => {
   const user = useCurrentUser();
@@ -201,10 +199,10 @@ const LibraryTab = (): ReactElement => {
         </View>
         <View style={styles.filters} accessibilityLabel="Filter library by type">
           <Chip label="Everything" selected={!kinds?.length} onPress={() => setQuery({ ...query, filters: otherFilters })} />
-          {KINDS.map((kind) => (
+          {CATEGORIES.map((kind) => (
             <Chip
               key={kind}
-              label={KIND_META[kind].plural}
+              label={CATEGORY_META[kind].plural}
               selected={kinds?.includes(kind) ?? false}
               onPress={() => setQuery({ ...query, filters: toggleFilter(query.filters, 'kinds', kind) })}
             />

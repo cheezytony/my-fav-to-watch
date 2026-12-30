@@ -447,7 +447,7 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       const stats = async (): Promise<Record<string, number>> =>
         (await api().get('/api/v1/library/stats').set(auth(tally)).expect(200)).body.data;
 
-      expect(await stats()).toEqual({ movie: 101, show: 0, album: 1, track: 0 });
+      expect(await stats()).toEqual({ movie: 101, show: 0, album: 1, track: 0, anime: 0 });
 
       const page = await api().get('/api/v1/library?pageSize=100').set(auth(tally)).expect(200);
       const gone = page.body.data
@@ -456,10 +456,10 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
         .map((entry: { id: string }) => entry.id);
 
       await api().post('/api/v1/library/batch/remove').set(auth(tally)).send({ ids: gone }).expect(200);
-      expect(await stats()).toEqual({ movie: 99, show: 0, album: 1, track: 0 });
+      expect(await stats()).toEqual({ movie: 99, show: 0, album: 1, track: 0, anime: 0 });
 
       await api().post('/api/v1/library/batch/restore').set(auth(tally)).send({ ids: gone }).expect(200);
-      expect(await stats()).toEqual({ movie: 101, show: 0, album: 1, track: 0 });
+      expect(await stats()).toEqual({ movie: 101, show: 0, album: 1, track: 0, anime: 0 });
 
       // The profile counts the whole library too: everything for its owner, public titles for others.
       await api().patch(`/api/v1/library/${gone[0]}`).set(auth(tally)).send({ isPublic: false }).expect(200);
@@ -467,8 +467,8 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
       const own = await api().get('/api/v1/users/tally').set(auth(tally)).expect(200);
       const visitor = await api().get('/api/v1/users/tally').expect(200);
 
-      expect(own.body.data.stats).toEqual({ movie: 101, show: 0, album: 1, track: 0 });
-      expect(visitor.body.data.stats).toEqual({ movie: 100, show: 0, album: 1, track: 0 });
+      expect(own.body.data.stats).toEqual({ movie: 101, show: 0, album: 1, track: 0, anime: 0 });
+      expect(visitor.body.data.stats).toEqual({ movie: 100, show: 0, album: 1, track: 0, anime: 0 });
       await api().get('/api/v1/library/stats').expect(401);
     });
 
@@ -623,6 +623,73 @@ describeWithDatabase('Accounts, libraries, playlists and invites (e2e)', () => {
         .get(`/api/v1/library?q=${'a'.repeat(101)}`)
         .set(auth(finder))
         .expect(400);
+    });
+
+    it('files anime under its own category, filters by it and counts it beside the kinds', async () => {
+      const fan = await register('anime.fan', { starterItemIds: [] });
+
+      await app
+        .get(DataSource)
+        .getRepository(MediaItemEntity)
+        .insert([
+          {
+            id: 'tmm_anime1',
+            kind: 'movie',
+            title: 'Spirited Away',
+            year: 2001,
+            genres: ['Animation'],
+            country: 'JP',
+            anime: true,
+            source: 'tmdb',
+          },
+          {
+            id: 'tmt_anime2',
+            kind: 'show',
+            title: 'Frieren',
+            year: 2023,
+            genres: ['Animation'],
+            anime: true,
+            source: 'tmdb',
+          },
+          {
+            id: 'tmm_plain3',
+            kind: 'movie',
+            title: 'Spirit',
+            year: 2002,
+            genres: ['Animation'],
+            country: 'US',
+            source: 'tmdb',
+          },
+        ]);
+
+      for (const itemId of ['tmm_anime1', 'tmt_anime2', 'tmm_plain3', 'tmm_954']) {
+        await api().post('/api/v1/library').set(auth(fan)).send({ itemId }).expect(201);
+      }
+
+      const ids = async (query: string): Promise<string[]> => {
+        const response = await api().get(`/api/v1/library?sort=title&${query}`).set(auth(fan)).expect(200);
+
+        return response.body.data.map((entry: { item: { id: string } }) => entry.item.id);
+      };
+
+      expect(await ids('kind=anime')).toEqual(['tmt_anime2', 'tmm_anime1']);
+      // An anime film is still a movie, and picking both kinds passes either.
+      expect(await ids('kind=movie')).toEqual(['tmm_954', 'tmm_plain3', 'tmm_anime1']);
+      expect(await ids('kind=anime,show')).toEqual(['tmt_anime2', 'tmm_anime1']);
+      expect(await ids('kind=anime&genre=Animation&country=JP')).toEqual(['tmm_anime1']);
+
+      const page = await api().get('/api/v1/library?kind=anime').set(auth(fan)).expect(200);
+
+      expect(page.body.meta.filters).toEqual({ kinds: ['anime'] });
+      expect(page.body.data[0].item.anime).toBe(true);
+      expect(
+        (await api().get('/api/v1/library?kind=movie&sort=title').set(auth(fan))).body.data[0].item,
+      ).not.toHaveProperty('anime');
+
+      const stats = await api().get('/api/v1/library/stats').set(auth(fan)).expect(200);
+
+      expect(stats.body.data).toEqual({ movie: 3, show: 1, anime: 2, album: 0, track: 0 });
+      await api().get('/api/v1/library?kind=cartoon').set(auth(fan)).expect(400);
     });
 
     it('removes several entries and changes their status at once', async () => {

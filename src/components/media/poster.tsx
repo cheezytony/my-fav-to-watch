@@ -5,10 +5,10 @@ import { Flower } from '@/components/illustrations/flower';
 import { AppText } from '@/components/ui/app-text';
 import { COLORS, SIZES, SPACING } from '@/theme';
 import type { MediaItem } from '@/types';
-import { KIND_META } from './kind-meta';
+import { badgeMeta } from './kind-meta';
 
 type PosterProps = {
-  item: Pick<MediaItem, 'id' | 'kind' | 'title' | 'palette' | 'motif' | 'imageUrl'>;
+  item: Pick<MediaItem, 'id' | 'kind' | 'anime' | 'title' | 'palette' | 'motif' | 'imageUrl'>;
   width: number;
   showTitle?: boolean;
   /** Floats a small type badge (Movie, Show, Album, Track) off the bottom edge of the art. */
@@ -111,7 +111,8 @@ export const Poster = ({ badge = false, ...props }: PosterProps): ReactElement =
     return <PosterArt {...props} />;
   }
 
-  const meta = KIND_META[props.item.kind];
+  // Anime films and shows say Anime, the category people look for them by.
+  const meta = badgeMeta(props.item);
 
   return (
     <View style={styles.badged}>

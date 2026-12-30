@@ -87,6 +87,45 @@ describe('Catalog API (e2e)', () => {
     expect(response.body.meta.sources).toEqual({ musicbrainz: 'ok' });
   });
 
+  it('searches anime: animated Japanese films and shows, and nothing else', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'spirit', kind: 'anime' })
+      .expect(200);
+
+    expect(response.body.meta).toEqual(expect.objectContaining({ kind: 'anime', sources: { tmdb: 'ok' } }));
+    expect(response.body.data).toEqual([
+      expect.objectContaining({ id: 'tmm_129', kind: 'movie', title: 'Spirited Away', anime: true }),
+      expect.objectContaining({ id: 'tmt_209867', kind: 'show', anime: true }),
+    ]);
+    // Music is never asked: anime is films and shows only.
+    expect(test.http.calls.some((call) => call.source !== 'tmdb')).toBe(false);
+  });
+
+  it('marks anime in an ordinary search and leaves the flag off everything else', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'spirit', kind: 'movie' })
+      .expect(200);
+    const flags = Object.fromEntries(
+      response.body.data.map((item: { id: string; anime?: boolean }) => [item.id, item.anime ?? null]),
+    );
+
+    expect(flags).toEqual({ tmm_9023: null, tmm_129: true, tmm_670: null });
+  });
+
+  it('keeps anime and plain searches apart in the cache', async () => {
+    await request(app.getHttpServer()).get('/api/v1/catalog/search').query({ q: 'spirit', kind: 'movie' }).expect(200);
+
+    const anime = await request(app.getHttpServer())
+      .get('/api/v1/catalog/search')
+      .query({ q: 'spirit', kind: 'anime' })
+      .expect(200);
+
+    expect(anime.body.meta.cached).toBe(false);
+    expect(anime.body.data.map((item: { id: string }) => item.id)).toEqual(['tmm_129', 'tmt_209867']);
+  });
+
   it.each([
     ['a missing query', ''],
     ['a one-letter query', '?q=a'],

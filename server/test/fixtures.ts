@@ -68,6 +68,99 @@ export const TMDB_MOVIE_DETAILS: Record<number, object> = {
 
 export const TMDB_TV_SEARCH = { results: [{ id: 95396, name: 'Severance', first_air_date: '2022-02-17' }] };
 
+/**
+ * What a search starting "spirit" finds: anime (animated and Japanese) beside animation from
+ * elsewhere and a live-action Japanese title, so the anime category has something to leave out.
+ */
+export const TMDB_ANIME_MOVIE_SEARCH = {
+  results: [
+    { id: 9023, title: 'Spirit: Stallion of the Cimarron', release_date: '2002-05-24' },
+    { id: 129, title: 'Spirited Away', release_date: '2001-07-20' },
+    { id: 670, title: 'Spirit of Tokyo', release_date: '2003-11-01' },
+  ],
+};
+
+export const TMDB_ANIME_TV_SEARCH = {
+  results: [
+    { id: 209867, name: "Frieren: Beyond Journey's End", first_air_date: '2023-09-29' },
+    { id: 72720, name: 'Spirit Riding Free', first_air_date: '2017-05-05' },
+  ],
+};
+
+export const TMDB_ANIME_MOVIE_DETAILS: Record<number, object> = {
+  129: {
+    id: 129,
+    title: 'Spirited Away',
+    release_date: '2001-07-20',
+    runtime: 125,
+    original_language: 'ja',
+    genres: [
+      { id: 16, name: 'Animation' },
+      { id: 10751, name: 'Family' },
+      { id: 14, name: 'Fantasy' },
+    ],
+    origin_country: ['JP'],
+    credits: {
+      cast: [{ id: 19587, name: 'Rumi Hiiragi', order: 0 }],
+      crew: [{ name: 'Hayao Miyazaki', job: 'Director' }],
+    },
+  },
+  9023: {
+    id: 9023,
+    title: 'Spirit: Stallion of the Cimarron',
+    release_date: '2002-05-24',
+    runtime: 83,
+    original_language: 'en',
+    genres: [
+      { id: 16, name: 'Animation' },
+      { id: 12, name: 'Adventure' },
+    ],
+    origin_country: ['US'],
+    credits: { cast: [{ name: 'Matt Damon', order: 0 }], crew: [{ name: 'Kelly Asbury', job: 'Director' }] },
+  },
+  670: {
+    id: 670,
+    title: 'Spirit of Tokyo',
+    release_date: '2003-11-01',
+    runtime: 101,
+    original_language: 'ja',
+    genres: [{ id: 18, name: 'Drama' }],
+    origin_country: ['JP'],
+    credits: { cast: [], crew: [] },
+  },
+};
+
+export const TMDB_ANIME_TV_DETAILS: Record<number, object> = {
+  209867: {
+    id: 209867,
+    name: "Frieren: Beyond Journey's End",
+    first_air_date: '2023-09-29',
+    number_of_seasons: 1,
+    // No origin country: the language alone says it is Japanese.
+    original_language: 'ja',
+    networks: [{ name: 'Nippon TV' }],
+    genres: [
+      { id: 16, name: 'Animation' },
+      { id: 10759, name: 'Action & Adventure' },
+    ],
+    credits: { cast: [{ name: 'Atsumi Tanezaki', order: 0 }] },
+  },
+  72720: {
+    id: 72720,
+    name: 'Spirit Riding Free',
+    first_air_date: '2017-05-05',
+    number_of_seasons: 8,
+    original_language: 'en',
+    networks: [{ name: 'Netflix' }],
+    genres: [
+      { id: 16, name: 'Animation' },
+      { id: 10751, name: 'Family' },
+    ],
+    origin_country: ['US'],
+    credits: { cast: [{ name: 'Amber Frank', order: 0 }] },
+  },
+};
+
 export const TMDB_TV_DETAILS: Record<number, object> = {
   95396: {
     id: 95396,
@@ -309,7 +402,11 @@ export class FakeHttpClient {
         throw new UpstreamError('tmdb', 503, 'tmdb answered 503');
       }
 
-      return this.tmdb(url.pathname, Number(url.searchParams.get('page') ?? 1)) as T;
+      return this.tmdb(
+        url.pathname,
+        Number(url.searchParams.get('page') ?? 1),
+        url.searchParams.get('query') ?? '',
+      ) as T;
     }
 
     if (request.source === 'deezer') {
@@ -348,7 +445,7 @@ export class FakeHttpClient {
     );
   }
 
-  private tmdb(path: string, page: number): unknown {
+  private tmdb(path: string, page: number, query: string): unknown {
     if (path.endsWith('/watch/providers')) {
       return TMDB_WATCH_PROVIDERS;
     }
@@ -362,7 +459,11 @@ export class FakeHttpClient {
     const details = /\/(movie|tv)\/(\d+)$/.exec(path);
 
     if (details) {
-      return (details[1] === 'movie' ? TMDB_MOVIE_DETAILS : TMDB_TV_DETAILS)[Number(details[2])];
+      const id = Number(details[2]);
+
+      return details[1] === 'movie'
+        ? (TMDB_MOVIE_DETAILS[id] ?? TMDB_ANIME_MOVIE_DETAILS[id])
+        : (TMDB_TV_DETAILS[id] ?? TMDB_ANIME_TV_DETAILS[id]);
     }
 
     // Every list here fits on one page, as TMDB says with total_pages.
@@ -370,7 +471,13 @@ export class FakeHttpClient {
       return { results: [], total_pages: 1 };
     }
 
+    const isMovie = /\/movie(\/|$)/.test(path);
+
+    if (query.toLowerCase().startsWith('spirit')) {
+      return isMovie ? TMDB_ANIME_MOVIE_SEARCH : TMDB_ANIME_TV_SEARCH;
+    }
+
     // Search and trending answer the same lists: /search/movie, /trending/movie/week.
-    return /\/movie(\/|$)/.test(path) ? TMDB_MOVIE_SEARCH : TMDB_TV_SEARCH;
+    return isMovie ? TMDB_MOVIE_SEARCH : TMDB_TV_SEARCH;
   }
 }

@@ -10,7 +10,7 @@ import {
   matchesText,
   tagsOf,
 } from '@/features/lists/list-query';
-import type { MediaItem, MediaKind } from '@/types';
+import type { MediaCategory, MediaItem } from '@/types';
 
 /** One row of a person's or artist's work, with what the search box looks in. */
 export type PortfolioRow = ListRow & { role: string };
@@ -19,8 +19,8 @@ export const PERSON_SORTS: ListSort[] = ['popular', 'year', 'title'];
 
 export const ARTIST_SORTS: ListSort[] = ['year', 'title'];
 
-/** Films and shows, the only types on a person's page. */
-export const PERSON_KINDS: MediaKind[] = ['movie', 'show'];
+/** Films and shows, the only types on a person's page, and anime among them, for voice actors and anime crews. */
+export const PERSON_KINDS: MediaCategory[] = ['movie', 'show', 'anime'];
 
 /** The release types on an artist's page, in the order the page lists them. */
 export const RELEASE_TYPES = ['Albums', 'EPs', 'Singles'] as const;
